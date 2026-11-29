@@ -77,12 +77,11 @@ const MODS_STAFF = [
 ];
 const HR_ONLY = ['employees', 'employee', 'expiries'];
 const MODS_AGENT = [
-  { k: 'home', label: 'Home', icon: 'dashboard', items: [['home', 'Deals & destinations'], ['dest/Sri%20Lanka', 'Sri Lanka'], ['dest/Bali', 'Bali'], ['dest/Maldives', 'Maldives'], ['dest/Thailand', 'Thailand'], ['dest/Malaysia', 'Malaysia']] },
-  { k: 'slbuild', label: 'Sri Lanka builder', icon: 'itineraries', items: [['slbuild', 'Build a package'], ['myquotes', 'My quotations']] },
+  { k: 'home', label: 'Destinations', icon: 'dashboard', items: [['home', 'Deals & destinations'], ['dest/Sri%20Lanka', 'Sri Lanka'], ['dest/Indonesia', 'Indonesia'], ['dest/Maldives', 'Maldives'], ['dest/Thailand', 'Thailand'], ['dest/Malaysia', 'Malaysia'], ['dest/UAE', 'UAE'], ['slbuild', 'Build a Sri Lanka package']] },
   { k: 'hotels', label: 'Hotels', icon: 'hotelRates', items: [['hotels', 'Hotel search']] },
   { k: 'tours', label: 'Tours', icon: 'bookings', items: [['tours', 'Tours & transfers']] },
   { k: 'itineraries', label: 'Itineraries', icon: 'itineraries', items: [['itineraries', 'Ready-made itineraries']] },
-  { k: 'requests', label: 'Requests', icon: 'requests', items: [['requests', 'My requests'], ['request/new', 'Request availability']] },
+  { k: 'requests', label: 'Requests', icon: 'requests', items: [['requests', 'My requests'], ['myquotes', 'My quotations'], ['request/new', 'Request availability']] },
   { k: 'bookings', label: 'Bookings', icon: 'bookings', items: [['bookings', 'My bookings']] },
   { k: 'accounts', label: 'Accounts', icon: 'finance', items: [['invoices', 'Invoices'], ['statement', 'Statement of account']] },
   { k: 'visa', label: 'Visa', icon: 'requests', items: [['visa', 'Visa requests']] },
@@ -153,6 +152,21 @@ function drawNav(routeKey) {
   sub.innerHTML = `<h3>${esc(m.label)}</h3><div class="subbox">${m.items.filter(([h]) => UI.canHR || !HR_ONLY.includes(h)).map(([h, l]) => `<a href="#/${h}" class="${h === full || h === routeKey ? 'on' : ''}">${esc(l)}</a>`).join('')}</div>
     ${isStaff() ? `<div class="subbox help"><b>Your account manager</b><span>${esc(cfg().companies.map(c => c.name).filter(Boolean).join(' · ') || 'Le Ceylan')}</span></div>` : `<div class="subbox help"><b>Your account manager</b><span>${esc(cfg().companies[0]?.phone || '')}</span><span>${esc(cfg().companies[0]?.email || '')}</span></div>`}`;
 }
+/* agent portal breadcrumb with a back button: Destinations › Indonesia › Bali › Hotels */
+const COUNTRY_OF = { Bali: 'Indonesia', Jakarta: 'Indonesia', Puncak: 'Indonesia', Bandung: 'Indonesia', Yogyakarta: 'Indonesia', Lombok: 'Indonesia', 'Gili Islands': 'Indonesia', 'Labuan Bajo': 'Indonesia' };
+function agentCrumb(name, id) {
+  const link = (h, l) => `<a href="#/${h}">${esc(l)}</a>`; const parts = [link('home', 'Destinations')];
+  const country = d => COUNTRY_OF[d] || d; const addDest = (d, area) => { if (!d) return; const c = country(d); parts.push(link('dest/' + encodeURIComponent(c), c)); if (area && area !== c) parts.push(`<span>${esc(area)}</span>`); else if (c !== d) parts.push(`<span>${esc(d)}</span>`); };
+  const it = x => (S.itineraries || []).find(i => i.id === x), of = x => (S.offers || []).find(o => o.id === x), ho = x => (S.portal || []).find(h => h.id === x);
+  if (name === 'dest') { const d = decodeURIComponent(id || ''); parts.push(`<span>${esc(country(d))}</span>`); if (country(d) !== d) parts.push(`<span>${esc(d)}</span>`); }
+  else if (name === 'hotels') { addDest(UI.hs?.dest, UI.hs?.city); parts.push('<span>Hotels</span>'); }
+  else if (name === 'hotel') { const h = ho(id); addDest(h?.destination, h?.city); parts.push(link('hotels', 'Hotels'), `<span>${esc(h?.name || '')}</span>`); }
+  else if (name === 'tours') { addDest(UI.tf?.dest); parts.push('<span>Tours & transfers</span>'); }
+  else if (name === 'itinerary') { const i = it(id); addDest(i?.destination); parts.push(link('itineraries', 'Itineraries'), `<span>${esc(i?.title || '')}</span>`); }
+  else if (name === 'offer') { const o = of(id); addDest(o?.destination); parts.push(`<span>${esc(o?.title || 'Offer')}</span>`); }
+  else { const m = MODS_AGENT.find(x => x.items.some(([h]) => h.split('/')[0] === name)); parts.splice(0, 1, link('home', 'Home')); if (m) parts.push(`<span>${esc((m.items.find(([h]) => h.split('/')[0] === name) || [])[1] || m.label)}</span>`); }
+  return `<div class="pcrumb"><button class="btn s" onclick="history.back()" aria-label="Back">←</button><nav>${parts.join('<i>›</i>')}</nav></div>`;
+}
 function fillCo() { const s = $('#coSel'); if (!s) return; const v = curCo(); const allowed = S.me?.companies?.length ? cfg().companies.filter(c => S.me.companies.includes(c.id)) : cfg().companies; s.innerHTML = (allowed.length > 1 ? '<option value="">All companies</option>' : '') + allowed.map(c => `<option value="${esc(c.id)}">${esc(c.name)}</option>`).join(''); s.value = v; }
 function parseHash() { const h = (location.hash || '').replace(/^#\/?/, ''); const [path, qs] = h.split('?'); const [name, id] = path.split('/'); const params = Object.fromEntries(new URLSearchParams(qs || '')); return { name: name || '', id, params }; }
 let current = {};
@@ -210,7 +224,7 @@ function render() {
     const v = V[name] || V.dashboard; setCrumbs(v.title); m.innerHTML = wrap(v.title, v.render(id));
   } else {
     let v = P[name] || P.home, arg = id; if (name === 'request' && id === 'new') { v = P.newRequest; arg = params; }
-    setCrumbs(v.title); m.innerHTML = wrap(v.title, v.render(arg));
+    setCrumbs(v.title); m.innerHTML = (name && name !== 'home' ? agentCrumb(name, id) : '') + wrap(v.title, v.render(arg));
     if (name === 'statement') { const bx = $('#stmtBox'); if (bx) bx.innerHTML = statement(S.me.agentId).html; }
   }
   bindPage(); hydratePhotos(m);

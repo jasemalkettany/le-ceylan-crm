@@ -305,7 +305,7 @@ export function parseKit(t) {
   delete k.areasText; delete k.kmText; delete k.vehiclesText; delete k.routesText; delete k.stopsText; delete k.chargesText;
   return k;
 }
-setKitParser(parseKit); window.LC_parseKit = parseKit;
+setKitParser(parseKit); window.LC_parseKit = parseKit; window.LC_SLSAMPLE = SL_SAMPLE;
 export async function loadKit() { try { const s = await getDoc(doc(db, 'settings', 'srilanka')); UI.kit = s.exists() ? s.data() : { ...SL_SAMPLE, sample: true }; } catch (e) { UI.kit = { ...SL_SAMPLE, sample: true }; } return UI.kit; }
 // Sri Lanka distances: the chart as a table, with road type, drive time and stops on the way
 V.sldist = { title: 'Sri Lanka distances', render() {

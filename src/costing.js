@@ -20,7 +20,7 @@ const nice = d => d ? new Date(d + 'T00:00:00Z').toLocaleDateString('en-GB', { w
 let kitP = null, kitLoading = false;
 function kit() {
   if (kitP) return kitP;
-  if (!kitLoading) { kitLoading = true; getDoc(doc(db, 'settings', 'srilanka')).then(s => { const t = s.exists() ? s.data() : {}; kitP = window.LC_parseKit ? window.LC_parseKit(t) : { km: {}, vehicles: [] }; UI.redraw?.(); }).catch(() => { kitP = { km: {}, vehicles: [] }; }); }
+  if (!kitLoading) { kitLoading = true; getDoc(doc(db, 'settings', 'srilanka')).then(s => { const t = s.exists() ? s.data() : (window.LC_SLSAMPLE || {}); kitP = window.LC_parseKit ? window.LC_parseKit(t) : { km: {}, vehicles: [] }; UI.redraw?.(); }).catch(() => { kitP = window.LC_parseKit && window.LC_SLSAMPLE ? window.LC_parseKit(window.LC_SLSAMPLE) : { km: {}, vehicles: [] }; UI.redraw?.(); }); }
   return { km: {}, vehicles: [], areas: [] };
 }
 const kmOf = (a, b) => { if (!a || !b) return ''; if (a === b) return ''; const v = num(kit().km?.[[a, b].sort().join('|')]); return v || ''; };

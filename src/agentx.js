@@ -48,7 +48,8 @@ const card = (o, kind) => { const off = pct(o); const ph = (o.photos || [])[0] |
   ${num(o.priceFrom) ? `<div class="tc-pr">${off ? `<s>${esc(money(o.oldPrice, o.currency))}</s> ` : 'From '}<strong>${esc(money(o.priceFrom, o.currency))}</strong> <span class="note">${o.priceUnit || 'per person'}</span></div>` : ''}${o.countdown && o.validTo ? `<div class="tc-cd">Ends in <span data-cd="${esc(o.validTo)}">${countdown(o.validTo)}</span></div>` : ''}</div></a>`; };
 
 /* ---------- home ---------- */
-const MAIN_DEST = ['Sri Lanka', 'Bali', 'Maldives', 'Thailand', 'Malaysia'];
+const MAIN_DEST = ['Sri Lanka', 'Indonesia', 'Maldives', 'Thailand', 'Malaysia', 'UAE'];
+const AREAS = { Indonesia: ['Bali', 'Ubud', 'Gili Islands', 'Lombok', 'Nusa Penida', 'Komodo / Labuan Bajo', 'Yogyakarta', 'Jakarta', 'Puncak', 'Bandung'], 'Sri Lanka': ['Colombo', 'Kandy', 'Sigiriya', 'Nuwara Eliya', 'Ella', 'Yala', 'Galle', 'Bentota'], Thailand: ['Bangkok', 'Phuket', 'Krabi', 'Pattaya'], Malaysia: ['Kuala Lumpur', 'Langkawi', 'Penang'], UAE: ['Dubai', 'Abu Dhabi'] };
 P.home = { title: 'Home', render() {
   const p = portal(), a = me(); const offers = liveOffers(); const itins = liveItins();
   const tab = UI.dealTab || 'Top deals';
@@ -70,13 +71,14 @@ P.home = { title: 'Home', render() {
 P.dest = { title: 'Destination', render(id) {
   const d = decodeURIComponent(id || ''); const f = UI.df = UI.df || { max: '', nights: '' };
   const same = x => x === d || (d === 'Bali' && x === 'Indonesia') || (d === 'Indonesia' && x === 'Bali');
-  let r = [...liveOffers().map(o => [o, 'offer']), ...liveItins().map(o => [o, 'itinerary'])].filter(([o]) => same(o.destination))
+  const ar = UI.dArea && (AREAS[d] || []).includes(UI.dArea) ? UI.dArea : ''; const inArea = o => !ar || [o.title, o.route, o.summary, ...(o.program || []).map(p => p.overnight)].join(' ').toLowerCase().includes(ar.split(' /')[0].replace(' Islands', '').toLowerCase());
+  let r = [...liveOffers().map(o => [o, 'offer']), ...liveItins().map(o => [o, 'itinerary'])].filter(([o]) => same(o.destination) && inArea(o))
     .filter(([o]) => (!num(f.max) || conv(o.priceFrom, o.currency) <= num(f.max)) && (!f.nights || (f.nights === 's' ? num(o.nights) <= 5 : f.nights === 'm' ? num(o.nights) >= 6 && num(o.nights) <= 9 : num(o.nights) >= 10)));
   r.sort(([a, ka], [b, kb]) => (ka === kb ? 0 : ka === 'offer' ? -1 : 1) || num(a.nights) - num(b.nights) || String(a.code || a.title).localeCompare(String(b.code || b.title)));
   const row = ([o, k]) => { const off = pct(o); const ph = (o.photos || [])[0] || ((o.program || [])[0]?.photos || [])[0]; const route = (o.program || []).map(x => x.overnight).filter(Boolean); const uniq = route.filter((x, i) => x !== route[i - 1]);
     return `<div class="lrow"><div class="lr-ph">${photoTag(ph)}${off ? `<em class="tc-off">${off}% off</em>` : ''}</div><div class="lr-bd">${o.badge ? `<span class="tag acc">${esc(o.badge)}</span> ` : ''}<h3>${esc(o.title)}</h3><table class="facts">${num(o.nights) ? `<tr><td>Duration</td><td>${num(o.nights)} nights</td></tr>` : ''}${uniq.length ? `<tr><td>Route</td><td>${esc(uniq.join(' → '))}</td></tr>` : ''}${o.travel ? `<tr><td>Travel</td><td>${esc(o.travel)}</td></tr>` : ''}${o.validTo ? `<tr><td>Book by</td><td>${esc(o.validTo)}</td></tr>` : ''}</table></div>
     <div class="lr-pr">${num(o.priceFrom) ? `<div class="note">From</div>${off ? `<s class="note">${esc(money(o.oldPrice, o.currency))}</s>` : ''}<div class="big">${esc(money(o.priceFrom, o.currency))}</div><div class="note">per person</div>` : ''}<a class="btn p" ${go(k + '/' + esc(o.id))}>View</a></div></div>`; };
-  return `<div class="pagehead"><div><p class="note"><a ${go('home')}>Home</a> / ${esc(d)}</p><h1>${esc(d)} deals & itineraries</h1></div></div>
+  return `<div class="pagehead"><div><p class="note"><a ${go('home')}>Home</a> / ${esc(d)}</p><h1>${esc(ar || d)} deals & itineraries</h1></div></div>${(AREAS[d] || []).length ? `<div class="chips" style="margin-bottom:12px"><button class="chip ${!ar ? 'on' : ''}" data-act="dArea" data-id="">All ${esc(d)}</button>${AREAS[d].map(a => `<button class="chip ${a === ar ? 'on' : ''}" data-act="dArea" data-id="${esc(a)}">${esc(a)}</button>`).join('')}</div>` : ''}
   ${d === 'Sri Lanka' ? `<a class="slcta" ${go('slbuild')}><b>Build your own Sri Lanka package</b><span>Pick a ready route, choose hotels and activities, and get the price straight away.</span></a>` : `<div class="row" style="margin-bottom:12px"><a class="btn" ${go('hotels')} data-act="hsDest" data-id="${esc(d)}">Search ${esc(d)} hotels</a><a class="btn" ${go('tours')}>Tours & transfers</a></div>`}
   <div class="hlayout"><div class="card hfilter"><h2>Filter</h2><label>Length<select id="df_n"><option value="">Any</option><option value="s" ${f.nights === 's' ? 'selected' : ''}>Up to 5 nights</option><option value="m" ${f.nights === 'm' ? 'selected' : ''}>6 to 9 nights</option><option value="l" ${f.nights === 'l' ? 'selected' : ''}>10 nights +</option></select></label><label>Max price (${esc(agentCur())})<input id="df_max" type="number" value="${esc(f.max)}"></label><button class="btn" data-act="dfApply">Apply</button></div>
   <div>${r.map(row).join('') || '<div class="empty">Nothing published here yet.</div>'}</div></div>`;
@@ -269,6 +271,7 @@ const req = (title, text, extra = {}) => { UI.hsReq = { title, text, ...extra };
   openModal('Check availability', `<p class="note">Choose how to send it. We reply with availability and confirmation.</p><textarea id="hsText" style="min-height:200px">${esc(text)}</textarea><div class="row" style="margin-top:12px"><button class="btn p" data-act="hsSend" data-k="wa" ${wa ? '' : 'disabled'}>Send on WhatsApp</button><button class="btn" data-act="hsSend" data-k="mail" ${em ? '' : 'disabled'}>Send by email</button></div>`); };
 function slText(k, s, res) { return `Sri Lanka package: ${s.title}${s.qname ? ' (' + s.qname + ')' : ''}\nArrival: ${s.start || '…'} · ${s.nights.length} nights · ${res.pax} guests (${num(s.adults)} adults${num(s.children) ? ', ' + num(s.children) + ' children' : ''})\nRoute: ${res.stops.map(x => `${x.nights}N ${x.area}${x.hotel ? ' (' + x.hotel.name + ')' : ''}`).join(' → ')}\nVehicle: ${res.vehicle.name}${res.needGuide ? ` · national guide ${s.guideLang || ''}` : ''}\nTotal: ${money(res.total, res.cur)} (${money(res.perPerson, res.cur)} per person)${s.no ? '\nQuote ref: ' + s.no : ''}\n\nAgent: ${me().name || ''} · ${S.me?.name || ''}`; }
 export const AGENT_A = {
+  dArea(a) { UI.dArea = a; redraw(); },
   aqView(id) { const q = (S.agentQuotes || []).find(x => x.id === id); if (q?.html) showDoc({ title: 'Quotation ' + (q.no || ''), html: q.html }); },
   pSearch() { const d = $('#ps_where').value; UI.df = { max: '', nights: '' }; location.hash = d === 'Sri Lanka' ? '#/slbuild' : '#/dest/' + encodeURIComponent(d); },
   dealTab(id) { UI.dealTab = id; redraw(); },
