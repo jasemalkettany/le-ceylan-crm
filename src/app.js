@@ -1,7 +1,7 @@
 import { auth, db, doc, getDoc, setDoc, writeBatch, collection, onAuthStateChanged, signInWithEmailAndPassword, signOut, sendPasswordResetEmail, createLogin } from './fb.js';
 import { uploadPhotos, hydratePhotos, programText } from './core.js';
 import { S, UI, $, esc, num, fmt, today, addDays, toast, clone, cfg, coById, agentName, supName, isStaff, isAdmin, curCo, totals, flatLines, save, remove, nextNo, savePortalCopy, startData, stopAll,
-  openModal, closeModal, confirmBtn, download, csv, LINE_TYPES, DEST, CURS, tagFor, destsOk, destCur, dailyFx } from './core.js';
+  openModal, closeModal, confirmBtn, download, csv, LINE_TYPES, DEST, CURS, tagFor, destsOk, destCur, dailyFx, tourNo, opCompanyFor, icAmount } from './core.js';
 import { V, EDIT, ratePicker, calcText, crumbs, DEFAULT_TERMS, DEFAULT_INC, DEFAULT_EXC } from './staff.js';
 import { RATE_COLS, RATE_PAGES, accessFields, ROLE_PRESETS, SHEET_COLS, dayPicker } from './admin.js';
 import { P } from './portal.js';
@@ -415,7 +415,8 @@ Object.assign(A, {
     const ex = S.bookings.find(b => b.quote === q.id); if (ex) { location.hash = '#/booking/' + ex.id; return; }
     const { id, no, status, option, validUntil, createdAt, updatedAt, createdBy, ...rest } = q;
     const ag = S.agents.find(a => a.id === q.agent);
-    const b = { ...clone(rest), quote: q.id, quoteNo: no, status: 'Under process', payments: [], no: await nextNo('tour', (coById(q.company).short || 'LC') + '-', 1000), invoiceNo: await nextNo('inv', 'INV-', 1000), invoiceDate: today(), dueDate: addDays(today(), num(ag?.creditDays)) };
+    const b = { ...clone(rest), quote: q.id, quoteNo: no, status: 'Under process', payments: [], no: '', invoiceNo: '', invoiceDate: today(), dueDate: addDays(today(), num(ag?.creditDays)) };
+    b.no = await tourNo(q.company); b.invoiceNo = b.no; b.opCompany = opCompanyFor(b);
     const nid = await save('bookings', b, { silent: true }); if (!nid) return;
     await savePortalCopy({ ...b, id: nid });
     await save('quotes', { ...q, status: 'Booked' }, { silent: true });
@@ -423,6 +424,10 @@ Object.assign(A, {
     toast('Booking ' + b.no + ' created'); location.hash = '#/booking/' + nid;
   },
   fxNow() { dailyFx(true); },
+  async icIssue() { const r = UI.edit.rec; const op = r.opCompany || opCompanyFor(r); if (!op) { toast('Choose the local company first'); return; }
+    r.opCompany = op; const c = coById(op); const pre = (/curative/i.test(c.name) ? 'CV' : /bali/i.test(c.name) ? 'LCB' : 'LCSL') + '/IC/' + today().slice(2, 4) + '/';
+    r.ic = { no: pre + String(await nextNo('ic_' + op, '', 0)).padStart(4, '0'), date: today(), amount: icAmount(r), currency: r.currency, from: op, to: r.company };
+    const id = await save('bookings', r); if (id) { toast('Intercompany invoice ' + r.ic.no + ' issued'); render(); } },
   bkCancelAsk() { openModal('Cancel booking ' + (UI.edit.rec.no || ''), `<p>Write why this booking is cancelled. ${isAdmin() ? 'As admin or manager you can confirm it on the next screen.' : 'The admin or a manager confirms it before it is cancelled.'}</p><label>Reason<textarea id="cxReason" rows="4" placeholder="Guest cancelled, agent request, visa refused…"></textarea></label>`, `<button class="btn" data-act="closeModal">Back</button><button class="btn d" data-act="bkCancelSend">Ask to cancel</button>`); },
   async bkCancelSend() { const reason = ($('#cxReason')?.value || '').trim(); if (reason.length < 4) { toast('Write the reason for cancelling'); return; }
     const r = UI.edit.rec; r.cancel = { reason, by: S.user.uid, at: new Date().toISOString(), prev: r.status || 'Under process' }; r.status = 'Cancellation requested';

@@ -141,7 +141,10 @@ export async function dailyFx(force) {
   try { const r = await fetch('https://open.er-api.com/v6/latest/AED'); const j = await r.json(); if (j.result !== 'success') throw new Error('rates not available');
     const lock = st.fxLock || {}; const fx = { ...(st.fx || {}), AED: 1 };
     for (const c of CURS) if (c !== 'AED' && j.rates?.[c] && !lock[c]) fx[c] = +(1 / j.rates[c]).toPrecision(6);
-    await setDoc(doc(db, 'settings', 'main'), { fx, fxDate: day, fxAt: new Date().toISOString(), fxSource: j.time_last_update_utc || '' }, { merge: true });
+    // Al Fardan Exchange bank-transfer rates (from their emails, foreign units per 1 AED) win when they are 7 days old or less
+    const fard = {}; try { const f = await (await fetch('/fx-fardan.json?' + day, { cache: 'no-store' })).json();
+      for (const [c, x] of Object.entries(f.rates || {})) if (CURS.includes(c) && !lock[c] && num(x.rate) && (Date.now() - new Date(x.date + 'T12:00:00')) / 864e5 <= 7) { fx[c] = +(1 / num(x.rate)).toPrecision(6); fard[c] = x.date; } } catch (e) { }
+    await setDoc(doc(db, 'settings', 'main'), { fx, fxDate: day, fxAt: new Date().toISOString(), fxSource: j.time_last_update_utc || '', fxFardan: fard }, { merge: true });
     if (force) toast('Exchange rates updated');
   } catch (e) { if (force) toast('Could not update the rates: ' + (e.message || e)); } fxBusy = false;
 }
@@ -194,6 +197,20 @@ export async function savePortalCopy(b) {
 }
 export async function remove(col, id) { try { await deleteDoc(doc(db, col, id)); toast('Deleted'); return true; } catch (e) { toast('Could not delete: ' + (e.code || '')); return false; } }
 
+// tour numbers run per company: the prefix comes from the company (Tour number prefix, {YY} = year), 6 digits,
+// and the agent invoice carries the same number as the tour, as in QuickBooks (LCD/26/002622)
+export const DEFAULT_PREFIX = n => /curative/i.test(n) ? 'CV{YY}-' : /bali|indonesia/i.test(n) ? 'LCB/{YY}/' : /sri lanka/i.test(n) ? 'LCSL/{YY}/' : 'LCD/{YY}/';
+export async function tourNo(coId) { const c = coById(coId); const pre = (c.short && /[/\-]$/.test(c.short) ? c.short : DEFAULT_PREFIX(c.name || '')).replace('{YY}', today().slice(2, 4));
+  const n = await nextNo('tour_' + (coId || 'x'), '', 0); return pre + String(num(n)).padStart(6, '0'); }
+// the local company that runs the tour on the ground: Sri Lanka by Le Ceylan Sri Lanka (Curative for Curative agents), Bali and Indonesia by Le Ceylan Bali
+export function opCompanyFor(b) { const cos = cfg().companies || []; const d = (b.destinations || []).join(' ');
+  const find = re => (cos.find(c => re.test(c.name || '')) || {}).id || '';
+  if (/sri lanka/i.test(d)) { const ag = (S.agents || []).find(a => a.id === b.agent); return (ag && /curative/i.test(coById(ag.company).name || '')) || /curative/i.test(coById(b.company).name || '') ? find(/curative/i) : find(/le ceylan sri lanka/i); }
+  if (/bali|indonesia/i.test(d)) return find(/bali/i);
+  return ''; }
+// what the local company charges Le Ceylan LLC: the agent invoice less USD 10 (for now)
+export const IC_PROFIT_USD = 10;
+export function icAmount(b) { const sell = totals(b).sell; const r = rateTo('USD', b); return Math.round((sell - IC_PROFIT_USD * (isNaN(r) ? 1 : r)) * 100) / 100; }
 export async function nextNo(key, prefix, base = 0) {
   const ref = doc(db, 'settings', 'counters');
   try {
