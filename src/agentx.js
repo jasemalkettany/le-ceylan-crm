@@ -233,7 +233,7 @@ P.visa = { title: 'Visa', render() {
   const mine = (S.visaRequests || []).slice().sort((a, b) => (b.createdAt || '').localeCompare(a.createdAt || ''));
   return `<div class="pagehead"><div><h1>Visa requests</h1><p class="lead">Send us the documents and we apply for your clients.</p></div></div>
   ${list.length ? `<div class="chips">${list.map(x => `<button class="chip ${x.country === v ? 'on' : ''}" data-act="visaC" data-id="${esc(x.country)}">${esc(x.country)}</button>`).join('')}</div>` : '<div class="empty">Visa services will be listed here soon.</div>'}
-  ${c ? `<div class="card"><h2>${esc(c.country)} visa ${num(c.fee) ? `<span class="sub">${esc(money(c.fee, c.currency || 'USD'))} per person</span>` : ''}</h2><div style="white-space:pre-line">${esc(c.requirements || '')}</div>
+  ${c ? `<div class="card"><h2>${esc(c.country)} visa</h2><div style="white-space:pre-line">${esc(c.requirements || '')}</div>
   <div style="margin-top:8px">${visaForm(c.country)}</div><h3 class="vzh">Documents</h3>${VISA_TIPS[c.country] ? `<p class="note">${esc(VISA_TIPS[c.country])}</p>` : ''}
   <div class="grid" style="margin-top:8px">${String(c.docs || 'Passport copy, Photo').split(',').map(x => x.trim()).filter(Boolean).map((d, i) => `<label>${esc(d)}<input type="file" accept="image/*,application/pdf" class="vzFile" data-doc="${esc(d)}"></label>`).join('')}</div>
   <div class="row" style="margin-top:12px"><button class="btn p" data-act="visaSend" data-id="${esc(c.country)}">Send visa request</button><span class="note">Photos and scans are compressed before upload. PDFs up to 700 KB.</span></div></div>` : ''}
