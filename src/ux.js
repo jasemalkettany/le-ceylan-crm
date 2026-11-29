@@ -58,7 +58,24 @@ async function phoneCheck(el) { const v = el.value.trim(); const msg = el.parent
     if (!p || !p.isValid()) { const name = (COUNTRIES.find(c => c.code === (p?.country || cc || '').toLowerCase()) || {}).name; el.classList.add('ph-bad'); say(`Invalid ${name ? name + ' ' : ''}number. Please enter a valid telephone number with its country code.`); return; }
     el.value = p.formatInternational(); el.dataset.e164 = p.number; el.dispatchEvent(new Event('input', { bubbles: true })); } catch (e) { } }
 export const badPhones = () => document.querySelectorAll('#main .ph-bad').length;
+/* date pairs: picking the first date fills the second with the next day and opens it */
+const DPAIR = [['arrival', 'departure', 1], ['checkIn', 'checkOut', 1], ['cin', 'cout', 1], ['start', 'end', 1], ['startDate', 'endDate', 1], ['dateFrom', 'dateTo', 0], ['validFrom', 'validTo', 0], ['from', 'to', 0]];
+const dkey = el => el.dataset.path || el.dataset.f || el.name || el.id || '';
+function datePair(el) {
+  const k = dkey(el); if (!k || !el.value) return;
+  for (const [a, b, add] of DPAIR) {
+    const re = new RegExp('(^|[._])' + a + '$'); if (!re.test(k)) continue;
+    const want = k.replace(new RegExp(a + '$'), b); const sc = el.closest('.grid,form,.card,.modal') || document;
+    const other = [...sc.querySelectorAll('input[type=date]')].find(x => dkey(x) === want); if (!other) return;
+    const d = new Date(el.value + 'T00:00:00'); d.setDate(d.getDate() + add); const min = d.toISOString().slice(0, 10);
+    other.min = min;
+    if (!other.value || other.value < min || add) { if (!other.value || other.value <= el.value) { other.value = min; other.dispatchEvent(new Event('input', { bubbles: true })); other.dispatchEvent(new Event('change', { bubbles: true })); } }
+    setTimeout(() => { try { other.focus(); other.showPicker?.(); } catch (e) { } }, 60);
+    return;
+  }
+}
 export function initPickers() {
+  document.addEventListener('change', e => { if (e.target?.type === 'date' && e.isTrusted) datePair(e.target); }, true);
   document.addEventListener('focusin', e => { const c = e.target.closest?.(CITY_SEL); if (c) cityList(c); const p = e.target.closest?.(PHONE_SEL); if (p) phoneFocus(p); });
   document.addEventListener('focusout', e => { const p = e.target.closest?.(PHONE_SEL); if (p) phoneCheck(p); });
   document.addEventListener('focusin', e => { const el = e.target.closest?.(SEL); if (el) open(el); else if (!e.target.closest?.('.cpick')) close(); });
