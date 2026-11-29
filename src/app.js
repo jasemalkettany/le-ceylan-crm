@@ -36,7 +36,11 @@ function bridgeLogin(email, password) {
     window.addEventListener('message', on); document.body.appendChild(fr);
   });
 }
-async function publicOrLogin(msg) { if (ON_CRM || ON_AGENTS) { loginView(msg); return; } if (msg) { loginView(msg); return; } root.innerHTML = '<div class="boot">Loading…</div>'; try { root.innerHTML = await publicHome(); } catch (e) { loginView(); } }
+const WWW = 'https://www.leceylan.ae/';
+async function publicOrLogin(msg) {
+  // signed out on the agent portal: agents log in on the front page
+  if (ON_AGENTS && AGENTS_LIVE) { location.replace(WWW + (msg ? '?lm=' + encodeURIComponent(msg) : '') + '#s-login'); return; }
+  if (ON_CRM) { loginView(msg); return; } if (msg) { loginView(msg); return; } root.innerHTML = '<div class="boot">Loading…</div>'; try { root.innerHTML = await publicHome(); const lm = new URLSearchParams(location.search).get('lm'); if (lm) { const e = document.getElementById('loginErr'); if (e) e.textContent = lm; document.getElementById('s-login')?.scrollIntoView(); history.replaceState(null, '', location.pathname); } } catch (e) { loginView(); } }
 const DEMO_AGENT = { id: '_demo', name: 'Demo agency (sample)', country: 'United Arab Emirates', currency: 'AED', tier: 'A', creditLimit: 50000, wallet: 5000 };
 Object.assign(MORE_A, AGENT_A, STUDIO_A, RH_A, CT_A, VISA_A, BOOKS_A, {
   previewAgent() { const list = [...S.agents.filter(a => a.type !== 'Direct customer'), DEMO_AGENT];
