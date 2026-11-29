@@ -10,6 +10,7 @@ import { AGENT_A, loadProfile } from './agentx.js';
 import { RH_A } from './rh.js';
 import { VISA_A } from './visa.js';
 import { BOOKS_A } from './books.js';
+import { securityGate, finishEmailLink, savePassword } from './security.js';
 import { CT_A, blankContract, ctAllowed } from './contracts.js';
 import { startIdle, stopIdle, initPickers } from './ux.js';
 import { STUDIO_A, publicView, importContacts, publicHome } from './studio.js';
@@ -72,7 +73,7 @@ const EDIT_NAV = { contract: 'contracts', employee: 'employees', dayplan: 'daypl
 
 /* ---------- auth ---------- */
 function loginView(msg = '') {
-  root.innerHTML = `<div class="login"><div class="login-l"><div class="brand"><img src="logo.png" alt="Le Ceylan Destinations" class="lclogo"></div><form id="loginForm"><h1>Welcome back.</h1><p class="lead">Sign in to your travel workspace.</p>
+  root.innerHTML = `<div class="login"><div class="login-l"><div class="brand"><img src="logo.png" alt="Le Ceylan Destinations" class="lclogo"></div><form id="loginForm" method="post" action="#" autocomplete="on"><h1>Welcome back.</h1><p class="lead">Sign in to your travel workspace.</p>
   <label>Email<input name="email" type="email" autocomplete="username" required></label><label>Password<input name="password" type="password" autocomplete="current-password" required></label>
   <div class="err" id="loginErr">${esc(msg)}</div><button class="btn p big" type="submit">Sign in →</button><button class="link" type="button" data-act="forgot" style="justify-self:end">Forgot password?</button>
   <p class="note" style="border-top:1px solid var(--line);padding-top:14px;margin-top:6px">Travel agent? Sign in at <a href="https://www.leceylan.ae/">www.leceylan.ae</a>.</p></form></div>
@@ -81,7 +82,7 @@ function loginView(msg = '') {
   <div class="dests">${DEST.slice(0, 8).map(d => `<span>${esc(d)}</span>`).join('')}</div></div></div>`;
 }
 initPickers();
-onAuthStateChanged(auth, async user => {
+finishEmailLink().catch(() => {}).finally(() => onAuthStateChanged(auth, async user => {
   stopAll(); stopChat(); S.user = user; S.me = null; UI.edit = null;
   if (user) startIdle(() => { signOut(auth); location.hash = ''; }); else stopIdle();
   if (!user) { if (/^#\/(register|unsub)/.test(location.hash)) root.innerHTML = publicView(location.hash); else publicOrLogin(); return; }
@@ -94,9 +95,11 @@ onAuthStateChanged(auth, async user => {
   } catch (e) { console.error(e); await signOut(auth); loginView('Could not open your workspace: ' + (e.code || e.message)); return; }
   if (CRM_LIVE && ON_OWN && isStaff() && !ON_CRM) { location.href = CRM_URL; return; }
   if (ON_OWN && !isStaff() && ON_CRM) { location.href = AGENT_URL; return; }
-  shell(); startData(onData); if (isStaff()) startChat(onChat);
-  if (!location.hash || location.hash === '#/') location.hash = isStaff() ? '#/dashboard' : '#/home'; else route();
-});
+  const open = () => { shell(); startData(onData); if (isStaff()) startChat(onChat);
+    if (!location.hash || location.hash === '#/') location.hash = isStaff() ? '#/dashboard' : '#/home'; else route(); };
+  if (!S.me._preview && !(await securityGate(user, S.me, root, open))) return;
+  open();
+}));
 
 /* ---------- shell and routing ---------- */
 function shell() {
@@ -416,6 +419,15 @@ Object.assign(A, {
     if (q.request) { const r = S.requests.find(x => x.id === q.request); if (r) await save('requests', { ...r, status: 'Confirmed' }, { silent: true }); }
     toast('Booking ' + b.no + ' created'); location.hash = '#/booking/' + nid;
   },
+  bkCancelAsk() { openModal('Cancel booking ' + (UI.edit.rec.no || ''), `<p>Write why this booking is cancelled. ${isAdmin() ? 'As admin or manager you can confirm it on the next screen.' : 'The admin or a manager confirms it before it is cancelled.'}</p><label>Reason<textarea id="cxReason" rows="4" placeholder="Guest cancelled, agent request, visa refused…"></textarea></label>`, `<button class="btn" data-act="closeModal">Back</button><button class="btn d" data-act="bkCancelSend">Ask to cancel</button>`); },
+  async bkCancelSend() { const reason = ($('#cxReason')?.value || '').trim(); if (reason.length < 4) { toast('Write the reason for cancelling'); return; }
+    const r = UI.edit.rec; r.cancel = { reason, by: S.user.uid, at: new Date().toISOString(), prev: r.status || 'Under process' }; r.status = 'Cancellation requested';
+    closeModal(); const id = await save('bookings', r); if (id) { await savePortalCopy(r); toast(isAdmin() ? 'Request saved. Confirm it below.' : 'Sent to the admin and managers for confirmation'); render(); } },
+  async bkCancelDecide(yes, btn) { if (!isAdmin()) { toast('Only the admin or a manager can confirm'); return; } const r = UI.edit.rec; if (!r.cancel) return;
+    if (yes === 'yes' && !confirmBtn(btn, 'Click again to cancel the booking')) return;
+    const note = yes === 'no' ? (prompt('Why is the cancellation rejected? (optional)') || '') : '';
+    Object.assign(r.cancel, { decision: yes, decidedBy: S.user.uid, decidedAt: new Date().toISOString(), note }); r.status = yes === 'yes' ? 'Cancelled' : (r.cancel.prev || 'Under process');
+    const id = await save('bookings', r); if (id) { await savePortalCopy(r); toast(yes === 'yes' ? 'Booking cancelled' : 'Cancellation rejected'); render(); } },
   async saveBooking() { if ((UI.edit.rec.program || []).length) UI.edit.rec.itinerary = programText(UI.edit.rec); const id = await save('bookings', UI.edit.rec); if (id) { await savePortalCopy(UI.edit.rec); render(); } },
   async saveSimple(col) { if (!UI.edit.rec.name) { toast('Name is needed'); return; } const id = await save(col, UI.edit.rec); if (id) location.hash = '#/' + col; },
   async delRec(col, btn) { if (!confirmBtn(btn, 'Click again to delete')) return; const id = UI.edit.rec.id; if (await remove(col, id)) { if (col === 'bookings') remove('portalBookings', id); location.hash = '#/' + col; } },
@@ -467,7 +479,7 @@ document.addEventListener('keydown', e => { if (e.key === 'Escape') closeModal()
 /* ---------- forms ---------- */
 document.addEventListener('submit', async e => {
   e.preventDefault(); const f = e.target; const fd = Object.fromEntries(new FormData(f));
-  if (f.id === 'loginForm') { $('#loginErr').textContent = ''; try { await signInWithEmailAndPassword(auth, fd.email.trim(), fd.password); } catch (x) { $('#loginErr').textContent = /invalid|wrong|not-found/.test(x.code || '') ? 'Email or password is not right.' : 'Could not sign in: ' + (x.code || x.message); } return; }
+  if (f.id === 'loginForm') { $('#loginErr').textContent = ''; try { await signInWithEmailAndPassword(auth, fd.email.trim(), fd.password); savePassword(fd.email.trim(), fd.password); } catch (x) { $('#loginErr').textContent = /invalid|wrong|not-found/.test(x.code || '') ? 'Email or password is not right.' : 'Could not sign in: ' + (x.code || x.message); } return; }
   if (f.id === 'newLogin') {
     const data = Object.fromEntries([...f.querySelectorAll('[data-f]')].map(el => [el.dataset.f, el.value.trim()]));
     const isAgent = 'agentId' in data; if (isAgent && !data.agentId) { toast('Choose the agent company'); return; }

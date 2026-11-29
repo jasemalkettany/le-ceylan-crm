@@ -22,6 +22,8 @@ service cloud.firestore {
     match /users/{uid} {
       allow read: if signedIn() && (request.auth.uid == uid || isStaff());
       allow create, update, delete: if isAdmin();
+      // each person may only stamp their own security dates (email check, password change)
+      allow update: if signedIn() && request.auth.uid == uid && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['emailVerifiedAt', 'pwChangedAt']);
     }
 
     match /settings/main { allow read: if active(); allow write: if isAdmin(); }
@@ -111,7 +113,9 @@ service cloud.firestore {
     match /unsubs/{id} { allow create: if request.resource.data.keys().hasOnly(['email', 'at']) && request.resource.data.email is string && request.resource.data.email.size() < 200; allow read: if isStaff(); }
 
     // internal records: staff only
-    match /bookings/{id} { allow read: if isStaff() && ownFile(); allow write: if can('sales') || can('operations') || can('finance'); }
+    // only the admin or a manager can make a booking Cancelled (others ask with a reason)
+    function cancelOk() { return request.resource.data.get('status', '') != 'Cancelled' || (resource != null && resource.data.get('status', '') == 'Cancelled') || isAdmin(); }
+    match /bookings/{id} { allow read: if isStaff() && ownFile(); allow create, update: if (can('sales') || can('operations') || can('finance')) && cancelOk(); allow delete: if can('sales') || can('operations') || can('finance'); }
     match /quotes/{id} { allow read: if isStaff() && ownFile(); allow write: if can('sales'); }
     match /inquiries/{id} { allow read: if isStaff(); allow write: if can('sales'); }
     match /rates/{id} { allow read: if isStaff(); allow create, update: if can('rates') && entryOk(); allow delete: if can('rates') && role() != 'dataentry'; }
