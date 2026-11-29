@@ -19,7 +19,7 @@ export const roleName = r => (ROLES.find(x => x[0] === r) || [r, r === 'staff' ?
 export const APPROVAL_COLS = ['rates', 'offers', 'itineraries', 'dayplans', 'suppliers'];
 
 export const S = {
-  user: null, me: null, settings: null, loaded: {},
+  user: null, me: null, settings: null, loaded: {}, contracts: [], ctpl: {},
   agents: [], suppliers: [], rates: [], dayplans: [], employees: [], leaves: [], attendance: [], tasks: [], itineraries: [], offers: [], inquiries: [], quotes: [], bookings: [], requests: [], users: [],
   myAgent: null,
 };
@@ -134,6 +134,9 @@ export function startData(onData) {
     const own = S.me.role === 'salesexec';
     for (const c of ['agents', 'suppliers', 'rates', 'itineraries', 'offers', 'dayplans', 'inquiries', 'quotes', 'bookings', 'requests', 'users', 'tasks', 'agentQuotes', 'visaRequests', 'registrations', 'contacts', 'campaigns']) sub(c, own && ['quotes', 'bookings'].includes(c) ? query(collection(db, c), where('createdBy', '==', S.user.uid)) : collection(db, c), onData);
     UI.canHR = S.me.role === 'admin' || (S.me.sections || []).includes('hr');
+    { const boss = ['admin', 'manager'].includes(S.me.role); const secs = S.me.sections || ({ staff: ['sales'], salesexec: ['sales'], salesmgr: ['sales', 'rates'], operations: ['operations', 'rates'], accountant: ['finance'], dataentry: ['rates'] }[S.me.role] || ['sales']); const ct = boss ? null : [...(secs.includes('sales') ? ['Agent', 'Client'] : []), ...(secs.includes('rates') || secs.includes('operations') ? ['Hotel', 'Supplier', 'Driver'] : []), ...(secs.includes('hr') ? ['Employee'] : [])];
+      if (boss) sub('contracts', collection(db, 'contracts'), onData); else if (ct.length) sub('contracts', query(collection(db, 'contracts'), where('type', 'in', ct)), onData); else S.contracts = [];
+      unsubs.push(onSnapshot(doc(db, 'settings', 'contracts'), s => { S.ctpl = s.exists() ? (s.data().tpl || {}) : {}; onData(); }, () => { })); }
     for (const c of ['employees', 'leaves', 'attendance']) sub(c, UI.canHR ? collection(db, c) : query(collection(db, c), where('userId', '==', S.user.uid)), onData);
   } else if (S.me?.role === 'agent' && S.me.agentId) {
     const aid = S.me.agentId;

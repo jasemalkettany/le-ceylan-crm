@@ -8,6 +8,7 @@ import { P } from './portal.js';
 import { MORE_A, setRender, syncTiers, pendingCount, portalFooter } from './more.js';
 import { AGENT_A, loadProfile } from './agentx.js';
 import { RH_A } from './rh.js';
+import { CT_A, blankContract, ctAllowed } from './contracts.js';
 import { startIdle, stopIdle, initPickers } from './ux.js';
 import { STUDIO_A, publicView, importContacts, publicHome } from './studio.js';
 const HOST = location.hostname; const ON_CRM = /^crm\./.test(HOST); const ON_OWN = /leceylan\.ae$/.test(HOST);
@@ -15,7 +16,7 @@ const CRM_LIVE = true; // switch on once crm.leceylan.ae is served
 const CRM_URL = 'https://crm.leceylan.ae/', AGENT_URL = 'https://www.leceylan.ae/';
 async function publicOrLogin(msg) { if (ON_CRM) { loginView(msg); return; } if (msg) { loginView(msg); return; } root.innerHTML = '<div class="boot">Loading…</div>'; try { root.innerHTML = await publicHome(); } catch (e) { loginView(); } }
 const DEMO_AGENT = { id: '_demo', name: 'Demo agency (sample)', country: 'United Arab Emirates', currency: 'AED', tier: 'A', creditLimit: 50000, wallet: 5000 };
-Object.assign(MORE_A, AGENT_A, STUDIO_A, RH_A, {
+Object.assign(MORE_A, AGENT_A, STUDIO_A, RH_A, CT_A, {
   previewAgent() { const list = [...S.agents.filter(a => a.type !== 'Direct customer'), DEMO_AGENT];
     openModal('View the agent portal', `<p class="note">See the portal exactly as one of your agents sees it: their offers, prices in their currency and their profit group.</p><label>Agent<select id="pvAgent">${list.map(a => `<option value="${esc(a.id)}">${esc(a.name)}${a.country ? ' · ' + esc(a.country) : ''}${a.currency ? ' · ' + esc(a.currency) : ''}</option>`).join('')}</select></label><div class="row" style="margin-top:12px"><button class="btn p" data-act="startPreview">Open portal</button></div>`); },
   startPreview() { const aid = $('#pvAgent').value; const a = aid === DEMO_AGENT.id ? DEMO_AGENT : S.agents.find(x => x.id === aid); if (!a) return; closeModal(); stopChat(); S.realMe = S.me; S.me = { ...S.me, role: 'agent', agentId: aid, tier: a.tier || 'A', _preview: true }; S.myAgent = { ...a }; UI.prof = null; UI.sl = null; shell(); startData(onData); location.hash = '#/home'; route(); },
@@ -32,7 +33,7 @@ const ICON = {
   dashboard: 'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z', quotes: 'M6 3h9l4 4v14H6zM14 3v5h5M9 13h7M9 17h5', bookings: 'M4 6h16v14H4zM8 3v6M16 3v6M4 11h16', agents: 'M8 11a4 4 0 100-8 4 4 0 000 8zM2 21c0-4 3-6 6-6s6 2 6 6M17 11a3 3 0 100-6M22 21c0-3-2-5-4-5.5',
   requests: 'M4 4h16v12H7l-3 3z', hotelRates: 'M3 21V8l9-5 9 5v13M9 21v-6h6v6', transportRates: 'M5 17h14M6 17V9l2-4h8l2 4v8M7 21v-2M17 21v-2', suppliers: 'M3 7h18v13H3zM8 7V4h8v3', activityRates: 'M12 3l2.5 6H21l-5 4 2 7-6-4-6 4 2-7-5-4h6.5z', guideRates: 'M12 12a4 4 0 100-8 4 4 0 000 8zM4 21c0-4 4-6 8-6s8 2 8 6',
   finance: 'M3 7.5A2.5 2.5 0 015.5 5H18v3M3 7.5V18a2 2 0 002 2h14a1 1 0 001-1v-3M3 7.5A2.5 2.5 0 005.5 10H20v3M20 13h-4a1.5 1.5 0 000 3h4z', itineraries: 'M5 19c3-10 11-4 14-14', offers: 'M3 12l9-9 9 9-9 9z', users: 'M12 12a4 4 0 100-8 4 4 0 000 8zM4 21c0-4 4-6 8-6s8 2 8 6', settings: 'M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1M15 4v4M9 10v4M17 16v4',
-  home: 'M3 12l9-8 9 8M5 10v10h14V10', account: 'M12 12a4 4 0 100-8 4 4 0 000 8zM4 21c0-4 4-6 8-6s8 2 8 6',
+  home: 'M3 12l9-8 9 8M5 10v10h14V10', contracts: 'M7 3h8l4 4v14H7zM15 3v4h4M10 12h6M10 16h6M10 8h2', account: 'M12 12a4 4 0 100-8 4 4 0 000 8zM4 21c0-4 4-6 8-6s8 2 8 6',
 };
 const ico = k => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="${ICON[k] || ICON.dashboard}"/></svg>`;
 // modules across the top; each has its own side menu (RezLive-style layout, VoyEngine features)
@@ -44,6 +45,7 @@ const MODS_STAFF = [
   { k: 'finance', label: 'Finance', icon: 'finance', items: [['finance/recv', 'Invoices'], ['finance/stmt', 'Statements'], ['finance/pay', 'Supplier bills'], ['finance/pl', 'P&L & reports'], ['finance/qb', 'QuickBooks']] },
   { k: 'hr', label: 'HR', icon: 'users', items: [['employees', 'Employees'], ['leave', 'Leave'], ['attendance', 'Attendance'], ['expiries', 'Expiry alerts']] },
   { k: 'chat', label: 'Chat & tasks', icon: 'requests', items: [['chat', 'Team chat'], ['tasks', 'Tasks']] },
+  { k: 'contracts', label: 'Contracts', icon: 'contracts', items: [['contracts', 'All contracts'], ['ctemplates', 'Contract templates']] },
   { k: 'admin', label: 'Admin', icon: 'settings', items: [['users', 'Team & Users'], ['approvals', 'Approvals'], ['settings', 'Companies & settings'], ['portalset', 'Agent portal'], ['website', 'Website'], ['contacts', 'Agent contacts'], ['campaigns', 'Email campaigns']] },
 ];
 const HR_ONLY = ['employees', 'employee', 'expiries'];
@@ -60,11 +62,11 @@ const MODS_AGENT = [
   { k: 'account', label: 'My account', icon: 'account', items: [['account', 'Profile & branding'], ['help', 'Help & tutorials']] },
 ];
 export const SECTIONS_LIST = [['sales', 'Sales'], ['operations', 'Operations'], ['rates', 'Rates & supply'], ['finance', 'Finance'], ['admin', 'Admin']];
-const canSee = k => !isStaff() || k === 'dashboard' || k === 'chat' || k === 'hr' || S.me.role === 'admin' || (S.me.sections || ROLE_PRESETS[S.me.role] || ['sales']).includes(k);
+const canSee = k => !isStaff() || k === 'dashboard' || (k === 'contracts' && ctAllowed().length > 0) || k === 'chat' || k === 'hr' || S.me.role === 'admin' || (S.me.sections || ROLE_PRESETS[S.me.role] || ['sales']).includes(k);
 const mods = () => (isStaff() ? MODS_STAFF : MODS_AGENT).filter(m => canSee(m.k));
 const ROUTE_MOD = (r) => { r = r || ''; if (!r) return (isStaff() ? MODS_STAFF : MODS_AGENT)[0]; const all = isStaff() ? MODS_STAFF : MODS_AGENT; return (all.find(m => m.k !== 'dashboard' && m.items.some(([h]) => h === r || h.split('/')[0] === r.split('/')[0])) || all[0]); };
-const EDIT_COL = { employee: 'employees', dayplan: 'dayplans', quote: 'quotes', booking: 'bookings', agent: 'agents', supplier: 'suppliers', rate: 'rates', itinerary: 'itineraries', offer: 'offers', request: 'requests' };
-const EDIT_NAV = { employee: 'employees', dayplan: 'dayplans', quote: 'quotes', booking: 'bookings', agent: 'agents', supplier: 'suppliers', itinerary: 'itineraries', offer: 'offers', request: 'requests' };
+const EDIT_COL = { contract: 'contracts', employee: 'employees', dayplan: 'dayplans', quote: 'quotes', booking: 'bookings', agent: 'agents', supplier: 'suppliers', rate: 'rates', itinerary: 'itineraries', offer: 'offers', request: 'requests' };
+const EDIT_NAV = { contract: 'contracts', employee: 'employees', dayplan: 'dayplans', quote: 'quotes', booking: 'bookings', agent: 'agents', supplier: 'suppliers', itinerary: 'itineraries', offer: 'offers', request: 'requests' };
 
 /* ---------- auth ---------- */
 function loginView(msg = '') {
@@ -126,7 +128,7 @@ window.addEventListener('hashchange', () => { if (!S.user) { if (/^#\/(register|
 function startEdit() {
   const { name, id, params } = current; const col = EDIT_COL[name];
   if (id && id !== 'new') { const r = S[col].find(x => x.id === id); if (!r) { UI.edit = { kind: name, col, waiting: id }; return; } UI.edit = { kind: name, col, rec: clone(r) }; }
-  else UI.edit = { kind: name, col, rec: blank(name, params) };
+  else UI.edit = { kind: name, col, rec: name === 'contract' ? blankContract(params) : blank(name, params) };
   const r = UI.edit.rec;
   if (r && ['quote', 'booking'].includes(name)) for (const k of ['hotels', 'transport', 'activities', 'misc', 'payments', 'destinations', 'program']) r[k] = r[k] || [];
   if (name === 'quote' && r && !r.id && params?.req) { const q = S.requests.find(x => x.id === params.req); if (q) { Object.assign(r, { agent: q.agentId, lead: q.lead || '', adults: q.adults, children: q.children, childAges: q.childAges || '', nationality: q.nationality || '', arrival: q.arrival, departure: q.departure, agentRef: q.agentRef || '', notes: `${q.title ? q.title + '\n' : ''}${q.notes || ''}`, request: q.id, destinations: q.destination ? [q.destination] : [] }); const ag = S.agents.find(a => a.id === q.agentId); if (ag) { r.currency = ag.currency || r.currency; r.company = ag.company || r.company; } } }
@@ -188,7 +190,7 @@ document.addEventListener('input', e => { if (e.target.id === 'agentQ') { UI.age
 document.addEventListener('change', e => {
   const el = e.target;
   if (el.id === 'contactsIn' && el.files?.[0]) { importContacts(el.files[0]).catch(x => toast('Could not read the file: ' + x.message)); el.value = ''; return; }
-  if (el.dataset.actChange && (AGENT_A[el.dataset.actChange] || STUDIO_A[el.dataset.actChange] || RH_A[el.dataset.actChange])) { A[el.dataset.actChange](el.dataset.id, el); return; }
+  if (el.dataset.actChange && (AGENT_A[el.dataset.actChange] || STUDIO_A[el.dataset.actChange] || RH_A[el.dataset.actChange] || CT_A[el.dataset.actChange])) { A[el.dataset.actChange](el.dataset.id, el); return; }
   if (el.dataset.filter) { UI.filter[el.dataset.filter] = el.value; render(); return; }
   if (el.dataset.actChange === 'useItin') { const it = S.itineraries.find(x => x.id === el.value); if (it && UI.edit?.rec) { Object.assign(UI.edit.rec, { itinerary: it.days || '', inclusions: it.inclusions || UI.edit.rec.inclusions || '', exclusions: it.exclusions || UI.edit.rec.exclusions || '' }); render(); toast('Itinerary copied'); } return; }
   if (el.id === 'roleSel' || el.id === 'roleEdit') { const box = el.id === 'roleSel' ? $('#accessBox') : $('#accessEdit'); if (box) box.innerHTML = accessFields({ role: el.value }); return; }

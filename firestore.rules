@@ -81,6 +81,10 @@ service cloud.firestore {
 
     // agent portal v2: builder settings, agent branding, agent quotations, visa, sign-ups, contacts, campaigns
     match /settings/public { allow read: if true; allow write: if isAdmin(); }
+    // contracts: admin and manager see all; sales see agents and clients; rates/operations see hotels, suppliers, drivers; HR sees employees
+    function ctOk(t) { return isAdmin() || (t in ['Agent', 'Client'] && can('sales')) || (t in ['Hotel', 'Supplier', 'Driver'] && (can('rates') || can('operations'))) || (t == 'Employee' && can('hr')); }
+    match /contracts/{id} { allow read: if isStaff() && ctOk(resource.data.type); allow create: if isStaff() && ctOk(request.resource.data.type); allow update: if isStaff() && ctOk(resource.data.type) && ctOk(request.resource.data.type); allow delete: if isAdmin(); }
+    match /settings/contracts { allow read: if isStaff(); allow write: if isAdmin(); }
     match /settings/srilanka { allow read: if isStaff(); allow write: if can('rates'); }
     match /agentProfiles/{aid} { allow read: if isStaff() || (isAgent() && myAgent() == aid); allow write: if (isAgent() && myAgent() == aid) || isAdmin(); }
     match /agentQuotes/{id} {
