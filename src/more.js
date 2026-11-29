@@ -5,7 +5,7 @@ import { V, EDIT } from './staff.js';
 import { P } from './portal.js';
 
 let rerender = () => { };
-export const setRender = f => { rerender = f; };
+export const setRender = f => { rerender = f; UI.redraw = () => redraw(); };
 export const redraw = () => rerender();
 export const MORE_MODS = {};
 const go = h => `href="#/${h}"`;

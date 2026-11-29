@@ -453,3 +453,4 @@ h1.rot{position:relative;min-height:2.6em}h1.rot span{position:absolute;left:0;t
 @media (max-width:860px){.s-offices{grid-template-columns:1fr}}
 .ph-bad{border-color:var(--red)!important;background:#fff6f6}.phmsg{color:var(--red);font-size:12px;margin-top:3px}
 .mkpair{display:flex;gap:4px}.mkpair input{flex:1;min-width:0}.mkpair select{width:auto}
+.dchart th,.dchart td{padding:4px 6px;font-size:12px;white-space:nowrap}.dchart th{background:#eef4f9}
