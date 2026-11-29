@@ -75,7 +75,7 @@ function datePair(el) {
   }
 }
 export function initPickers() {
-  document.addEventListener('change', e => { if (e.target?.type === 'date' && e.isTrusted) datePair(e.target); }, true);
+  document.addEventListener('change', e => { if (e.target?.type === 'date') datePair(e.target); }, true);
   document.addEventListener('focusin', e => { const c = e.target.closest?.(CITY_SEL); if (c) cityList(c); const p = e.target.closest?.(PHONE_SEL); if (p) phoneFocus(p); });
   document.addEventListener('focusout', e => { const p = e.target.closest?.(PHONE_SEL); if (p) phoneCheck(p); });
   document.addEventListener('focusin', e => { const el = e.target.closest?.(SEL); if (el) open(el); else if (!e.target.closest?.('.cpick')) close(); });
