@@ -96,6 +96,7 @@ const EDIT_NAV = { contract: 'contracts', employee: 'employees', dayplan: 'daypl
 
 /* ---------- auth ---------- */
 function loginView(msg = '') {
+  if (ON_AGENTS && AGENTS_LIVE) { location.replace(WWW + (msg ? '?lm=' + encodeURIComponent(msg) : '') + '#s-login'); return; }
   if (ON_AGENTS) { root.innerHTML = `<div class="login"><div class="login-l"><div class="brand"><img src="logo.png" alt="Le Ceylan Destinations" class="lclogo"></div><form id="loginForm" method="post" action="#" autocomplete="on"><h1>Agent portal</h1><p class="lead">Sign in for net rates, packages, quotations and your bookings.</p>
   <label>Email<input name="email" type="email" autocomplete="username" required></label><label>Password<input name="password" type="password" autocomplete="current-password" required></label>
   <div class="err" id="loginErr">${esc(msg)}</div><button class="btn p big" type="submit">Sign in →</button><button class="link" type="button" data-act="forgot" style="justify-self:end">Forgot password?</button>
