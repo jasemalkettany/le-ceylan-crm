@@ -140,9 +140,10 @@ export async function dailyFx(force) {
   if (!force && st.fxDate === day) return; fxBusy = true;
   try { const r = await fetch('https://open.er-api.com/v6/latest/AED'); const j = await r.json(); if (j.result !== 'success') throw new Error('rates not available');
     const lock = st.fxLock || {}; const fx = { ...(st.fx || {}), AED: 1 };
-    for (const c of CURS) if (c !== 'AED' && j.rates?.[c] && !lock[c]) fx[c] = +(1 / j.rates[c]).toPrecision(6);
+    const recent = d => d && (Date.now() - new Date(d + 'T12:00:00')) / 864e5 <= 7; const keepF = Object.fromEntries(Object.entries(st.fxFardan || {}).filter(([, d]) => recent(d)));
+    for (const c of CURS) if (c !== 'AED' && j.rates?.[c] && !lock[c] && !keepF[c]) fx[c] = +(1 / j.rates[c]).toPrecision(6);
     // Al Fardan Exchange bank-transfer rates (from their emails, foreign units per 1 AED) win when they are 7 days old or less
-    const fard = {}; try { const f = await (await fetch('/fx-fardan.json?' + day, { cache: 'no-store' })).json();
+    const fard = { ...keepF }; try { const f = await (await fetch('/fx-fardan.json?' + day, { cache: 'no-store' })).json();
       for (const [c, x] of Object.entries(f.rates || {})) if (CURS.includes(c) && !lock[c] && num(x.rate) && (Date.now() - new Date(x.date + 'T12:00:00')) / 864e5 <= 7) { fx[c] = +(1 / num(x.rate)).toPrecision(6); fard[c] = x.date; } } catch (e) { }
     await setDoc(doc(db, 'settings', 'main'), { fx, fxDate: day, fxAt: new Date().toISOString(), fxSource: j.time_last_update_utc || '', fxFardan: fard }, { merge: true });
     if (force) toast('Exchange rates updated');

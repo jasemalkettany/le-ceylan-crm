@@ -424,6 +424,13 @@ Object.assign(A, {
     toast('Booking ' + b.no + ' created'); location.hash = '#/booking/' + nid;
   },
   fxNow() { dailyFx(true); },
+  // Al Fardan rate email pasted by the team: "LKR 90.30" = rupees per 1 AED; saved as fixed rates for today
+  async fardanPaste() { const t = ($('#fardanTxt')?.value || '').replace(/\s+/g, ' '); const found = {};
+    for (const c of CURS) { const m = t.match(new RegExp('\\b' + c + '\\s+([0-9][0-9,]*\\.?[0-9]*)')); if (m && c !== 'AED') found[c] = num(m[1].replace(/,/g, '')); }
+    if (!Object.keys(found).length) { toast('No rates found in the text'); return; }
+    const st = S.settings || {}; const fx = { ...(st.fx || {}) }, lock = { ...(st.fxLock || {}) }, fard = { ...(st.fxFardan || {}) };
+    for (const [c, r] of Object.entries(found)) { fx[c] = +(1 / r).toPrecision(6); fard[c] = today(); }
+    try { await setDoc(doc(db, 'settings', 'main'), { fx, fxFardan: fard, fxLock: lock }, { merge: true }); toast('Al Fardan rates saved: ' + Object.entries(found).map(([c, r]) => c + ' ' + r).join(', ')); render(); } catch (e) { toast('Could not save: ' + (e.code || e.message)); } },
   async icIssue() { const r = UI.edit.rec; const op = r.opCompany || opCompanyFor(r); if (!op) { toast('Choose the local company first'); return; }
     r.opCompany = op; const c = coById(op); const pre = (/curative/i.test(c.name) ? 'CV' : /bali/i.test(c.name) ? 'LCB' : 'LCSL') + '/IC/' + today().slice(2, 4) + '/';
     r.ic = { no: pre + String(await nextNo('ic_' + op, '', 0)).padStart(4, '0'), date: today(), amount: icAmount(r), currency: r.currency, from: op, to: r.company };
