@@ -408,3 +408,9 @@ body[data-role=dataentry] [data-act^=publish],body[data-role=dataentry] [data-ac
 .cpick .flag,.flag{width:20px;height:15px;object-fit:cover;border-radius:2px;box-shadow:0 0 0 1px rgba(0,0,0,.08);flex:none}
 input.hasflag{background-repeat:no-repeat;background-size:20px 15px;background-position:10px center;padding-left:38px}
 .vzh{font-size:14px;color:var(--indigo);margin:16px 0 6px}
+/* Arabic under the English label */
+.ar{display:block;font-family:'Noto Sans Arabic',Tahoma,Arial,sans-serif;font-weight:500;font-size:.92em;color:var(--mute);text-align:right;line-height:1.5}
+h1 .ar,h3 .ar{display:block;font-size:.7em}
+label .ar{margin:1px 0 3px}
+.vzh{display:flex;justify-content:space-between;align-items:baseline;gap:12px;border-bottom:1px solid var(--line);padding-bottom:4px}.vzh .ar{display:inline;font-size:.95em;color:var(--indigo)}
+h1 .ar{text-align:left;font-size:.6em}

@@ -18,6 +18,14 @@ export const VISA_TIPS = {
   Indonesia: 'Passport: a sharp, landscape photo of the bio page, not cropped or covered. Photo: recent colour photo, JPG or PNG, at least 400×600 px, under 2 MB, head 50–60% of the height. For the C1 visa also send a personal bank statement for the last 3 months showing at least USD 2,000. A return or onward ticket is needed.',
   'Sri Lanka': 'Passport valid for at least 6 months after arrival. A clear photo of the passport bio page and a recent colour photo on a white background.',
 };
+export const VISA_TIPS_AR = {
+  Indonesia: 'جواز السفر: صورة واضحة وأفقية لصفحة البيانات، غير مقصوصة أو مغطاة. الصورة الشخصية: حديثة وملونة بصيغة JPG أو PNG، بحجم لا يقل عن 400×600 بكسل وأقل من 2 ميغابايت، ويشغل الرأس 50–60% من ارتفاع الصورة. لتأشيرة C1 يُرجى إرسال كشف حساب بنكي شخصي لآخر 3 أشهر برصيد لا يقل عن 2,000 دولار أمريكي. تذكرة عودة أو مغادرة مطلوبة.',
+  'Sri Lanka': 'يجب أن يكون جواز السفر صالحاً لمدة 6 أشهر على الأقل بعد الوصول. صورة واضحة لصفحة بيانات الجواز وصورة شخصية حديثة ملونة بخلفية بيضاء.',
+};
+export const AR = {"Traveller": "المسافر", "Passport": "جواز السفر", "Contact": "بيانات التواصل", "Travel": "السفر", "Title": "اللقب", "Surname / family name (as in passport)": "اسم العائلة (كما في الجواز)", "Given names (as in passport)": "الاسم الأول والأسماء الأخرى (كما في الجواز)", "Gender": "الجنس", "Date of birth": "تاريخ الميلاد", "Country of birth": "بلد الميلاد", "Nationality": "الجنسية", "Occupation": "المهنة", "Marital status": "الحالة الاجتماعية", "Passport number": "رقم جواز السفر", "Issuing country": "بلد الإصدار", "Date of issue": "تاريخ الإصدار", "Date of expiry": "تاريخ الانتهاء", "Email": "البريد الإلكتروني", "Mobile number": "رقم الجوال", "Home address": "عنوان السكن", "Visa type": "نوع التأشيرة", "Purpose of visit": "الغرض من الزيارة", "Arrival date": "تاريخ الوصول", "Departure date": "تاريخ المغادرة", "Arrival airport / port": "مطار أو ميناء الوصول", "Flight number": "رقم الرحلة", "Hotel or address during the stay": "الفندق أو العنوان أثناء الإقامة", "Notes": "ملاحظات", "Documents": "المستندات", "Male": "ذكر", "Female": "أنثى", "Single": "أعزب", "Married": "متزوج", "Divorced": "مطلق", "Widowed": "أرمل", "Tourism": "سياحة", "Business": "أعمال", "Family visit": "زيارة عائلية", "Transit": "عبور", "Medical treatment": "علاج طبي", "Other": "أخرى", "Passport bio page": "صفحة بيانات جواز السفر", "Photo (white background)": "صورة شخصية (خلفية بيضاء)", "Return ticket": "تذكرة العودة", "Hotel booking": "حجز الفندق", "Bank statement (last 3 months, for C1)": "كشف حساب بنكي (آخر 3 أشهر، لتأشيرة C1)", "Photo": "صورة شخصية", "Passport copy": "نسخة جواز السفر"};
+// English label with the Arabic underneath
+export const bl = t => `${esc(t)}${AR[t] ? `<span class="ar" dir="rtl" lang="ar">${AR[t]}</span>` : ''}`;
+const opt = o => `<option value="${esc(o)}">${esc(o)}${AR[o] ? ' / ' + AR[o] : ''}</option>`;
 const allKeys = () => VISA_FIELDS.flatMap(([, fs]) => fs);
 
 /* the agent's form */
@@ -25,18 +33,18 @@ export function visaForm(country) {
   const types = VISA_TYPES[country] || VISA_TYPES[country === 'Bali' ? 'Indonesia' : ''] || [];
   const f = ([k, label, type, opts]) => {
     const id = 'vz_' + k;
-    if (type === 'select') return `<label>${esc(label)}<select id="${id}"><option value=""></option>${opts.map(o => `<option>${esc(o)}</option>`).join('')}</select></label>`;
-    if (type === 'visatype') return types.length ? `<label>${esc(label)}<select id="${id}">${types.map(o => `<option>${esc(o)}</option>`).join('')}</select></label>` : `<label>${esc(label)}<input id="${id}"></label>`;
-    if (type === 'textarea') return `<label>${esc(label)}<textarea id="${id}" rows="2"></textarea></label>`;
-    if (type === 'country') return `<label>${esc(label)}<input id="${id}" data-country autocomplete="off"></label>`;
-    return `<label>${esc(label)}<input id="${id}" type="${type || 'text'}"></label>`;
+    if (type === 'select') return `<label>${bl(label)}<select id="${id}"><option value=""></option>${opts.map(opt).join('')}</select></label>`;
+    if (type === 'visatype') return types.length ? `<label>${bl(label)}<select id="${id}">${types.map(o => `<option>${esc(o)}</option>`).join('')}</select></label>` : `<label>${bl(label)}<input id="${id}"></label>`;
+    if (type === 'textarea') return `<label>${bl(label)}<textarea id="${id}" rows="2"></textarea></label>`;
+    if (type === 'country') return `<label>${bl(label)}<input id="${id}" data-country autocomplete="off"></label>`;
+    return `<label>${bl(label)}<input id="${id}" type="${type || 'text'}"></label>`;
   };
-  return VISA_FIELDS.map(([g, fs]) => `<h3 class="vzh">${esc(g)}</h3><div class="grid">${fs.map(f).join('')}</div>`).join('') + `<h3 class="vzh">Notes</h3><textarea id="vz_notes" rows="2" placeholder="Anything we should know"></textarea>`;
+  return VISA_FIELDS.map(([g, fs]) => `<h3 class="vzh">${bl(g)}</h3><div class="grid">${fs.map(f).join('')}</div>`).join('') + `<h3 class="vzh">${bl('Notes')}</h3><textarea id="vz_notes" rows="2" placeholder="Anything we should know / أي معلومات إضافية"></textarea>`;
 }
 export function readVisaForm() {
   const out = {}; for (const [k] of allKeys()) out[k] = ($('#vz_' + k)?.value || '').trim(); out.notes = ($('#vz_notes')?.value || '').trim();
   const miss = ['surname', 'given', 'dob', 'nationality', 'passportNo', 'expiryDate', 'arrival'].filter(k => !out[k]);
-  if (out.expiryDate && out.arrival) { const six = new Date(out.arrival + 'T12:00:00'); six.setMonth(six.getMonth() + 6); if (new Date(out.expiryDate + 'T12:00:00') < six) out._warn = 'The passport must be valid for at least 6 months after arrival.'; }
+  if (out.expiryDate && out.arrival) { const six = new Date(out.arrival + 'T12:00:00'); six.setMonth(six.getMonth() + 6); if (new Date(out.expiryDate + 'T12:00:00') < six) out._warn = 'The passport must be valid for at least 6 months after arrival. / يجب أن يكون جواز السفر صالحاً لمدة 6 أشهر على الأقل بعد الوصول.'; }
   return { out, miss };
 }
 
