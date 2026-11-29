@@ -67,7 +67,7 @@ function datePair(el) {
     const re = new RegExp('(^|[._])' + a + '$'); if (!re.test(k)) continue;
     const want = k.replace(new RegExp(a + '$'), b); const sc = el.closest('.grid,form,.card,.modal') || document;
     const other = [...sc.querySelectorAll('input[type=date]')].find(x => dkey(x) === want); if (!other) return;
-    const d = new Date(el.value + 'T00:00:00'); d.setDate(d.getDate() + add); const min = d.toISOString().slice(0, 10);
+    const d = new Date(el.value + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + add); const min = d.toISOString().slice(0, 10);
     other.min = min;
     if (!other.value || other.value < min || add) { if (!other.value || other.value <= el.value) { other.value = min; other.dispatchEvent(new Event('input', { bubbles: true })); other.dispatchEvent(new Event('change', { bubbles: true })); } }
     setTimeout(() => { try { other.focus(); other.showPicker?.(); } catch (e) { } }, 60);
