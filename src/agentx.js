@@ -37,8 +37,8 @@ export function visibleTo(o, a = me()) {
   if (aud === 'agents') return (o.audAgents || []).includes(a.id);
   return true;
 }
-const liveOffers = () => (S.offers || []).filter(o => visibleTo(o));
-const liveItins = () => (S.itineraries || []).filter(o => visibleTo(o));
+export const liveOffers = () => (S.offers || []).filter(o => visibleTo(o));
+export const liveItins = () => (S.itineraries || []).filter(o => visibleTo(o));
 const pct = o => num(o.oldPrice) > num(o.priceFrom) && num(o.priceFrom) ? Math.round((1 - num(o.priceFrom) / num(o.oldPrice)) * 100) : 0;
 function countdown(to) { const ms = new Date(to + 'T23:59:59') - new Date(); if (ms <= 0) return 'ended'; const d = Math.floor(ms / 864e5), h = Math.floor(ms % 864e5 / 36e5), m = Math.floor(ms % 36e5 / 6e4); return `${d}d ${h}h ${m}m`; }
 setInterval(() => document.querySelectorAll('[data-cd]').forEach(e => { e.textContent = countdown(e.dataset.cd); }), 30000);
@@ -49,7 +49,7 @@ const card = (o, kind) => { const off = pct(o); const ph = (o.photos || [])[0] |
 
 /* ---------- home ---------- */
 const MAIN_DEST = ['Sri Lanka', 'Indonesia', 'Maldives', 'Thailand', 'Malaysia', 'UAE'];
-const AREAS = { Indonesia: ['Bali', 'Ubud', 'Gili Islands', 'Lombok', 'Nusa Penida', 'Komodo / Labuan Bajo', 'Yogyakarta', 'Jakarta', 'Puncak', 'Bandung'], 'Sri Lanka': ['Colombo', 'Kandy', 'Sigiriya', 'Nuwara Eliya', 'Ella', 'Yala', 'Galle', 'Bentota'], Thailand: ['Bangkok', 'Phuket', 'Krabi', 'Pattaya'], Malaysia: ['Kuala Lumpur', 'Langkawi', 'Penang'], UAE: ['Dubai', 'Abu Dhabi'] };
+export const AREAS = { Indonesia: ['Bali', 'Ubud', 'Gili Islands', 'Lombok', 'Nusa Penida', 'Komodo / Labuan Bajo', 'Yogyakarta', 'Jakarta', 'Puncak', 'Bandung'], 'Sri Lanka': ['Colombo', 'Kandy', 'Sigiriya', 'Nuwara Eliya', 'Ella', 'Yala', 'Galle', 'Bentota'], Thailand: ['Bangkok', 'Phuket', 'Krabi', 'Pattaya'], Malaysia: ['Kuala Lumpur', 'Langkawi', 'Penang'], UAE: ['Dubai', 'Abu Dhabi'] };
 P.home = { title: 'Home', render() {
   const p = portal(), a = me(); const offers = liveOffers(); const itins = liveItins();
   const tab = UI.dealTab || 'Top deals';

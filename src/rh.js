@@ -3,7 +3,7 @@
 import { S, UI, $, esc, num, fmt, today, cfg, toast, photoTag, isCurative, CV_DEST } from './core.js';
 import { P } from './portal.js';
 import { redraw } from './more.js';
-import { money, agentCur, conv } from './agentx.js';
+import { money, agentCur, conv, AREAS, liveOffers, liveItins } from './agentx.js';
 
 const go = h => `href="#/${h}"`;
 const portal = () => cfg().portal || {};
@@ -67,16 +67,34 @@ function dashboard() {
 
 /* ---------- search band with tabs ---------- */
 const MAIN_DEST = ['Sri Lanka', 'Bali', 'Maldives', 'Thailand', 'Malaysia'];
+const COUNTRIES = ['Sri Lanka', 'Indonesia', 'Maldives', 'Thailand', 'Malaysia', 'UAE'];
+const ctyOf = d => d === 'Bali' ? 'Indonesia' : d;
 function searchBand() {
-  const s = hs(), tab = UI.rhTab || 'hotels';
-  const dests = [...new Set([...hotels().map(h => h.destination).filter(Boolean), ...MAIN_DEST])].filter(d => !isCurative(me().company) || CV_DEST.includes(d));
-  const tabs = [['hotels', 'Hotels'], ['packages', 'Sri Lanka packages'], ['tours', 'Tours & transfers'], ['offline', 'Offline request']];
-  const body = tab === 'hotels' ? `<div class="rh-form"><label><span>Destination</span><select id="rb_dest">${dests.map(d => `<option ${d === s.dest ? 'selected' : ''}>${esc(d)}</option>`).join('')}</select></label><label><span>Check-in</span><input id="rb_cin" type="date" value="${esc(s.cin)}" min="${today()}"></label><label><span>Check-out</span><input id="rb_cout" type="date" value="${esc(s.cout)}" min="${today()}"></label><label><span>Rooms</span><input id="rb_rooms" type="number" min="1" value="${esc(s.rooms || 1)}"></label><label><span>Guests</span><input id="rb_guests" type="number" min="1" value="${esc(s.guests || 2)}"></label><button class="btn p" data-act="rhSearch">Search</button></div>`
-    : tab === 'packages' ? `<div class="rh-form one"><p>Pick a ready route, choose hotels and activities, and see the price straight away.</p><a class="btn p" ${go('slbuild')}>Build a Sri Lanka package</a></div>`
-    : tab === 'tours' ? `<div class="rh-form one"><p>Tours, transfers and activities with your prices.</p><a class="btn p" ${go('tours')}>See tours & transfers</a></div>`
-    : `<div class="rh-form one"><p>Groups, special requests or anything not listed: send it to our team.</p><a class="btn p" href="#/request/new">New offline request</a></div>`;
-  return `<div class="rh-band"><h1>${esc(portal().headline || 'Welcome')}${me().name ? ', ' + esc(me().name) : ''}</h1><p>${esc(portal().welcome || 'Search hotels, build packages and follow your bookings in one place.')}</p><div class="rh-tabs" role="tablist">${tabs.map(([k, l]) => `<button role="tab" aria-selected="${k === tab}" class="${k === tab ? 'on' : ''}" data-act="rhTab" data-id="${k}">${l}</button>`).join('')}</div>${body}</div>`;
+  const s = hs(), tab = UI.rhTab || 'package';
+  const cs = COUNTRIES.filter(d => !isCurative(me().company) || CV_DEST.includes(d)); const c = cs.includes(ctyOf(s.country || s.dest)) ? ctyOf(s.country || s.dest) : cs[0];
+  const areas = [...new Set([...(AREAS[c] || []), ...(tab === 'hotels' ? hotels().filter(h => h.destination === c || (c === 'Indonesia' && h.destination === 'Bali')).map(h => h.city).filter(Boolean) : [])])];
+  const tabs = [['package', 'Full package'], ['hotels', 'Accommodation'], ['transport', 'Transport'], ['tours', 'Tours & excursions'], ['offline', 'Offline request']];
+  const dates = `<label><span>Check-in</span><input id="rb_cin" type="date" value="${esc(s.cin)}" min="${today()}"></label><label><span>Check-out</span><input id="rb_cout" type="date" value="${esc(s.cout)}" min="${today()}"></label>`;
+  const who = `<label><span>Rooms</span><input id="rb_rooms" type="number" min="1" value="${esc(s.rooms || 1)}"></label><label><span>Adults</span><input id="rb_ad" type="number" min="1" value="${esc(s.adults || s.guests || 2)}"></label><label><span>Children</span><input id="rb_ch" type="number" min="0" value="${esc(s.children || 0)}"></label>`;
+  const where = `<label><span>Country</span><select id="rb_country" data-act-change="rbCountry">${cs.map(d => `<option ${d === c ? 'selected' : ''}>${esc(d)}</option>`).join('')}</select></label><label><span>Destination</span><select id="rb_area"><option value="">All of ${esc(c)}</option>${areas.map(a => `<option ${a === s.area ? 'selected' : ''}>${esc(a)}</option>`).join('')}</select></label>`;
+  const body = tab === 'offline' ? `<div class="rh-form one"><p>Groups, special requests or anything not listed: send it to our team.</p><a class="btn p" href="#/request/new">New offline request</a></div>`
+    : `<div class="rh-form rh-form2">${where}${tab === 'transport' || tab === 'tours' ? `<label><span>Date</span><input id="rb_cin" type="date" value="${esc(s.cin)}" min="${today()}"></label>` : dates}${who}<button class="btn p" data-act="rhSearch">Search</button></div>`;
+  return `<div class="rh-band"><h1>${esc(portal().headline || 'Welcome')}${me().name ? ', ' + esc(me().name) : ''}</h1><p>${esc(portal().welcome || 'Search packages, hotels, transport and tours in one place.')}</p><div class="rh-tabs" role="tablist">${tabs.map(([k, l]) => `<button role="tab" aria-selected="${k === tab}" class="${k === tab ? 'on' : ''}" data-act="rhTab" data-id="${k}">${l}</button>`).join('')}</div>${body}</div>`;
 }
+
+/* full package results: packages for the chosen country and area, valid on the dates, same number of nights first */
+P.pkgsearch = { title: 'Packages', render() {
+  const s = hs(); const c = ctyOf(s.country || 'Sri Lanka'); const ar = s.area || ''; const n = s.cin && s.cout ? Math.round((new Date(s.cout) - new Date(s.cin)) / 864e5) : 0;
+  const inC = o => ctyOf(o.destination) === c || (c === 'Indonesia' && o.destination === 'Bali');
+  const inA = o => !ar || [o.title, o.route, o.summary, ...(o.program || []).map(p => p.overnight)].join(' ').toLowerCase().includes(ar.split(' /')[0].replace(' Islands', '').toLowerCase());
+  const okDate = o => (!s.cin || !o.validTo || o.validTo >= s.cin) && (!s.cin || !o.startDate || o.startDate <= s.cin);
+  const all = [...liveOffers().map(o => [o, 'offer']), ...liveItins().map(o => [o, 'itinerary'])].filter(([o]) => inC(o) && inA(o) && okDate(o));
+  const exact = n ? all.filter(([o]) => !num(o.nights) || num(o.nights) === n) : all; const near = n ? all.filter(([o]) => num(o.nights) && num(o.nights) !== n && Math.abs(num(o.nights) - n) <= 2).sort(([a], [b]) => Math.abs(num(a.nights) - n) - Math.abs(num(b.nights) - n)) : [];
+  const card = ([o, k]) => { const ph = (o.photos || [])[0] || ((o.program || [])[0]?.photos || [])[0]; return `<a class="tcard" href="#/${k}/${esc(o.id)}"><div class="tc-ph">${photoTag(ph)}</div><div class="tc-bd"><b>${esc(o.title)}</b><div class="note">${esc(o.destination || '')}${num(o.nights) ? ' · ' + num(o.nights) + ' nights' : ''}</div>${num(o.priceFrom) ? `<div class="tc-pr">From <strong>${esc(money(o.priceFrom, o.currency))}</strong> <span class="note">${esc(o.priceUnit || 'per person')}</span></div>` : '<div class="note">Price on request</div>'}</div></a>`; };
+  return `<div class="pagehead"><div><h1>${esc(ar || c)} packages</h1><p class="lead">${n ? `${n} nights` : 'Any length'}${s.cin ? ` · from ${esc(s.cin)}` : ''} · ${num(s.adults) || 2} adults${num(s.children) ? `, ${num(s.children)} children` : ''}</p></div></div>
+  <div class="tgrid">${exact.map(card).join('') || `<div class="empty">No ${n ? n + '-night ' : ''}package for these dates yet. Send an offline request and we build it for you.<div style="margin-top:10px"><a class="btn p" href="#/request/new">Offline request</a></div></div>`}</div>
+  ${near.length ? `<h2 style="margin:24px 0 10px">Similar length</h2><div class="tgrid">${near.map(card).join('')}</div>` : ''}`;
+} };
 
 /* home: search band and account dashboard on top, then the existing deals and destinations */
 const homeBase = P.home.render;
@@ -155,10 +173,15 @@ P.hotel = { title: 'Hotel', render(id) {
 /* ---------- actions ---------- */
 export const RH_A = {
   rhTab(id) { UI.rhTab = id; redraw(); },
-  rhSearch() { const s = hs(); const v = k => $('#' + k)?.value ?? ''; const d = v('rb_dest'); if (d !== s.dest) s.city = '';
-    Object.assign(s, { dest: d, cin: v('rb_cin'), cout: v('rb_cout'), rooms: v('rb_rooms') || 1, guests: v('rb_guests') || 2 });
-    if (s.cin && s.cout && s.cout <= s.cin) { toast('Check-out must be after check-in'); return; }
-    if (d === 'Sri Lanka' && !hotels().some(h => h.destination === 'Sri Lanka')) { location.hash = '#/slbuild'; return; }
+  rbCountry(_, el) { const s = hs(); s.country = el.value; s.area = ''; redraw(); },
+  rhSearch() { const s = hs(); const v = k => $('#' + k)?.value ?? ''; const tab = UI.rhTab || 'package'; const c = v('rb_country'), ar = v('rb_area');
+    Object.assign(s, { country: c, area: ar, cin: v('rb_cin'), cout: v('rb_cout') || s.cout, rooms: v('rb_rooms') || 1, adults: v('rb_ad') || 2, children: v('rb_ch') || 0, guests: num(v('rb_ad') || 2) + num(v('rb_ch') || 0) });
+    if (tab !== 'transport' && tab !== 'tours' && s.cin && s.cout && s.cout <= s.cin) { toast('Check-out must be after check-in'); return; }
+    if (tab === 'package') { location.hash = '#/pkgsearch'; redraw(); return; }
+    if (tab === 'transport' || tab === 'tours') { UI.tf = { dest: c, kind: tab === 'transport' ? 'Transfer' : '', from: '', to: '', car: '', pax: s.guests, bags: '', name: ar, sort: 'price' }; location.hash = '#/tours'; redraw(); return; }
+    const hd = hotels().some(h => h.destination === c) ? c : c === 'Indonesia' && hotels().some(h => h.destination === 'Bali') ? 'Bali' : c; if (hd !== s.dest) s.city = ''; s.dest = hd;
+    if (ar && hotels().some(h => h.destination === hd && h.city === ar)) s.city = ar;
+    if (c === 'Sri Lanka' && !hotels().some(h => h.destination === 'Sri Lanka')) { location.hash = '#/slbuild'; return; }
     location.hash = '#/hotels'; redraw(); },
   rhEdit() { UI.rhTab = 'hotels'; location.hash = '#/home'; setTimeout(() => $('#rb_dest')?.focus(), 50); },
   rhView(id) { hs().view = id; redraw(); },
