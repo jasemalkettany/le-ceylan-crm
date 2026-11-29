@@ -90,6 +90,8 @@ service cloud.firestore {
     // books: chart of accounts (names visible to staff) and the ledger (finance only)
     match /accounts/{id} { allow read: if isStaff(); allow write: if can('finance'); }
     match /ledger/{id} { allow read, create, update: if can('finance'); allow delete: if isAdmin(); }
+    // tour enquiries from the website: anyone may send one, only staff read them
+    match /enquiries/{id} { allow create: if request.resource.data.keys().hasOnly(['who','destination','arrival','nights','adults','children','hotel','meals','name','company','email','phone','nationality','country','notes','status','source','createdAt']) && request.resource.data.status == 'New'; allow read, update: if isStaff(); allow delete: if isAdmin(); }
     match /settings/srilanka { allow read: if isStaff(); allow write: if can('rates'); }
     match /agentProfiles/{aid} { allow read: if isStaff() || (isAgent() && myAgent() == aid); allow write: if (isAgent() && myAgent() == aid) || isAdmin(); }
     match /agentQuotes/{id} {
