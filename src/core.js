@@ -3,7 +3,7 @@ import { auth, db, doc, getDoc, setDoc, deleteDoc, collection, onSnapshot, query
 export const $ = s => document.querySelector(s);
 export const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 export const num = v => { const n = parseFloat(v); return isFinite(n) ? n : 0; };
-export const fmt = (v, c) => { const n = num(v); const d = (c === 'IDR' || c === 'LKR') ? 0 : 2; return (c === 'AED' ? 'Dh ' : (c ? c + ' ' : '')) + n.toLocaleString('en-US', { minimumFractionDigits: d, maximumFractionDigits: d }); };
+export const fmt = (v, c) => { const n = num(v); const d = (c === 'IDR' || c === 'LKR') ? 0 : 2; return (c ? c + ' ' : '') + n.toLocaleString('en-US', { minimumFractionDigits: d, maximumFractionDigits: d }); };
 export const today = () => new Date().toISOString().slice(0, 10);
 export const addDays = (d, n) => { if (!d) return ''; const t = new Date(d + 'T00:00:00Z'); t.setUTCDate(t.getUTCDate() + num(n)); return t.toISOString().slice(0, 10); };
 export const toast = m => { const t = $('#toast'); t.textContent = m; t.style.display = 'block'; clearTimeout(t._h); t._h = setTimeout(() => t.style.display = 'none', 2800); };

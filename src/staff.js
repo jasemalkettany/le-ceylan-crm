@@ -202,7 +202,7 @@ const TT_SKIP = ['_sheet'];
 function trackerCard(t) {
   const kv = o => Object.entries(o || {}).filter(([k, v]) => !TT_SKIP.includes(k) && v !== '' && v != null).map(([k, v]) => `<div><span>${esc(k)}</span><b>${esc(v)}</b></div>`).join('');
   const who = [['Sales person', t.salesPerson], ['Booked by', t.bookedBy], ['Agent rep', t.agentRep], ['Inquiry no.', t.inquiryNo], ['Inquiry handled by', t.handledBy], ['Selling (tracker)', t.sellUSD ? fmt(t.sellUSD, 'USD') : ''], ['Cost (tracker)', t.costUSD ? fmt(t.costUSD, 'USD') : ''], ['QuickBooks invoice', t.qb ? `${fmt(t.qb.amount, t.qb.currency)} · open ${fmt(t.qb.open, t.qb.currency)}` : '']].filter(x => x[1]);
-  return `<div class="card"><h2>From the tour tracker <span class="sub">${esc(t.source || '')}</span></h2><div class="kv">${who.map(([k, v]) => `<div><span>${k}</span><b>${esc(v)}</b></div>`).join('')}</div>
+  return `<div class="card"><h2>From the tour tracker <span class="sub">${esc(t.source || '')}</span></h2>${t.emailCheck ? `<div class="warnline"><b>Checked from emails and QuickBooks:</b> ${esc(t.emailCheck)}</div>` : ''}<div class="kv">${who.map(([k, v]) => `<div><span>${k}</span><b>${esc(v)}</b></div>`).join('')}</div>
   ${(t.rows || []).map((r, i) => `<details class="ttrow"${i ? '' : ' open'}><summary>${esc(r._sheet || '')} · ${esc(r['Hotel Name'] || r['Applicant name'] || 'Line ' + (i + 1))}</summary><div class="kv">${kv(r)}</div></details>`).join('')}</div>`;
 }
 
