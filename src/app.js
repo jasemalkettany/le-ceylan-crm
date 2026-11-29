@@ -428,6 +428,15 @@ Object.assign(A, {
   async publishOffer(f) { const r = UI.edit.rec; if (!r.title) { toast('Title is needed'); return; } r.published = f === '1'; const id = await save('offers', r, { silent: true }); if (id) { r.id = id; toast(r.published ? 'Published to the agent portal' : 'Unpublished'); render(); } },
   async saveRequest() { if (await save('requests', UI.edit.rec)) location.hash = '#/requests'; },
   reqToQuote() { location.hash = '#/quote/new?req=' + UI.edit.rec.id; },
+  mailSet(id) { const u = S.users.find(x => x.id === id); if (!u) return; const via = u.mailVia || (/@leceylan\.ae$/i.test(u.email || '') ? 'gmail' : 'app');
+    openModal('Email & signature — ' + (u.name || u.email), `<div style="display:grid;gap:12px"><label>Send emails through<select id="msVia"><option value="gmail" ${via === 'gmail' ? 'selected' : ''}>Gmail: one click from the CRM (Google accounts, @leceylan.ae)</option><option value="app" ${via === 'app' ? 'selected' : ''}>Their email app: the CRM writes the email, they press Send (Tasjeel accounts, .me and curativevacations.com)</option></select></label>
+      <label>Send from (shown to hotels and agents)<input id="msFrom" type="email" value="${esc(u.sendFrom || u.email || '')}" placeholder="reservation@leceylan.me"></label>
+      <label>Signature<textarea id="msSig" style="min-height:140px" placeholder="Best regards,&#10;Name&#10;Reservations · Le Ceylan Destinations&#10;+971 …">${esc(u.signature || '')}</textarea></label>
+      <p class="note">For the shared reservations mailbox, put reservation@leceylan.me in "Send from" for each person who uses it. Their own name and signature go at the bottom.</p>
+      <div class="row"><span class="sp"></span><button class="btn" data-act="closeModal">Cancel</button><button class="btn p" data-act="mailSetSave" data-id="${esc(id)}">Save</button></div></div>`); },
+  async mailSetSave(id) { const u = S.users.find(x => x.id === id); if (!u) return; const sendFrom = $('#msFrom').value.trim();
+    if (sendFrom && !/.+@.+\..+/.test(sendFrom)) { toast('Check the send-from address'); return; }
+    if (await save('users', { ...u, mailVia: $('#msVia').value, sendFrom, signature: $('#msSig').value.trim() }, { silent: true })) { closeModal(); toast('Email settings saved'); } },
   editAccess(id) { const u = S.users.find(x => x.id === id); if (!u) return;
     openModal('Access — ' + (u.name || u.email), `<div style="display:grid;gap:14px"><label style="max-width:240px">Role<select id="roleEdit">${ROLES.map(([v, l]) => `<option value="${v}" ${u.role === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label><div id="accessEdit">${accessFields(u)}</div>
       <div class="row"><span class="sp"></span><button class="btn" data-act="closeModal">Cancel</button><button class="btn p" data-act="saveAccess" data-id="${esc(id)}">Save access</button></div></div>`); },

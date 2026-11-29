@@ -118,6 +118,7 @@ export async function gmailSend(msg, threadId) {
   const r = await fetch('https://gmail.googleapis.com/gmail/v1/users/me/messages/send', { method: 'POST', headers: { Authorization: 'Bearer ' + tok, 'Content-Type': 'application/json' }, body: JSON.stringify({ raw: b64url(mime(msg)), ...(threadId ? { threadId } : {}) }) });
   const j = await r.json().catch(() => ({})); if (!r.ok) { if (r.status === 401) gTok = null; throw new Error(j.error?.message || 'Gmail refused the email (' + r.status + ')'); } return j;
 }
+const mailVia = () => S.me?.mailVia || (/@leceylan\.ae$/i.test(S.me?.email || '') ? 'gmail' : 'app');
 const supFor = it => S.suppliers.find(s => s.id === it.supplierId) || S.suppliers.find(s => (s.name || '').toLowerCase() === (it.supplierName || it.name || '').toLowerCase()) || null;
 function mailDraft(b, k, idx) {
   const it = (b[k] || [])[+idx] || {}; const sup = supFor(it); const line = flatLines(b).find(x => x.sec === k && x.idx == idx) || {};
@@ -125,8 +126,8 @@ function mailDraft(b, k, idx) {
   const co = coById(b.company); const ref = b.tourNo || b.no || b.invoiceNo || '';
   const subject = prev ? (/^re:/i.test(prev.subject) ? prev.subject : 'Re: ' + prev.subject) : `Booking request ${ref} – ${b.lead || 'Guest'} – ${line.date || b.arrival || ''}`;
   const pax = `${num(b.adults)} adults${num(b.children) ? `, ${num(b.children)} children${b.childAges ? ' (' + b.childAges + ')' : ''}` : ''}`;
-  const text = `Dear ${sup?.contact || 'Reservations team'},\n\n${prev ? 'Following up on our booking below.' : 'Kindly book and confirm the following:'}\n\nOur reference: ${ref}\nGuest name: ${b.lead || ''}${b.nationality ? '\nNationality: ' + b.nationality : ''}\nService: ${line.desc || it.name || ''}\nDate: ${line.date || ''}${line.meal ? '\nMeal plan: ' + line.meal : ''}\nPax: ${pax}${it.notes ? '\nNotes: ' + it.notes : ''}\n\nPlease reply with the confirmation number.\n\nBest regards,\n${S.me?.name || ''}\n${co.name || ''}${co.phone ? '\n' + co.phone : ''}\n${S.me?.email || ''}`;
-  return { to: sup?.email || '', cc: S.me?.email || '', subject, text, key, threadId: prev?.threadId || '', supName: sup?.name || it.supplierName || it.name || '' };
+  const text = `Dear ${sup?.contact || 'Reservations team'},\n\n${prev ? 'Following up on our booking below.' : 'Kindly book and confirm the following:'}\n\nOur reference: ${ref}\nGuest name: ${b.lead || ''}${b.nationality ? '\nNationality: ' + b.nationality : ''}\nService: ${line.desc || it.name || ''}\nDate: ${line.date || ''}${line.meal ? '\nMeal plan: ' + line.meal : ''}\nPax: ${pax}${it.notes ? '\nNotes: ' + it.notes : ''}\n\nPlease reply with the confirmation number.\n\n${S.me?.signature || `Best regards,\n${S.me?.name || ''}\n${co.name || ''}${co.phone ? '\n' + co.phone : ''}\n${S.me?.sendFrom || S.me?.email || ''}`}`;
+  return { to: sup?.email || (sup?.contacts || []).find(c => /reserv/i.test(c.role || ''))?.email || (sup?.contacts || [])[0]?.email || '', cc: S.me?.sendFrom || S.me?.email || '', subject, text, key, threadId: prev?.threadId || '', supName: sup?.name || it.supplierName || it.name || '' };
 }
 const emailLog = b => (b.emails || []).length ? `<div class="card"><h2>Emails sent to suppliers</h2>${table(['Sent', 'To', 'Subject', 'By'], b.emails.slice().reverse().map(e => `<tr><td class="note">${esc((e.at || '').slice(0, 16).replace('T', ' '))}</td><td>${esc(e.supName || '')}<div class="note">${esc(e.to)}</div></td><td>${esc(e.subject)}</td><td>${esc(e.by)}</td></tr>`))}</div>` : '';
 /* ---------- Curative as Le Ceylan's ground handler in Sri Lanka ---------- */
@@ -234,12 +235,18 @@ export const MORE_A = {
     const d = mailDraft(b, el.dataset.k, idx); UI.mail = { ...d, k: el.dataset.k, idx };
     loadGIS().catch(() => { });
     openModal('Email ' + (d.supName || 'supplier'), `<div style="display:grid;gap:10px"><label>To<input id="mTo" type="email" value="${esc(d.to)}" placeholder="hotel reservations email"></label><label>Copy to<input id="mCc" value="${esc(d.cc)}"></label><label>Subject<input id="mSubj" value="${esc(d.subject)}"></label><label>Message<textarea id="mBody" style="min-height:280px">${esc(d.text)}</textarea></label>
-      <div class="row"><span class="note">Sends from your own Gmail (${esc(S.me?.email || '')}). ${d.threadId ? 'Goes in the same email thread as before.' : ''}</span><span class="sp"></span><button class="btn p" data-act="mailSend">Send email</button></div></div>`);
+      <div class="row"><span class="note">${mailVia() === 'gmail' ? `Sends from your Gmail (${esc(S.me?.email || '')}). ${d.threadId ? 'Goes in the same email thread as before.' : ''}` : `Opens your email app with this email ready, sent from ${esc(S.me?.sendFrom || S.me?.email || 'your mailbox')}. Press Send there.`}</span><span class="sp"></span><button class="btn p" data-act="mailSend">${mailVia() === 'gmail' ? 'Send email' : 'Open in my email app'}</button></div></div>`);
   },
   async mailSend(_, btn) {
     const m = UI.mail, b = UI.edit?.rec; if (!m || !b) return;
     const to = $('#mTo').value.trim(), cc = $('#mCc').value.trim(), subject = $('#mSubj').value.trim(), text = $('#mBody').value;
     if (!/.+@.+\..+/.test(to)) { toast('Add the supplier email'); return; }
+    if (mailVia() === 'app') { // Tasjeel mailboxes: hand the ready email to the person's own mail app
+      location.href = `mailto:${encodeURIComponent(to)}?cc=${encodeURIComponent(cc)}&subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(text)}`;
+      const entry = { at: new Date().toISOString(), to, cc, subject, by: S.me?.name || S.me?.email || '', byUid: S.user.uid, supplier: m.key, supName: m.supName, sec: m.k, idx: +m.idx, via: 'mail app' };
+      const list = [...((S.bookings.find(x => x.id === b.id) || {}).emails || []), entry];
+      try { await updateDoc(doc(db, 'bookings', b.id), { emails: list }); b.emails = list; } catch (e) { }
+      closeModal(); toast('Your email app is open. Press Send there.'); rerender(); return; }
     btn.disabled = true; btn.textContent = 'Sending…';
     try {
       const r = await gmailSend({ to, cc, subject, text }, m.threadId);
