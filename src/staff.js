@@ -66,10 +66,21 @@ V.agents = { title: 'Travel Agents & Customers', render() {
 } };
 V.suppliers = { title: 'Suppliers', render() {
   const t = UI.filter.stype || '';
-  const r = S.suppliers.filter(qMatch).filter(s => !t || s.type === t).sort((a, b) => (a.name || '').localeCompare(b.name || ''));
-  return `<div class="pagehead"><div><h1>Supplier register</h1><p class="lead">Supplier contacts, agreements and their rates in one register.</p></div><a class="btn p" ${go('supplier/new')}>+ Add supplier</a></div>
-  <div class="card"><div class="row" style="margin-bottom:10px">${sel('stype', [['', 'All types'], 'Hotel', 'Transport', 'Guide', 'Activity', 'Restaurant', 'Other'], t, 'data-filter="stype" style="width:auto"')}<span class="note">${r.length} suppliers</span></div>
+  const r = S.suppliers.filter(qMatch).filter(s => s.type !== 'Hotel').filter(s => !t || s.type === t).sort((a, b) => (a.name || '').localeCompare(b.name || ''));
+  return `<div class="pagehead"><div><h1>Suppliers</h1><p class="lead">Transport, guides, activities and other suppliers. Hotels have their own list under Hotels.</p></div><a class="btn p" ${go('supplier/new')}>+ Add supplier</a></div>
+  <div class="card"><div class="row" style="margin-bottom:10px">${sel('stype', [['', 'All types'], 'Transport', 'Guide', 'Activity', 'Restaurant', 'Other'], t, 'data-filter="stype" style="width:auto"')}<span class="note">${r.length} suppliers</span></div>
   ${table(['Supplier', 'Type', 'Destination', 'Contact', 'Email', 'Phone', 'Rates '], r.map(a => `<tr class="click" data-go="supplier/${esc(a.id)}"><td><b>${esc(a.name)}</b></td><td>${esc(a.type)}</td><td>${esc(a.destination)}</td><td>${esc(a.contact)}</td><td>${esc(a.email)}</td><td>${esc(a.phone)}</td><td class="num">${S.rates.filter(x => x.supplierId === a.id).length}</td></tr>`), 'No suppliers registered.')}</div>`;
+} };
+
+V.hotels = { title: 'Hotels', render() {
+  const f = UI.filter; const d = f.hdest || '', c = f.hcity || '';
+  const all = S.suppliers.filter(s => s.type === 'Hotel');
+  const dests = [...new Set(all.map(s => s.destination).filter(Boolean))].sort(); const cities = [...new Set(all.filter(s => !d || s.destination === d).map(s => s.city).filter(Boolean))].sort();
+  const r = all.filter(qMatch).filter(s => (!d || s.destination === d) && (!c || s.city === c)).sort((a, b) => (a.destination || '').localeCompare(b.destination || '') || (a.city || '').localeCompare(b.city || '') || (a.name || '').localeCompare(b.name || ''));
+  const rs = id => S.rates.filter(x => x.supplierId === id); const last = id => rs(id).map(x => x.validTo || '').sort().pop() || '';
+  return `<div class="pagehead"><div><h1>Hotels</h1><p class="lead">Contracted hotels, their rooms and rates.</p></div><a class="btn p" ${go('supplier/new')}>+ Add hotel</a></div>
+  <div class="card"><div class="row" style="margin-bottom:10px">${sel('hdest', [['', 'All destinations'], ...dests], d, 'data-filter="hdest" style="width:auto"')}${sel('hcity', [['', 'All areas'], ...cities], c, 'data-filter="hcity" style="width:auto"')}<span class="note">${r.length} hotels</span></div>
+  ${table(['Hotel', 'Destination', 'Area', 'Stars', 'Rate lines', 'Rates valid to', 'Website'], r.map(a => `<tr class="click" data-go="supplier/${esc(a.id)}"><td><b>${esc(a.name)}</b></td><td>${esc(a.destination)}</td><td>${esc(a.city)}</td><td>${a.stars ? '★'.repeat(+a.stars || 0) : ''}</td><td class="num">${rs(a.id).length}</td><td>${esc(last(a.id))}</td><td>${a.website ? `<a href="${esc(a.website)}" target="_blank" rel="noopener" onclick="event.stopPropagation()">Open</a>` : ''}</td></tr>`), 'No hotels yet.')}</div>`;
 } };
 
 V.arrivals = { title: 'Arrivals & departures', render() {
@@ -247,7 +258,7 @@ const supBase = r => `<div class="pagehead"><div><h1>${esc(r.name || 'New suppli
 const CROLES = ['Sales', 'Reservations', 'Accounts', 'Front office', 'Manager', 'Other'];
 // hotel profile: address, official star category and guest ratings (Booking.com out of 10, Tripadvisor out of 5)
 const hotelProfile = r => r.type !== 'Hotel' && r.type ? '' : `<div class="card"><h2>Hotel profile <span class="sub">shown to agents on the hotel page</span></h2><div class="grid">
-  ${field('Full address', area('address', r.address))}${field('Star category', sel('stars', [['', 'Not set'], ['1', '1 star'], ['2', '2 stars'], ['3', '3 stars'], ['4', '4 stars'], ['5', '5 stars']], r.stars))}
+  ${field('Full address', area('address', r.address))}${field('Star category', sel('stars', [['', 'Not set'], ['1', '1 star'], ['2', '2 stars'], ['3', '3 stars'], ['4', '4 stars'], ['5', '5 stars']], r.stars))}${field('Hotel website (shown to agents)', inp('website', r.website, 'url', 'placeholder="https://…"'))}
   ${field('Booking.com score (out of 10)', inp('bkScore', r.bkScore, 'number', 'step="0.1" min="0" max="10" placeholder="8.9"'))}${field('Booking.com reviews', inp('bkReviews', r.bkReviews, 'number', 'placeholder="1250"'))}${field('Booking.com page link', inp('bkUrl', r.bkUrl, 'url', 'placeholder="https://www.booking.com/hotel/..."'))}
   ${field('Tripadvisor rating (out of 5)', inp('taScore', r.taScore, 'number', 'step="0.5" min="0" max="5" placeholder="4.5"'))}${field('Tripadvisor reviews', inp('taReviews', r.taReviews, 'number', 'placeholder="980"'))}${field('Tripadvisor page link', inp('taUrl', r.taUrl, 'url', 'placeholder="https://www.tripadvisor.com/Hotel_Review-..."'))}
   ${field('Ratings checked on', inp('ratingsAt', r.ratingsAt, 'date'))}</div></div>`;
