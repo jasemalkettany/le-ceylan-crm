@@ -20,7 +20,22 @@ const HOST = location.hostname; const ON_CRM = /^crm\./.test(HOST); const ON_OWN
 const AGENTS_LIVE = true;
 const CRM_LIVE = true; // switch on once crm.leceylan.ae is served
 const CRM_URL = 'https://crm.leceylan.ae/', AGENT_URL = AGENTS_LIVE ? 'https://agents.leceylan.ae/' : 'https://www.leceylan.ae/';
-window.LC_AGENT_URL = AGENT_URL; window.LC_AGENT_LOGIN_HERE = !AGENTS_LIVE || ON_AGENTS;
+window.LC_AGENT_URL = AGENT_URL; window.LC_AGENT_LOGIN_HERE = !AGENTS_LIVE || ON_AGENTS || (ON_OWN && !ON_CRM);
+// On www.leceylan.ae the agent signs in on the front page; a hidden frame on agents.leceylan.ae (bridge.html)
+// signs them in there, then we open the agent portal already logged in.
+const VIA_BRIDGE = AGENTS_LIVE && ON_OWN && !ON_AGENTS && !ON_CRM;
+function bridgeLogin(email, password) {
+  return new Promise((ok, bad) => {
+    const origin = new URL(AGENT_URL).origin; const fr = document.createElement('iframe');
+    fr.style.display = 'none'; fr.src = AGENT_URL + 'bridge.html?v=1'; let sent = false;
+    const done = (fn, v) => { window.removeEventListener('message', on); clearTimeout(t); fr.remove(); fn(v); };
+    const on = e => { if (e.origin !== origin || !e.data) return;
+      if (e.data.type === 'lc-bridge-ready' && !sent) { sent = true; fr.contentWindow.postMessage({ type: 'lc-login', email, password }, origin); }
+      if (e.data.type === 'lc-login-result') e.data.ok ? done(ok) : done(bad, { code: e.data.code }); };
+    const t = setTimeout(() => done(bad, { code: 'timeout' }), 25000);
+    window.addEventListener('message', on); document.body.appendChild(fr);
+  });
+}
 async function publicOrLogin(msg) { if (ON_CRM) { loginView(msg); return; } if (msg) { loginView(msg); return; } root.innerHTML = '<div class="boot">Loading…</div>'; try { root.innerHTML = await publicHome(); } catch (e) { loginView(); } }
 const DEMO_AGENT = { id: '_demo', name: 'Demo agency (sample)', country: 'United Arab Emirates', currency: 'AED', tier: 'A', creditLimit: 50000, wallet: 5000 };
 Object.assign(MORE_A, AGENT_A, STUDIO_A, RH_A, CT_A, VISA_A, BOOKS_A, {
@@ -504,6 +519,7 @@ document.addEventListener('keydown', e => { if (e.key === 'Escape') closeModal()
 document.addEventListener('submit', async e => {
   e.preventDefault(); const f = e.target; const fd = Object.fromEntries(new FormData(f));
   if (f.id === 'enqForm') { STUDIO_A.siteEnq(f); return; }
+  if (f.id === 'loginForm' && VIA_BRIDGE) { $('#loginErr').textContent = 'Signing in…'; try { await bridgeLogin(fd.email.trim(), fd.password); savePassword(fd.email.trim(), fd.password); location.href = AGENT_URL; } catch (x) { $('#loginErr').textContent = /invalid|wrong|not-found/.test(x.code || '') ? 'Email or password is not right.' : 'Could not sign in: ' + (x.code || x.message); } return; }
   if (f.id === 'loginForm') { $('#loginErr').textContent = ''; try { await signInWithEmailAndPassword(auth, fd.email.trim(), fd.password); savePassword(fd.email.trim(), fd.password); } catch (x) { $('#loginErr').textContent = /invalid|wrong|not-found/.test(x.code || '') ? 'Email or password is not right.' : 'Could not sign in: ' + (x.code || x.message); } return; }
   if (f.id === 'newLogin') {
     const data = Object.fromEntries([...f.querySelectorAll('[data-f]')].map(el => [el.dataset.f, el.value.trim()]));

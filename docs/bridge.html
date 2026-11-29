@@ -1,0 +1,19 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><meta name="robots" content="noindex"><title>Le Ceylan sign-in</title></head>
+<body>
+<script type="module">
+// Sign-in bridge: the public site (www.leceylan.ae) shows the agent login form and passes the
+// details here inside a hidden frame, so the agent is signed in on agents.leceylan.ae.
+import { initializeApp } from 'https://www.gstatic.com/firebasejs/12.0.0/firebase-app.js';
+import { getAuth, signInWithEmailAndPassword } from 'https://www.gstatic.com/firebasejs/12.0.0/firebase-auth.js';
+const ALLOWED = ['https://www.leceylan.ae', 'https://leceylan.ae'];
+const app = initializeApp({ apiKey: "AIzaSyAHhwFgyAj0-o7a-mqpM-EhQhpKdD3ivGI", authDomain: "le-ceylan-crm.firebaseapp.com", projectId: "le-ceylan-crm", storageBucket: "le-ceylan-crm.firebasestorage.app", messagingSenderId: "403182458196", appId: "1:403182458196:web:89de503ba90c30560364c1" });
+const auth = getAuth(app);
+window.addEventListener('message', async e => {
+  if (!ALLOWED.includes(e.origin) || !e.data || e.data.type !== 'lc-login') return;
+  try { await signInWithEmailAndPassword(auth, String(e.data.email || ''), String(e.data.password || '')); e.source.postMessage({ type: 'lc-login-result', ok: true }, e.origin); }
+  catch (x) { e.source.postMessage({ type: 'lc-login-result', ok: false, code: x.code || x.message }, e.origin); }
+});
+if (window.parent !== window) for (const o of ALLOWED) try { window.parent.postMessage({ type: 'lc-bridge-ready' }, o); } catch (e) { }
+</script>
+</body></html>
