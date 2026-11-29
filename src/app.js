@@ -14,9 +14,13 @@ import { securityGate, finishEmailLink, savePassword } from './security.js';
 import { CT_A, blankContract, ctAllowed } from './contracts.js';
 import { startIdle, stopIdle, initPickers, badPhones } from './ux.js';
 import { STUDIO_A, publicView, importContacts, publicHome } from './studio.js';
-const HOST = location.hostname; const ON_CRM = /^crm\./.test(HOST); const ON_OWN = /leceylan\.ae$/.test(HOST);
+const HOST = location.hostname; const ON_CRM = /^crm\./.test(HOST); const ON_OWN = /leceylan\.ae$/.test(HOST); const ON_AGENTS = /^agents\./.test(HOST);
+// agents.leceylan.ae is the agent portal, crm.leceylan.ae is strictly for our team, www.leceylan.ae is the public site.
+// Switch AGENTS_LIVE on once agents.leceylan.ae points to the agent portal (DNS).
+const AGENTS_LIVE = false;
 const CRM_LIVE = true; // switch on once crm.leceylan.ae is served
-const CRM_URL = 'https://crm.leceylan.ae/', AGENT_URL = 'https://www.leceylan.ae/';
+const CRM_URL = 'https://crm.leceylan.ae/', AGENT_URL = AGENTS_LIVE ? 'https://agents.leceylan.ae/' : 'https://www.leceylan.ae/';
+window.LC_AGENT_URL = AGENT_URL; window.LC_AGENT_LOGIN_HERE = !AGENTS_LIVE || ON_AGENTS;
 async function publicOrLogin(msg) { if (ON_CRM) { loginView(msg); return; } if (msg) { loginView(msg); return; } root.innerHTML = '<div class="boot">Loading…</div>'; try { root.innerHTML = await publicHome(); } catch (e) { loginView(); } }
 const DEMO_AGENT = { id: '_demo', name: 'Demo agency (sample)', country: 'United Arab Emirates', currency: 'AED', tier: 'A', creditLimit: 50000, wallet: 5000 };
 Object.assign(MORE_A, AGENT_A, STUDIO_A, RH_A, CT_A, VISA_A, BOOKS_A, {
@@ -76,7 +80,7 @@ function loginView(msg = '') {
   root.innerHTML = `<div class="login"><div class="login-l"><div class="brand"><img src="logo.png" alt="Le Ceylan Destinations" class="lclogo"></div><form id="loginForm" method="post" action="#" autocomplete="on"><h1>Welcome back.</h1><p class="lead">Sign in to your travel workspace.</p>
   <label>Email<input name="email" type="email" autocomplete="username" required></label><label>Password<input name="password" type="password" autocomplete="current-password" required></label>
   <div class="err" id="loginErr">${esc(msg)}</div><button class="btn p big" type="submit">Sign in →</button><button class="link" type="button" data-act="forgot" style="justify-self:end">Forgot password?</button>
-  <p class="note" style="border-top:1px solid var(--line);padding-top:14px;margin-top:6px">Travel agent? Sign in at <a href="https://www.leceylan.ae/">www.leceylan.ae</a>.</p></form></div>
+  <p class="note" style="border-top:1px solid var(--line);padding-top:14px;margin-top:6px">Travel agent? Sign in at <a href="${AGENT_URL}">${AGENT_URL.replace(/^https:\/\/|\/$/g, '')}</a>.</p></form></div>
   <div class="login-r"><h2>Every trip. Every detail.<br><span>One workspace.</span></h2><p>One workspace for the people, plans and details behind every journey.</p>
   <ul><li><b>Build the right quotation</b><span>Hotel rates, transport and activities together.</span></li><li><b>Keep every booking moving</b><span>Clear confirmations, passenger details and itineraries.</span></li><li><b>Know where your business stands</b><span>Invoices, supplier bills and multi-currency accounts.</span></li></ul>
   <div class="dests">${DEST.slice(0, 8).map(d => `<span>${esc(d)}</span>`).join('')}</div></div></div>`;
@@ -94,7 +98,7 @@ finishEmailLink().catch(() => {}).finally(() => onAuthStateChanged(auth, async u
     if (S.me.active === false) { await signOut(auth); loginView('This login is suspended.'); return; }
   } catch (e) { console.error(e); await signOut(auth); loginView('Could not open your workspace: ' + (e.code || e.message)); return; }
   if (CRM_LIVE && ON_OWN && isStaff() && !ON_CRM) { location.href = CRM_URL; return; }
-  if (ON_OWN && !isStaff() && ON_CRM) { location.href = AGENT_URL; return; }
+  if (ON_OWN && !isStaff() && (ON_CRM || (AGENTS_LIVE && !ON_AGENTS))) { await signOut(auth); location.href = AGENT_URL; return; }
   const open = () => { shell(); startData(onData); if (isStaff()) startChat(onChat);
     if (!location.hash || location.hash === '#/') location.hash = isStaff() ? '#/dashboard' : '#/home'; else route(); };
   if (!S.me._preview && !(await securityGate(user, S.me, root, open))) return;
