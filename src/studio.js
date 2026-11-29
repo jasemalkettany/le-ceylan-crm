@@ -535,7 +535,11 @@ const SOC_ICON = {
   tiktok: '<svg viewBox="0 0 24 24"><path fill="currentColor" d="M16.5 3c.3 2 1.6 3.5 3.5 3.7v3.1c-1.3 0-2.5-.4-3.5-1v6.4A5.8 5.8 0 1 1 10.7 9.4v3.2a2.7 2.7 0 1 0 2.7 2.7V3z"/></svg>',
   whatsapp: '<svg viewBox="0 0 24 24"><path fill="currentColor" d="M12 3a9 9 0 0 0-7.8 13.5L3 21l4.6-1.2A9 9 0 1 0 12 3zm0 16.3c-1.4 0-2.8-.4-4-1.1l-.3-.2-2.7.7.7-2.6-.2-.3A7.3 7.3 0 1 1 12 19.3zm4-5.4c-.2-.1-1.3-.7-1.5-.7s-.4-.1-.5.1-.6.7-.7.9-.3.2-.5.1a6 6 0 0 1-3-2.6c-.2-.4.2-.4.6-1.2.1-.1 0-.3 0-.4l-.7-1.6c-.2-.4-.4-.4-.5-.4h-.4a.8.8 0 0 0-.6.3 2.4 2.4 0 0 0-.8 1.8 4.2 4.2 0 0 0 .9 2.2 9.5 9.5 0 0 0 3.7 3.2c1.4.6 1.9.6 2.6.5.4-.1 1.3-.5 1.5-1s.2-.9.1-1z"/></svg>',
 };
-const SOC_DEFAULT = { instagram: 'https://www.instagram.com/leceylandestinations/', facebook: 'https://www.facebook.com/leceylandestinations', linkedin: 'https://www.linkedin.com/company/le-ceylan-destinations/', snapchat: 'https://snapchat.com/t/i6DIMFlI' };
+const SOC_DEFAULT = { facebook: 'https://www.facebook.com/leceylandestinations/', instagram: 'https://www.instagram.com/leceylandestinations/', linkedin: 'https://www.linkedin.com/company/le-ceylan-destinations' };
+// contacts as on www.leceylan.me
+const SITE_EMAIL = 'Info@leceylan.me';
+const OFFICES = [['United Arab Emirates', 'Shams, Sharjah Media City, Sharjah', '+971 58 593 9503'], ['Sri Lanka', '49/11 Fife Road, Colombo 5, 00500', '+94 77 975 77 20'], ['Indonesia', 'Benoa Square, Jl. Bypass Ngurah Rai No.21A, Jimbaran, Kuta Selatan, Badung, Bali 80361', '+62 82 34 202 44 88']];
+const waNo = t => t.replace(/[^\d]/g, '');
 const SERVICES = [['FIT packages', 'Tailor-made holidays for couples, families and friends.', 'img/srilanka.jpg'], ['Group tours (GIT)', 'Coaches, national guides and group rates for 10 to 200 guests.', 'img/team.jpg'], ['Honeymoon', 'Private pool villas, candle-lit dinners and special touches.', 'img/bali.jpg'], ['MICE & luxury', 'Incentives, events and five-star stays with our own team on site.', ''], ['Wellness & Ayurveda', 'Retreats, yoga and Ayurveda programmes in Sri Lanka.', ''], ['Cultural & heritage', 'Ancient cities, temples and tea country with expert guides.', ''], ['Transportation', 'Private cars, vans and coaches with Arabic- and English-speaking chauffeurs.', ''], ['Accommodation', 'Contracted hotels and villas at net rates for your agency.', ''], ['Visa services', 'Sri Lanka ETA and Indonesia e-Visa handled for your guests.', '']];
 // website tour enquiries, for the sales team
 V.enquiries = { title: 'Website enquiries', render() {
@@ -546,7 +550,7 @@ export async function publicHome() {
   let w = null; try { const s = await getDoc(doc(db, 'settings', 'public')); w = s.exists() ? s.data() : null; } catch (e) { }
   w = { ...W_DEFAULT, why: W_DEFAULT.why.split('\n'), dests: lines(W_DEFAULT.dests).map(l => { const [name, photo, text] = cells(l); return { name, photo, text }; }), offers: [], ...(w || {}) };
   if (!w.hero) w.hero = W_DEFAULT.hero;
-  const wa = String(w.whatsapp || '').replace(/[^\d]/g, '');
+  const wa = waNo(OFFICES[0][2]); w.email = SITE_EMAIL; w.phone = OFFICES[0][2]; w.address = OFFICES[0][1];
   const social = { ...SOC_DEFAULT, ...Object.fromEntries(Object.entries(w.social || {}).filter(([, v]) => /^https:\/\//.test(v || ''))) };
   const socs = Object.entries(social).filter(([k, v]) => SOC_ICON[k] && v).map(([k, v]) => `<a class="soc" href="${esc(v)}" target="_blank" rel="noopener" aria-label="${k}" title="${k[0].toUpperCase() + k.slice(1)}">${SOC_ICON[k]}</a>`).join('') + (wa ? `<a class="soc" href="https://wa.me/${wa}" target="_blank" rel="noopener" aria-label="WhatsApp" title="WhatsApp">${SOC_ICON.whatsapp}</a>` : '');
   const img = (p, alt) => p ? `<img src="${esc(p)}" alt="${esc(alt)}" loading="lazy">` : '';
@@ -574,11 +578,11 @@ export async function publicHome() {
     <label>Nationality<input name="nationality" data-country></label><label>Country of residence<input name="country" data-country></label></div>
     <label style="display:block;margin-top:10px">What would you like?<textarea name="notes" rows="3" placeholder="Places, activities, budget, special occasions…"></textarea></label>
     <div class="err" id="enqErr"></div><button class="btn p big" type="submit">Request tour</button></form></section>
-  <section class="s-sec alt" id="s-contact"><h2>Contact us</h2><div class="s-contact">${w.phone ? `<div><span>Phone</span><b>${esc(w.phone)}</b></div>` : ''}${w.email ? `<div><span>Email</span><a href="mailto:${esc(w.email)}">${esc(w.email)}</a></div>` : ''}${wa ? `<div><span>WhatsApp</span><a href="https://wa.me/${wa}" target="_blank" rel="noopener">${esc(w.whatsapp)}</a></div>` : ''}${w.address ? `<div><span>Office</span><b>${esc(w.address)}</b></div>` : ''}</div>${w.address ? `<iframe class="s-map" loading="lazy" title="Office location" src="https://maps.google.com/maps?q=${encodeURIComponent(w.address)}&output=embed"></iframe>` : ''}</section>
+  <section class="s-sec alt" id="s-contact"><p class="s-kick">Our offices</p><h2>Contact us</h2><div class="s-offices">${OFFICES.map(([c, ad, ph]) => `<div class="s-off"><b>${esc(c)}</b><p>${esc(ad)}</p><a href="tel:+${waNo(ph)}">${esc(ph)}</a><a class="wa" href="https://wa.me/${waNo(ph)}" target="_blank" rel="noopener">${SOC_ICON.whatsapp} WhatsApp</a></div>`).join('')}</div><p style="text-align:center;margin-top:16px">Email: <a href="mailto:${SITE_EMAIL}">${SITE_EMAIL}</a></p><iframe class="s-map" loading="lazy" title="Office location" src="https://maps.google.com/maps?q=${encodeURIComponent('Sharjah Media City, Sharjah')}&output=embed"></iframe></section>
   <section class="s-cta"><h2>Become a Le Ceylan partner agent</h2><p>Get our net rates, ready packages and offers, and book online.</p><a class="btn big" href="#/register">Register now</a></section>
-  <footer class="s-foot2"><div><img src="logo.png" alt="Le Ceylan Destinations" class="lclogo"><p>Destination management for travel agents across the GCC and MENA.</p><div class="socs">${socs}</div></div>
+  <footer class="s-foot2"><div><img src="logo.png" alt="Le Ceylan Destinations" class="lclogo"><p>Curated journeys across Sri Lanka, Maldives, Indonesia & the UAE.</p><div class="socs">${socs}</div></div>
   <div><b>Destinations</b>${(w.dests || []).map(d => `<span>${esc(d.name)}</span>`).join('')}</div>
   <div><b>For partners</b><a href="#/register">Agent sign up</a><button class="link" data-act="siteGo" data-id="s-login">Agent login</button><a href="https://crm.leceylan.ae">Staff login</a><button class="link" data-act="siteGo" data-id="s-enq">Tour enquiry</button></div>
-  <div><b>Contact</b><span>${esc(w.phone || '')}</span><a href="mailto:${esc(w.email || '')}">${esc(w.email || '')}</a><span>${esc(w.address || '')}</span></div>
+  <div><b>Contact</b>${OFFICES.map(([c, , ph]) => `<a href="https://wa.me/${waNo(ph)}" target="_blank" rel="noopener">${esc(c)}: ${esc(ph)}</a>`).join('')}<a href="mailto:${SITE_EMAIL}">${SITE_EMAIL}</a></div>
   <p class="s-copy2">© ${new Date().getFullYear()} Le Ceylan Destinations. All rights reserved.</p></footer></div>`;
 }
