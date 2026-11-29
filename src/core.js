@@ -66,7 +66,7 @@ export function tagFor(s) {
 }
 
 /* money — a costing has four sections, each line in its own currency */
-export const ROOM_TYPES = [['SGL', 'Single', 1], ['DBL', 'Double', 2], ['TPL', 'Triple', 3], ['QUAD', 'Quad', 4], ['CWB', 'Child w/ bed', 1], ['CNB', 'Child no bed', 1], ['GUIDE', 'Guide room', 0]];
+export const ROOM_TYPES = [['SGL', 'Single', 1], ['DBL', 'Double', 2], ['TPL', 'Triple', 3], ['QUAD', 'Quad', 4], ['EXB', 'Extra bed', 1], ['CWB', 'Child w/ bed', 1], ['CNB', 'Child no bed', 1], ['GUIDE', 'Guide room', 0]];
 export const nightsBetween = (a, b) => (a && b) ? Math.max(0, Math.round((new Date(b + 'T00:00:00Z') - new Date(a + 'T00:00:00Z')) / 864e5)) : 0;
 export function hotelNet(h) { const n = nightsBetween(h.checkIn, h.checkOut); return ROOM_TYPES.reduce((s, [k]) => s + num(h.rooms?.[k]?.n) * num(h.rooms?.[k]?.rate) * n, 0); }
 export function hotelPax(h) { return ROOM_TYPES.reduce((s, [k, , occ]) => s + num(h.rooms?.[k]?.n) * occ, 0); }

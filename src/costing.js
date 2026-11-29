@@ -1,0 +1,256 @@
+// Costing (quotation) builder: Start → Routing & activities → Hotels → Miscellaneous → Quote & book.
+// Routing, vehicle, guide and activities are kept as the team enters them; the money lines the rest of the
+// system reads (transport, activities, hotels, misc) are rebuilt from them by syncCost().
+import { db, doc, getDoc, setDoc, collection } from './fb.js';
+import { S, UI, esc, num, fmt, today, addDays, cfg, coById, field, table, ROOM_TYPES, nightsBetween, CURS, DEST, totals, rateTo, openModal, closeModal, toast } from './core.js';
+import { programBuilder } from './widgets.js';
+import { buildDoc } from './docs.js';
+
+export const CSTEPS = ['Start', 'Routing & activities', 'Hotels', 'Miscellaneous', 'Quote & book'];
+const CUR_SHORT = ['LKR', 'USD', 'AED', 'EUR', 'IDR', 'SAR', 'QAR', 'KWD', 'OMR', 'BHD', 'GBP'];
+const curList = v => [...new Set([...CUR_SHORT, ...(v ? [v] : [])])];
+const P = (path, val, type = 'text', extra = '') => `<input data-path="${path}" type="${type}" value="${esc(val ?? '')}" ${extra}>`;
+const PS = (path, opts, val, extra = '') => `<select data-path="${path}" ${extra}>${opts.map(o => { const [v, l] = Array.isArray(o) ? o : [o, o]; return `<option value="${esc(v)}" ${String(v) === String(val ?? '') ? 'selected' : ''}>${esc(l)}</option>`; }).join('')}</select>`;
+const PA = (path, val, extra = '') => `<textarea data-path="${path}" ${extra}>${esc(val ?? '')}</textarea>`;
+export const help = t => `<button type="button" class="qhelp" data-act="qHelp" data-id="${esc(t)}" aria-label="More about this">?</button>`;
+const pax = q => num(q.adults) + num(q.children);
+const nice = d => d ? new Date(d + 'T00:00:00Z').toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' }) : '';
+
+/* ---------- Sri Lanka distances and vehicles (from the Sri Lanka builder settings) ---------- */
+let kitP = null, kitLoading = false;
+function kit() {
+  if (kitP) return kitP;
+  if (!kitLoading) { kitLoading = true; getDoc(doc(db, 'settings', 'srilanka')).then(s => { const t = s.exists() ? s.data() : {}; kitP = window.LC_parseKit ? window.LC_parseKit(t) : { km: {}, vehicles: [] }; UI.redraw?.(); }).catch(() => { kitP = { km: {}, vehicles: [] }; }); }
+  return { km: {}, vehicles: [], areas: [] };
+}
+const kmOf = (a, b) => { if (!a || !b) return ''; if (a === b) return ''; const v = num(kit().km?.[[a, b].sort().join('|')]); return v || ''; };
+const PLACES_SL = ['Airport', 'Colombo', 'Negombo', 'Kandy', 'Dambulla', 'Sigiriya', 'Habarana', 'Polonnaruwa', 'Anuradhapura', 'Trincomalee', 'Pasikudah', 'Nuwara Eliya', 'Hatton', 'Ella', 'Kithulgala', 'Yala', 'Udawalawe', 'Tangalle', 'Mirissa', 'Weligama', 'Galle', 'Hikkaduwa', 'Bentota', 'Kalutara', 'Jaffna'];
+const places = () => [...new Set([...PLACES_SL, ...Object.keys(kit().km || {}).flatMap(x => x.split('|'))])].sort((a, b) => a === 'Airport' ? -1 : b === 'Airport' ? 1 : a.localeCompare(b));
+const VEH = () => { const k = kit().vehicles || []; const base = k.length ? k.map(v => ({ name: v.name, max: v.max, perKm: v.perKm })) : [{ name: 'Car', max: 2, perKm: 0.40 }, { name: 'KDH van', max: 9, perKm: 0.50 }, { name: 'Minibus', max: 19, perKm: 0.70 }];
+  for (const c of [{ name: '35-seater coach', max: 35, perKm: 1.10 }, { name: '50-seater coach', max: 50, perKm: 1.40 }]) if (!base.some(v => v.max === c.max)) base.push(c);
+  return base; };
+
+/* areas next to each other share one hotel block */
+const CLUSTERS = [['Sigiriya', 'Dambulla', 'Habarana', 'Kandalama', 'Polonnaruwa', 'Minneriya'], ['Kandy', 'Knuckles', 'Matale'], ['Nuwara Eliya', 'Hatton', 'Dickoya / Hatton', 'Hatton / Dickoya'], ['Ella', 'Ella / Demodara', 'Bandarawela'], ['Yala', 'Tissamaharama', 'Kataragama'], ['Udawalawe'], ['Galle', 'Galle Fort', 'Unawatuna', 'Koggala', 'Galle (Koggala)', 'Galle (Habaraduwa)', 'Habaraduwa', 'Hikkaduwa', 'Ahangama'], ['Mirissa', 'Weligama', 'Tangalle', 'Dickwella'], ['Bentota', 'Balapitiya', 'Kalutara', 'Ahungalla', 'Induruwa', 'Beruwala'], ['Colombo', 'Colombo Airport / Kotugoda'], ['Negombo', 'Airport'], ['Trincomalee', 'Nilaveli'], ['Pasikudah', 'Kalkudah'], ['Kithulgala'], ['Anuradhapura'], ['Jaffna'], ['Wilpattu']];
+const clusterOf = p => { const c = CLUSTERS.find(c => c.some(x => x.toLowerCase() === String(p || '').toLowerCase())); return c ? c : [p]; };
+const sameArea = (a, b) => clusterOf(a).includes(b) || clusterOf(b).includes(a);
+
+/* ---------- money lines from routing, hotels and misc ---------- */
+export function syncCost(q) {
+  if (!q || !Array.isArray(q.route)) return;
+  const n = q.route.length; q.route.forEach((r, i) => { r.date = addDays(q.arrival, i); });
+  const v = q.veh = q.veh || {}; const km = q.route.reduce((s, r) => s + num(r.km), 0);
+  const tr = [];
+  if (q.transportIncluded !== false) {
+    if (v.type) tr.push({ auto: true, desc: `${v.type} · ${km} km · ${n} day${n === 1 ? '' : 's'}`, vehicle: v.type, method: 'mileage', km, perKm: num(v.perKm), days: 0, perDay: 0, extras: 0, currency: v.cur || 'USD', date: q.arrival });
+    if (num(v.bata)) tr.push({ auto: true, desc: 'Chauffeur bata (allowance)', method: 'fixed', qty: num(v.bataDays) || n, price: num(v.bata), currency: v.bataCur || 'LKR', date: q.arrival });
+    if (v.guide && num(v.guideDay)) tr.push({ auto: true, desc: 'National guide', method: 'fixed', qty: num(v.guideDays) || n, price: num(v.guideDay), currency: v.guideCur || 'USD', date: q.arrival });
+  }
+  q.transport = [...tr, ...(q.transport || []).filter(t => !t.auto && !q.route)];
+  const acts = [], opt = [];
+  q.route.forEach((r, i) => (r.acts || []).forEach(a => { if (!a.name) return; const line = { date: r.date, name: a.name, per: a.per || 'person', pax: pax(q), price: num(a.price), currency: a.cur || 'LKR', qty: 1 }; if (a.fee === 'no') opt.push(line); else acts.push(line); }));
+  q.activities = acts; q.optFees = opt;
+  q.misc = (q.misc || []).map(m => ({ ...m, qty: m.per === 'group' ? 1 : pax(q) }));
+  q.destination = (q.destinations || [])[0] || q.destination || '';
+}
+
+/* hotel blocks from the routing: one block per run of nights in the same area */
+function stays(q) {
+  const nights = nightsBetween(q.arrival, q.departure) || Math.max(0, (q.route || []).length - 1); const out = [];
+  (q.route || []).slice(0, nights).forEach((r, i) => { const place = r.to || r.from; const last = out[out.length - 1];
+    if (last && sameArea(last.area, place)) { last.checkOut = addDays(q.arrival, i + 1); last.n++; } else out.push({ area: place, checkIn: addDays(q.arrival, i), checkOut: addDays(q.arrival, i + 1), n: 1 }); });
+  return out;
+}
+export function syncHotels(q) {
+  const st = stays(q); const old = q.hotels || [];
+  q.hotels = st.map((s, i) => { const h = old.find(o => o.area === s.area && o.checkIn === s.checkIn) || old[i] && old[i].area === s.area && old[i] || null;
+    return h ? { ...h, checkIn: s.checkIn, checkOut: s.checkOut, area: s.area } : { area: s.area, checkIn: s.checkIn, checkOut: s.checkOut, name: '', supplierId: '', category: '', meal: 'BB', currency: 'USD', rooms: {}, dest: (q.destinations || [])[0] || 'Sri Lanka' }; });
+}
+
+/* ---------- step 1: start ---------- */
+function agentBox(q) {
+  const a = S.agents.find(x => x.id === q.agent);
+  return `<label>Agent ${help('Type part of the agency name or number, then pick it from the list. New agencies are added under Travel Agents.')}<input list="agentDL" id="agentPick" placeholder="Search agent…" value="${esc(a ? `${a.name}${a.code ? ' · ' + a.code : ''}` : '')}" autocomplete="off"><datalist id="agentDL">${S.agents.filter(x => x.type !== 'Direct customer' || true).sort((x, y) => (x.name || '').localeCompare(y.name || '')).map(x => `<option value="${esc(x.name)}${x.code ? ' · ' + esc(x.code) : ''}">${esc(x.country || '')}</option>`).join('')}</datalist></label>`;
+}
+function start(q) {
+  const ds = q.destinations || [];
+  return `<div class="card"><div class="grid">${agentBox(q)}${field('Billing currency', PS('currency', curList(q.currency), q.currency))}${field('Agent reference', P('agentRef', q.agentRef, 'text', 'placeholder="Optional"'))}${field('Lead guest', P('lead', q.lead, 'text', 'placeholder="Optional"'))}</div>
+  <div class="grid" style="margin-top:6px"><label>Nationality ${help('Leave empty or type Other if not known yet.')}${P('nationality', q.nationality, 'text', 'placeholder="Country or Other"')}</label>${field('Arrival', P('arrival', q.arrival, 'date'))}${field('Departure', P('departure', q.departure, 'date'))}${field('Adults', P('adults', q.adults, 'number', 'min="0"'))}${field('Children', P('children', q.children, 'number', 'min="0"'))}${field('Children ages', P('childAges', q.childAges, 'text', 'placeholder="e.g. 4, 9"'))}${field('Rooms', P('roomsN', q.roomsN, 'number', 'min="0"'))}</div>
+  <p class="note" style="margin-top:6px">${(() => { const n = nightsBetween(q.arrival, q.departure); return n ? `${n} night${n === 1 ? '' : 's'} / ${n + 1} days · ${pax(q)} guests` : 'Add the arrival and departure dates.'; })()}</p>
+  <div class="row" style="margin-top:8px;flex-wrap:wrap;gap:6px"><span class="note">Destination</span>${DEST.slice(0, 13).map(d => `<button class="chip ${ds.includes(d) ? 'on' : ''}" data-act="toggleDest" data-id="${esc(d)}">${esc(d)}</button>`).join('')}</div></div>`;
+}
+
+/* ---------- step 2: routing & activities ---------- */
+function actOpts() {
+  const names = new Set(); (S.rates || []).filter(r => ['Activity', 'Entrance', 'Tour', 'Excursion'].includes(r.type)).forEach(r => names.add(r.service));
+  (kit().areas || []).forEach(a => String(a.freeItems || '').split(',').map(x => x.trim()).filter(Boolean).forEach(x => names.add(x)));
+  ['Colombo city tour', 'Temple of the Tooth, Kandy', 'Sigiriya Rock Fortress', 'Dambulla Cave Temple', 'Minneriya jeep safari', 'Polonnaruwa ancient city', 'Pinnawala Elephant Orphanage', 'Royal Botanical Gardens, Peradeniya', 'Tea factory visit', 'Kandy to Ella train ride', 'Nine Arch Bridge', 'Little Adam\'s Peak', 'Yala jeep safari', 'Udawalawe jeep safari', 'Galle Fort walk', 'Whale watching, Mirissa', 'Madu River boat safari', 'Turtle hatchery', 'Kandy cultural dance show', 'White water rafting, Kithulgala'].forEach(x => names.add(x));
+  return [...names].filter(Boolean).sort();
+}
+function routing(q) {
+  const pl = places(); const opt = ['', ...pl];
+  if (!(q.route || []).length) return `<div class="card empty"><b>No route yet</b><br>Start with day 1. Each new day starts where the last one ended.<div style="margin-top:12px"><button class="btn p" data-act="rtAdd">+ Day 1</button></div></div>`;
+  const days = q.route.map((r, i) => `<div class="rt-day"><div class="rt-head"><b>Day ${i + 1}</b><span class="note">${esc(nice(addDays(q.arrival, i)))}</span><span class="sp"></span><button class="icon" data-act="rtDel" data-id="${i}" aria-label="Remove day">✕</button></div>
+    <div class="rt-grid"><label>From${PS(`route.${i}.from`, opt, r.from)}</label><label>To${PS(`route.${i}.to`, opt, r.to)}</label><label>Km ${help('Filled from the Sri Lanka distance chart. Change it when the guests stop somewhere on the way.')}${P(`route.${i}.km`, r.km, 'number', 'min="0" class="md"')}</label></div>
+    <div class="rt-acts">${(r.acts || []).map((a, k) => `<div class="rt-act"><input data-path="route.${i}.acts.${k}.name" list="actDL" value="${esc(a.name)}" placeholder="Excursion or activity"><label class="inl">Entrance fee ${help('Yes adds the price to the package. No lists it separately on the itinerary as an optional cost.')}${PS(`route.${i}.acts.${k}.fee`, [['yes', 'Yes'], ['no', 'No']], a.fee || 'yes')}</label><input data-path="route.${i}.acts.${k}.price" type="number" step="any" class="md" value="${esc(a.price ?? '')}" placeholder="Per person">${PS(`route.${i}.acts.${k}.cur`, curList(a.cur), a.cur || 'LKR', 'class="sm"')}<button class="icon" data-act="rtActDel" data-id="${i}" data-k="${k}" aria-label="Remove">✕</button></div>`).join('')}
+    <button class="btn s" data-act="rtActAdd" data-id="${i}">+ Excursion / activity</button></div></div>`).join('');
+  const v = q.veh = q.veh || {}; const km = q.route.reduce((s, r) => s + num(r.km), 0);
+  return `<datalist id="actDL">${actOpts().map(x => `<option value="${esc(x)}">`).join('')}</datalist>
+  <div class="card"><h2>Route & activities <span class="sub">${q.route.length} day${q.route.length === 1 ? '' : 's'} · ${km} km</span></h2>${days}<div class="row" style="margin-top:10px"><button class="btn p" data-act="rtAdd">+ Next day</button></div></div>
+  <div class="card"><h2>Transport</h2><div class="grid">${field('Vehicle', PS('veh.type', ['', ...VEH().map(x => x.name)], v.type))}${field('Rate per km', P('veh.perKm', v.perKm, 'number', 'step="any"'))}${field('Currency', PS('veh.cur', curList(v.cur), v.cur || 'USD'))}
+  <label>Chauffeur bata per day ${help('Driver allowance per day. Type the amount each time; it is multiplied by the number of days.')}${P('veh.bata', v.bata, 'number', 'step="any"')}</label>${field('Bata currency', PS('veh.bataCur', curList(v.bataCur), v.bataCur || 'LKR'))}</div>
+  <div class="grid" style="margin-top:6px"><label>National guide ${help('A national guide is for groups of 9 guests and above. Smaller groups travel with an English-speaking chauffeur guide.')}${PS('veh.guide', [['', 'No'], ['1', 'Yes']], v.guide ? '1' : '')}</label>${v.guide ? field('Guide per day', P('veh.guideDay', v.guideDay, 'number', 'step="any"')) + field('Guide currency', PS('veh.guideCur', curList(v.guideCur), v.guideCur || 'USD')) : ''}</div>
+  <p class="note">${v.type ? `${esc(v.type)}: ${km} km × ${esc(fmt(v.perKm, v.cur || 'USD'))}` : 'Choose car, van or coach; the rate per km fills in from the rate sheet and can be changed.'}${pax(q) >= 9 && !v.guide ? ' · 9 guests or more: consider a national guide.' : ''}</p></div>`;
+}
+
+/* ---------- step 3: hotels ---------- */
+const OCC = [['SGL', 'Single'], ['DBL', 'Double'], ['TPL', 'Triple'], ['QUAD', 'Quad'], ['EXB', 'Extra bed'], ['CWB', 'Child with bed'], ['CNB', 'Child no bed'], ['GUIDE', 'Guide / driver room']];
+function hotelsOf(area, dest) { const cl = clusterOf(area).map(x => x.toLowerCase()); return (S.suppliers || []).filter(s => s.type === 'Hotel' && (!dest || s.destination === dest || (dest === 'Bali' && s.destination === 'Indonesia')) && cl.some(c => String(s.city || '').toLowerCase().includes(c) || c.includes(String(s.city || '').toLowerCase()) && s.city)).sort((a, b) => a.name.localeCompare(b.name)); }
+const catsOf = sid => [...new Set((S.rates || []).filter(r => r.supplierId === sid && !r.supplement && !/extra|supplement|surcharge|child/i.test(r.service || '')).map(r => String(r.service || '').replace(/ \((Q4 campaign|Low|High|Peak|Season \d)[^)]*\)$/i, '')))].sort();
+function hotels(q) {
+  if (!(q.hotels || []).length) return `<div class="card empty"><b>No nights yet</b><br>Add the route first; the hotel nights follow the route.</div>`;
+  return `<div class="row" style="margin-bottom:8px"><p class="note" style="margin:0">One block per area, from the route. Nearby areas (Sigiriya, Dambulla, Habarana) share one block.</p><span class="sp"></span><button class="btn s" data-act="htRebuild">Rebuild from route</button></div>` + q.hotels.map((h, i) => {
+    const list = hotelsOf(h.area, h.dest || (q.destinations || [])[0] || 'Sri Lanka'); const cats = h.supplierId ? catsOf(h.supplierId) : [];
+    const n = nightsBetween(h.checkIn, h.checkOut);
+    return `<div class="card block"><div class="row"><b>${esc(h.area || 'Hotel')}</b><span class="note">${esc(nice(h.checkIn))} → ${esc(nice(h.checkOut))} · ${n} night${n === 1 ? '' : 's'}</span><span class="sp"></span><span>Net <b>${esc(fmt(hNet(h), h.currency))}</b></span></div>
+    <div class="grid" style="margin-top:8px"><label>Hotel${PS(`hotels.${i}.supplierId`, [['', list.length ? 'Choose a hotel…' : 'No contracted hotel here – type below'], ...list.map(s => [s.id, s.name]), ['_other', 'Other hotel (type the name)']], h.supplierId || (h.name && !h.supplierId ? '_other' : ''))}</label>
+    ${h.supplierId === '_other' || (!h.supplierId && h.name) ? field('Hotel name', P(`hotels.${i}.name`, h.name)) : ''}
+    <label>Room category ${help('From the hotel contract. Choose Other to type a category that is not in the contract.')}${PS(`hotels.${i}.catSel`, [['', 'Choose…'], ...cats.map(c => [c, c]), ['Superior', 'Superior'], ['Deluxe', 'Deluxe'], ['Super Deluxe', 'Super Deluxe'], ['Suite', 'Suite'], ['_other', 'Other (type)']].filter((x, k, a) => a.findIndex(y => y[0] === x[0]) === k), h.catSel || (h.category ? (cats.includes(h.category) ? h.category : '_other') : ''))}</label>
+    ${h.catSel === '_other' ? field('Category', P(`hotels.${i}.category`, h.category)) : ''}
+    ${field('Meal plan', PS(`hotels.${i}.meal`, [['RO', 'Room only'], ['BB', 'Bed & breakfast'], ['HB', 'Half board'], ['FB', 'Full board'], ['AI', 'All inclusive']], h.meal || 'BB'))}${field('Currency', PS(`hotels.${i}.currency`, curList(h.currency), h.currency || 'USD'))}</div>
+    <div class="scroll"><table class="rooms"><thead><tr><th>Occupancy</th><th class="num">Rooms</th><th class="num">Rate per room per night</th></tr></thead><tbody>${OCC.map(([k, l]) => `<tr><td>${l}</td><td class="num">${P(`hotels.${i}.rooms.${k}.n`, h.rooms?.[k]?.n ?? '', 'number', 'min="0" class="sm"')}</td><td class="num">${P(`hotels.${i}.rooms.${k}.rate`, h.rooms?.[k]?.rate ?? '', 'number', 'step="any" class="md"')}</td></tr>`).join('')}</tbody></table></div></div>`; }).join('');
+}
+const hNet = h => { const n = nightsBetween(h.checkIn, h.checkOut); return OCC.reduce((s, [k]) => s + num(h.rooms?.[k]?.n) * num(h.rooms?.[k]?.rate) * n, 0); };
+/* fill the room rate from the contract for the stay dates */
+export function autoRate(q, i) {
+  const h = q.hotels[i]; if (!h || !h.supplierId || h.supplierId === '_other') return;
+  const s = S.suppliers.find(x => x.id === h.supplierId); if (s) h.name = s.name;
+  const cat = h.catSel && h.catSel !== '_other' ? h.catSel : ''; if (cat) h.category = cat;
+  const on = r => (!r.validFrom || r.validFrom <= h.checkIn) && (!r.validTo || r.validTo >= h.checkIn);
+  const rs = (S.rates || []).filter(r => r.supplierId === h.supplierId && on(r));
+  const room = rs.find(r => cat && String(r.service || '').startsWith(cat) && !r.supplement) || (!cat ? null : null);
+  if (room) { h.currency = room.currency || h.currency; if (room.meal) h.meal = room.meal; h.rooms = h.rooms || {}; for (const k of ['SGL', 'DBL']) { h.rooms[k] = h.rooms[k] || {}; h.rooms[k].rate = num(room.cost); } if (!num(h.rooms.DBL.n) && !num(h.rooms.SGL.n)) h.rooms.DBL.n = Math.max(1, num(q.roomsN) || Math.ceil(num(q.adults) / 2)); }
+  const eb = rs.find(r => /extra (bed|person|adult)/i.test(r.service || '')); if (eb) { h.rooms.EXB = h.rooms.EXB || {}; h.rooms.EXB.rate = num(eb.cost); }
+}
+
+/* ---------- step 4: miscellaneous ---------- */
+const MISC = ['Welcome garlands', 'Highway tickets', 'Parking', 'Airport entry tickets', 'Dinner', 'Lunch', 'Birthday / honeymoon cake', 'SIM card', 'Other'];
+function misc(q) {
+  const presets = cfg().miscPrices || {};
+  return `<div class="card"><h2>Miscellaneous <span class="sub">per person unless set to per group</span><span class="sp"></span><button class="btn s p" data-act="msAdd">+ Add line</button></h2>
+  ${(q.misc || []).length ? `<div class="scroll"><table class="lines"><thead><tr><th>Date</th><th>Item</th><th>Place / details</th><th>Charged</th><th>Price</th><th>Currency</th><th class="num">Total</th><th></th></tr></thead><tbody>${q.misc.map((m, i) => `<tr><td>${P(`misc.${i}.date`, m.date, 'date', `min="${esc(q.arrival || '')}" max="${esc(q.departure || '')}"`)}</td><td>${PS(`misc.${i}.item`, MISC, m.item || 'Other')}</td><td style="min-width:200px">${P(`misc.${i}.desc`, m.desc, 'text', 'placeholder="e.g. Ministry of Crab, Colombo"')}</td><td>${PS(`misc.${i}.per`, [['person', 'Per person'], ['group', 'Per group']], m.per || 'person')}</td><td class="md">${P(`misc.${i}.price`, m.price ?? presets[m.item] ?? '', 'number', 'step="any"')}</td><td>${PS(`misc.${i}.currency`, curList(m.currency), m.currency || 'LKR')}</td><td class="num">${esc(fmt((m.per === 'group' ? 1 : pax(q)) * num(m.price), m.currency || 'LKR'))}</td><td><button class="icon" data-act="rmItem" data-k="misc" data-id="${i}" aria-label="Remove">✕</button></td></tr>`).join('')}</tbody></table></div>` : '<div class="empty"><b>Nothing yet</b><br>Garlands, highway and parking tickets, airport entry, dinners. Dated lines show on the itinerary.</div>'}</div>`;
+}
+
+/* ---------- step 5: quote & book ---------- */
+export const SL_INC = `Accommodation in the hotels mentioned, on the meal plan shown
+Private air-conditioned vehicle with English-speaking chauffeur guide
+Airport arrival and departure transfers
+Sightseeing and excursions as per the itinerary
+Bottled water in the vehicle
+All government taxes and service charges`;
+export const SL_EXC = `International airfare
+Sri Lanka visa (ETA)
+Entrance fees unless shown as included
+Meals other than those mentioned
+Tips and porterage
+Travel insurance and personal expenses
+Early check-in and late check-out`;
+export const SL_TERMS = `Payment
+Full payment is due upon booking confirmation.
+
+Cancellation policy
+30+ days before departure: free cancellation
+29–15 days before departure: 50% of the total package cost
+14–7 days before departure: 75% of the total package cost
+Less than 7 days before departure: non-refundable
+No-show: non-refundable
+
+Force majeure
+In the event of war, civil unrest, natural disasters, pandemics or government travel restrictions, cancellations and refunds follow the policies of the airlines, hotels and service providers involved. Refunds may be issued as cash or a credit note, subject to each provider's terms.
+
+Availability
+Rates are subject to availability and final confirmation.`;
+function quote(q) {
+  const t = totals(q); const qc = q.currency || 'AED'; const p = Math.max(1, pax(q));
+  const inCur = c => { const r = rateTo(c, q); return isNaN(r) || !r ? '' : fmt(t.perPax / r, c); };
+  const opt = (q.optFees || []).filter(o => o.name);
+  const sec = (k, l) => `<div class="kvrow"><span>${l}</span><b>${esc(fmt(t.bySec?.[k] || 0, qc))}</b></div>`;
+  return `<div class="cols"><div>${programBuilder(q, { withDates: true })}<div class="row" style="margin:-6px 0 14px"><button class="btn s" data-act="qtDays">Rebuild days from the route</button>${help('Days are written from the route and activities. Edit any day freely; rebuilding replaces your edits.')}</div>
+  ${opt.length ? `<div class="card"><h2>Entrance fees not included <span class="sub">listed on the itinerary as optional, per person</span></h2>${table(['Date', 'Excursion', 'Price'], opt.map(o => `<tr><td>${esc(nice(o.date))}</td><td>${esc(o.name)}</td><td class="num">${o.price ? esc(fmt(o.price, o.currency)) : 'On request'}</td></tr>`))}</div>` : ''}
+  <div class="g2"><div class="card"><h2>Inclusions <span class="sub">one per line</span></h2>${PA('inclusions', q.inclusions, 'style="min-height:150px"')}</div><div class="card"><h2>Exclusions <span class="sub">one per line</span></h2>${PA('exclusions', q.exclusions, 'style="min-height:150px"')}</div></div>
+  <div class="card"><h2>Payment, cancellation & terms</h2>${PA('terms', q.terms, 'style="min-height:200px"')}</div></div>
+  <div><div class="card bk"><h2>Price</h2>${sec('hotels', 'Hotels')}${sec('transport', 'Transport & guide')}${sec('activities', 'Excursions & entrance fees')}${sec('misc', 'Miscellaneous')}<div class="kvrow"><span>Net total</span><b>${esc(fmt(t.net, qc))}</b></div>
+  <div class="grid" style="margin-top:10px">${field('Profit', PS('markupMethod', [['percent', 'Percentage'], ['pp', 'Per person']], q.markupMethod === 'pp' ? 'pp' : 'percent'))}${field(q.markupMethod === 'pp' ? `Per person (${qc})` : 'Margin %', P('markup', q.markup ?? 15, 'number', 'step="any"'))}${field('Discount %', P('discountPct', q.discountPct ?? 0, 'number', 'step="any"'))}</div>
+  <div class="kvrow"><span>Profit</span><b>${esc(fmt(t.profit, qc))}</b></div><div class="bk-sell"><span>Total</span><b>${esc(fmt(t.sell, qc))}</b></div>
+  <div class="bk-pp"><div><span>Per person (${p})</span><b>${esc(fmt(t.perPax, qc))}</b></div><div class="alt"><span>Per person in LKR / USD</span><b>${esc(inCur('LKR'))}<br>${esc(inCur('USD'))}</b></div></div>${t.bad ? '<div class="warn">A line uses a currency with no exchange rate. Add it under Settings → Exchange rates.</div>' : ''}</div>
+  <div class="card"><h2>Send</h2><div class="grid">${field('Valid until', P('validUntil', q.validUntil || addDays(today(), 7), 'date'))}${field('Status', PS('status', ['Draft', 'Sent', 'Lost'], ['Draft', 'Sent', 'Lost'].includes(q.status) ? q.status : 'Draft'))}</div>
+  <div class="row" style="margin-top:10px;flex-wrap:wrap"><button class="btn" data-act="doc" data-id="itinPrice">PDF with price & logo</button><button class="btn" data-act="doc" data-id="itinPlain">PDF without price & logo</button></div>
+  <div class="row" style="margin-top:8px"><button class="btn p" data-act="qtToPortal">Show in agent portal</button>${help('The agent sees this quotation, with price and itinerary, under My quotations in the agent portal. It always shows Le Ceylan Destinations, never the Sri Lanka company.')}</div>
+  <div class="row" style="margin-top:8px"><button class="btn a" data-act="qtBook">Agent confirmed → Book</button>${help('Choose the company that books it locally (Le Ceylan Sri Lanka or Curative). Hotel vouchers go out under that company. The confirmation and invoice to the agent come from Le Ceylan LLC (UAE).')}</div></div></div></div>`;
+}
+
+/* ---------- itinerary days from the route ---------- */
+export function daysFromRoute(q) {
+  const k = kit(); const txt = a => ((k.areas || []).find(x => (x.name || '').toLowerCase() === String(a || '').toLowerCase()) || {}).dayText || '';
+  const n = (q.route || []).length;
+  return (q.route || []).map((r, i) => { const acts = (r.acts || []).filter(a => a.name).map(a => a.name);
+    const title = i === 0 ? `Arrival – ${r.from === 'Airport' ? 'airport' : r.from || ''} to ${r.to || ''}`.replace(/ to $/, '') : i === n - 1 && /airport/i.test(r.to || '') ? `${r.from} to the airport – departure` : r.from === r.to || !r.to ? `${r.from} – full day` : `${r.from} to ${r.to}`;
+    const ms = (q.misc || []).filter(m => m.date === addDays(q.arrival, i) && (m.desc || m.item)).map(m => `${m.item && m.item !== 'Other' ? m.item + ': ' : ''}${m.desc || ''}`.trim());
+    const desc = [i === 0 ? 'Welcome to Sri Lanka! Meet our chauffeur guide at the airport.' : '', acts.length ? 'Today: ' + acts.join(', ') + '.' : '', txt(r.to) || txt(r.from), ms.length ? ms.join('. ') + '.' : '', i === n - 1 && /airport/i.test(r.to || '') ? 'Transfer to the airport for your flight home.' : ''].filter(Boolean).join(' ');
+    return { title, description: desc, overnight: i < n - 1 ? (r.to || r.from || '') : '', meals: '', photos: [] }; });
+}
+
+/* ---------- the page ---------- */
+export function costingBody(q, step) {
+  syncCost(q);
+  if (step === 1) return routing(q); if (step === 2) return hotels(q); if (step === 3) return misc(q); if (step === 4) return quote(q);
+  return start(q);
+}
+export function costingTop(q) {
+  return `<div class="qno"><span class="note">Quotation no.</span><b>${esc(q.no || 'Being numbered…')}</b>${help('Numbered automatically when you open a new costing. It cannot be changed.')}</div>`;
+}
+
+/* actions */
+export const COST_A = {
+  qHelp(t, el) { document.querySelectorAll('.qpop').forEach(x => x.remove()); const b = el.getBoundingClientRect(); const d = document.createElement('div'); d.className = 'qpop'; d.textContent = t; d.style.top = (b.bottom + scrollY + 6) + 'px'; d.style.left = Math.max(8, Math.min(b.left + scrollX - 120, innerWidth - 300)) + 'px'; document.body.appendChild(d); setTimeout(() => document.addEventListener('click', function f(e) { if (!d.contains(e.target)) { d.remove(); document.removeEventListener('click', f); } }), 0); },
+  rtAdd() { const q = UI.edit.rec; q.route = q.route || []; const last = q.route[q.route.length - 1]; q.route.push({ from: last ? (last.to || last.from) : 'Airport', to: '', km: '', acts: [] }); UI.redraw(); },
+  rtDel(i) { UI.edit.rec.route.splice(+i, 1); UI.redraw(); },
+  rtActAdd(i) { const r = UI.edit.rec.route[+i]; (r.acts = r.acts || []).push({ name: '', fee: 'yes', price: '', cur: 'LKR' }); UI.redraw(); },
+  rtActDel(i, el) { UI.edit.rec.route[+i].acts.splice(+el.dataset.k, 1); UI.redraw(); },
+  htRebuild() { syncHotels(UI.edit.rec); UI.redraw(); },
+  msAdd() { const q = UI.edit.rec; (q.misc = q.misc || []).push({ date: q.arrival || '', item: 'Welcome garlands', desc: '', per: 'person', price: (cfg().miscPrices || {})['Welcome garlands'] ?? '', currency: 'LKR' }); UI.redraw(); },
+  qtDays() { const q = UI.edit.rec; q.program = daysFromRoute(q); UI.redraw(); toast('Days written from the route'); },
+  async qtToPortal() { const q = UI.edit.rec; if (!q.agent) { toast('Choose the agent first'); return; } if (!q.id) { await UI.saveQuote(); if (!q.id) return; } syncCost(q); const t = totals(q);
+    const d = buildDoc('itinPrice', q); const route = (q.route || []).map(r => r.to).filter((x, i, a) => x && x !== a[i - 1] && !/airport/i.test(x));
+    try { await setDoc(doc(db, 'agentQuotes', 'st_' + q.id), { agentId: q.agent, fromStaff: true, quoteId: q.id, no: q.no || '', qname: `${(q.destinations || [])[0] || 'Tour'} ${nightsBetween(q.arrival, q.departure)} nights${q.lead ? ' · ' + q.lead : ''}`, routeText: route.join(' – '), pax: pax(q), total: Math.round(t.sell * 100) / 100, perPax: Math.round(t.perPax * 100) / 100, currency: q.currency || 'AED', arrival: q.arrival || '', departure: q.departure || '', html: d.html, status: 'Quoted', versions: [], updatedAt: new Date().toISOString() });
+      q.status = 'Sent'; await UI.saveQuote(); toast('Shown in the agent portal'); } catch (e) { toast('Could not send: ' + (e.code || e.message)); } },
+  qtBook() { const q = UI.edit.rec; if (!q.agent) { toast('Choose the agent first'); return; }
+    const cos = cfg().companies || []; const d = (q.destinations || []).join(' '); const sl = /sri lanka|maldives/i.test(d) || !d;
+    const local = cos.filter(c => sl ? /sri lanka/i.test(c.country || c.name) : /bali|indonesia/i.test((c.country || '') + c.name));
+    openModal('Book this quotation', `<p class="note">Choose the company that books the services locally. Hotel vouchers go out under this company. The agent receives the confirmation and invoice from Le Ceylan LLC (UAE) and never sees the local company.</p><label>Book through<select id="bkCo">${(local.length ? local : cos).map(c => `<option value="${esc(c.id)}">${esc(c.name)}</option>`).join('')}</select></label><div class="row" style="margin-top:12px"><button class="btn p" data-act="qtBookGo">Create booking</button></div>`); },
+  async qtBookGo() { const q = UI.edit.rec; const cos = cfg().companies || []; const uae = cos.find(c => /uae|llc/i.test((c.country || '') + ' ' + c.name)) || cos[0];
+    q.opChoice = document.getElementById('bkCo').value; if (uae) q.company = uae.id; closeModal(); await UI.toBooking(); },
+};
+
+/* change hooks: return true when the page must be redrawn */
+export function costHook(q, path) {
+  let m = path.match(/^route\.(\d+)\.(from|to)$/);
+  if (m) { const r = q.route[+m[1]]; const k = kmOf(r.from, r.to); r.km = k === '' ? (r.from === r.to ? 0 : r.km) : k; if (m[2] === 'to') { const nx = q.route[+m[1] + 1]; if (nx && !nx.from) nx.from = r.to; } return true; }
+  if (path === 'veh.type') { const v = VEH().find(x => x.name === q.veh.type); if (v) { q.veh.perKm = v.perKm; q.veh.cur = 'USD'; } return true; }
+  if (path === 'veh.guide') { q.veh.guide = !!q.veh.guide; return true; }
+  m = path.match(/^hotels\.(\d+)\.(supplierId|catSel)$/); if (m) { autoRate(q, +m[1]); return true; }
+  if (/^misc\.\d+\.(item|per|currency)$/.test(path)) { const i = +path.split('.')[1]; const it = q.misc[i]; const pr = (cfg().miscPrices || {})[it.item]; if (path.endsWith('item') && pr != null && !num(it.price)) it.price = pr; return true; }
+  if (/^(arrival|departure|adults|children)$/.test(path)) return false;
+  if (/\.(fee|cur)$/.test(path) || /^(markupMethod|currency)$/.test(path)) return true;
+  return false;
+}
+/* the agent picker (datalist) */
+export function pickAgentFromText(q, txt) {
+  const a = S.agents.find(x => `${x.name}${x.code ? ' · ' + x.code : ''}` === txt) || S.agents.find(x => (x.name || '').toLowerCase() === String(txt).toLowerCase());
+  if (!a) return false; q.agent = a.id; if (a.currency) q.currency = a.currency; return true;
+}
+export function newCostingDefaults(q) {
+  const cos = cfg().companies || []; const uae = cos.find(c => /uae|llc/i.test((c.country || '') + ' ' + c.name)); if (uae) q.company = uae.id;
+  q.route = q.route || []; q.veh = q.veh || {}; q.destinations = q.destinations?.length ? q.destinations : ['Sri Lanka'];
+  q.inclusions = SL_INC; q.exclusions = SL_EXC; q.terms = SL_TERMS; q.markupMethod = 'percent';
+}

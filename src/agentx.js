@@ -5,6 +5,7 @@ import { S, UI, $, esc, num, fmt, today, cfg, coById, toast, openModal, closeMod
 import { P } from './portal.js';
 import { visaForm, readVisaForm, VISA_TIPS, VISA_TIPS_AR, bl } from './visa.js';
 import { redraw } from './more.js';
+import { showDoc } from './docs.js';
 import { parseDays, RTL } from './studio.js';
 // the chosen language of an itinerary: returns the translated copy, or the original
 export function inLang(i, L = UI.itLang) { const t = L && (i.tr || {})[L]; if (!t || !t.title) return i; const tdays = parseDays(t.days); return { ...i, title: t.title, summary: t.summary || i.summary, program: tdays.length ? tdays.map((d, n) => ({ ...(i.program || [])[n], ...d })) : i.program, _rtl: RTL.includes(L) }; }
@@ -236,7 +237,7 @@ function slPick(k) {
 P.myquotes = { title: 'My quotations', render() {
   const r = (S.agentQuotes || []).slice().sort((a, b) => (b.updatedAt || '').localeCompare(a.updatedAt || ''));
   return `<div class="pagehead"><div><h1>My quotations</h1><p class="lead">Every package you build is saved here with its versions.</p></div><a class="btn p" ${go('slbuild')}>New Sri Lanka package</a></div>
-  <div class="card">${table(['Quote', 'Route', 'Guests', 'Total', 'Versions', 'Updated', ''], r.map(q => `<tr><td><b>${esc(q.qname || q.title)}</b><div class="note">${esc(q.no || '')}</div></td><td class="note">${esc(q.routeText || '')}</td><td>${num(q.pax)}</td><td class="num">${esc(money(q.total, q.currency))}</td><td>${(q.versions || []).length}</td><td class="note">${esc((q.updatedAt || '').slice(0, 10))}</td><td><button class="btn s" data-act="slOpen" data-id="${esc(q.id)}">Open</button></td></tr>`), 'No saved quotations yet.')}</div>`;
+  <div class="card">${table(['Quote', 'Route', 'Guests', 'Total', 'Versions', 'Updated', ''], r.map(q => `<tr><td><b>${esc(q.qname || q.title)}</b><div class="note">${esc(q.no || '')}${q.fromStaff ? ' · from Le Ceylan' : ''}</div></td><td class="note">${esc(q.routeText || '')}</td><td>${num(q.pax)}</td><td class="num">${esc(money(q.total, q.currency))}</td><td>${(q.versions || []).length}</td><td class="note">${esc((q.updatedAt || '').slice(0, 10))}</td><td><button class="btn s ${q.fromStaff ? 'p' : ''}" data-act="${q.fromStaff ? 'aqView' : 'slOpen'}" data-id="${esc(q.id)}">Open</button></td></tr>`), 'No saved quotations yet.')}</div>`;
 } };
 
 /* ---------- visa ---------- */
@@ -268,6 +269,7 @@ const req = (title, text, extra = {}) => { UI.hsReq = { title, text, ...extra };
   openModal('Check availability', `<p class="note">Choose how to send it. We reply with availability and confirmation.</p><textarea id="hsText" style="min-height:200px">${esc(text)}</textarea><div class="row" style="margin-top:12px"><button class="btn p" data-act="hsSend" data-k="wa" ${wa ? '' : 'disabled'}>Send on WhatsApp</button><button class="btn" data-act="hsSend" data-k="mail" ${em ? '' : 'disabled'}>Send by email</button></div>`); };
 function slText(k, s, res) { return `Sri Lanka package: ${s.title}${s.qname ? ' (' + s.qname + ')' : ''}\nArrival: ${s.start || '…'} · ${s.nights.length} nights · ${res.pax} guests (${num(s.adults)} adults${num(s.children) ? ', ' + num(s.children) + ' children' : ''})\nRoute: ${res.stops.map(x => `${x.nights}N ${x.area}${x.hotel ? ' (' + x.hotel.name + ')' : ''}`).join(' → ')}\nVehicle: ${res.vehicle.name}${res.needGuide ? ` · national guide ${s.guideLang || ''}` : ''}\nTotal: ${money(res.total, res.cur)} (${money(res.perPerson, res.cur)} per person)${s.no ? '\nQuote ref: ' + s.no : ''}\n\nAgent: ${me().name || ''} · ${S.me?.name || ''}`; }
 export const AGENT_A = {
+  aqView(id) { const q = (S.agentQuotes || []).find(x => x.id === id); if (q?.html) showDoc({ title: 'Quotation ' + (q.no || ''), html: q.html }); },
   pSearch() { const d = $('#ps_where').value; UI.df = { max: '', nights: '' }; location.hash = d === 'Sri Lanka' ? '#/slbuild' : '#/dest/' + encodeURIComponent(d); },
   dealTab(id) { UI.dealTab = id; redraw(); },
   dfApply() { UI.df = { max: $('#df_max').value, nights: $('#df_n').value }; redraw(); },

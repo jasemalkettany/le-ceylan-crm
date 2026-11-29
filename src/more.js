@@ -156,8 +156,8 @@ EDIT.booking = b => { pullConf(b); const h = bookingEdit(b); const k = '<div cla
 /* ---------- agent portal: hotel search and tours ---------- */
 const hs = () => (UI.hs = UI.hs || { dest: '', city: '', cin: '', cout: '', rooms: 1, name: '', stars: '', max: '', sort: 'price', open: {} });
 const myCo = () => coById(S.myAgent?.company);
-const waNo = () => String(myCo().whatsapp || portal().whatsapp || myCo().phone || '').replace(/[^\d]/g, '');
-const reqEmail = () => portal().email || myCo().email || '';
+const waNo = () => String(portal().whatsapp || myCo().whatsapp || myCo().phone || '+971 58 575 5815').replace(/[^\d]/g, '');
+const reqEmail = () => portal().email || myCo().email || 'reservation@leceylan.me';
 const stars = n => num(n) ? `<span style="color:#E0A100;letter-spacing:1px">${'★'.repeat(num(n))}</span>` : '';
 const roomOk = (r, cin) => !cin || ((!r.validFrom || r.validFrom <= cin) && (!r.validTo || r.validTo >= cin));
 const perNight = u => /night/.test(u || '');
@@ -200,7 +200,7 @@ P.tours = { title: 'Tours', render() {
 } };
 function reqModal(title, text, extra = {}) {
   UI.hsReq = { title, text, ...extra };
-  openModal('Send request', `<p class="note">Availability is on request. Choose how to send it and we reply with confirmation.</p><textarea id="hsText" style="min-height:190px">${esc(text)}</textarea><div class="row" style="margin-top:12px"><button class="btn p" data-act="hsSend" data-k="wa" ${waNo() ? '' : 'disabled'}>Send on WhatsApp</button><button class="btn" data-act="hsSend" data-k="mail" ${reqEmail() ? '' : 'disabled'}>Send by email</button></div>`);
+  openModal('Send request', `<p class="note">Availability is on request. Choose how to send it and we reply with confirmation.</p><textarea id="hsText" style="min-height:190px">${esc(text)}</textarea><div class="row" style="margin-top:12px"><button class="btn p" data-act="hsSend" data-k="wa" ${waNo() ? '' : 'disabled'}>Send on WhatsApp</button><button class="btn" data-act="hsSend" data-k="mail" ${reqEmail() ? '' : 'disabled'}>Send by email</button><button class="btn" data-act="hsSend" data-k="portal">Send to Le Ceylan here</button></div>`);
 }
 
 /* ---------- agent portal footer, RezLive style ---------- */
@@ -287,10 +287,10 @@ export const MORE_A = {
   tourReq(id, el) { const d = (S.portal || []).find(x => x.id === id); const x = d?.items?.[+el.dataset.k]; if (!x) return; reqModal(x.service, `Hello, please check availability:\n\n${x.kind || x.type || 'Tour'}: ${x.service}${x.vehicle ? ' (' + x.vehicle + ')' : ''} (${d.destination}${x.city ? ', ' + x.city : ''})\nRate: ${fmt(x.price, d.currency)} ${x.unit}\nDate: \nGuests: \n\nAgent: ${S.myAgent?.name || ''} · ${S.me?.name || ''}`, { destination: d.destination }); },
   async hsSend(_, el) {
     const q = UI.hsReq; if (!q) return; const text = $('#hsText').value;
-    const url = el.dataset.k === 'wa' ? `https://wa.me/${waNo()}?text=${encodeURIComponent(text)}` : `mailto:${reqEmail()}?subject=${encodeURIComponent('Availability request · ' + q.title)}&body=${encodeURIComponent(text)}`;
-    window.open(url, '_blank');
+    const url = el.dataset.k === 'portal' ? '' : el.dataset.k === 'wa' ? `https://wa.me/${waNo()}?text=${encodeURIComponent(text)}` : `mailto:${reqEmail()}?subject=${encodeURIComponent('Availability request · ' + q.title)}&body=${encodeURIComponent(text)}`;
+    if (url) window.open(url, '_blank');
     closeModal();
-    await save('requests', { agentId: S.me.agentId, byName: S.me.name || '', title: q.title, arrival: q.arrival || '', departure: q.departure || '', destination: q.destination || '', notes: text, status: 'New request', channel: el.dataset.k === 'wa' ? 'WhatsApp' : 'Email' }, { silent: true });
+    await save('requests', { agentId: S.me.agentId, byName: S.me.name || '', title: q.title, arrival: q.arrival || '', departure: q.departure || '', destination: q.destination || '', notes: text, status: 'New request', channel: el.dataset.k === 'wa' ? 'WhatsApp' : el.dataset.k === 'portal' ? 'Portal' : 'Email' }, { silent: true });
     toast('Request saved in My requests');
   },
   async seedCos(_, btn) {

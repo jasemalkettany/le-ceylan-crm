@@ -42,7 +42,7 @@ async function publicOrLogin(msg) {
   if (ON_AGENTS && AGENTS_LIVE) { location.replace(WWW + (msg ? '?lm=' + encodeURIComponent(msg) : '') + '#s-login'); return; }
   if (ON_CRM) { loginView(msg); return; } if (msg) { loginView(msg); return; } root.innerHTML = '<div class="boot">Loading…</div>'; try { root.innerHTML = await publicHome(); const lm = new URLSearchParams(location.search).get('lm'); if (lm) { const e = document.getElementById('loginErr'); if (e) e.textContent = lm; document.getElementById('s-login')?.scrollIntoView(); history.replaceState(null, '', location.pathname); } } catch (e) { loginView(); } }
 const DEMO_AGENT = { id: '_demo', name: 'Demo agency (sample)', country: 'United Arab Emirates', currency: 'AED', tier: 'A', creditLimit: 50000, wallet: 5000 };
-Object.assign(MORE_A, AGENT_A, STUDIO_A, RH_A, CT_A, VISA_A, BOOKS_A, {
+Object.assign(MORE_A, AGENT_A, STUDIO_A, RH_A, CT_A, VISA_A, BOOKS_A, COST_A, {
   previewAgent() { const list = [...S.agents.filter(a => a.type !== 'Direct customer'), DEMO_AGENT];
     openModal('View the agent portal', `<p class="note">See the portal exactly as one of your agents sees it: their offers, prices in their currency and their profit group.</p><label>Agent<select id="pvAgent">${list.map(a => `<option value="${esc(a.id)}">${esc(a.name)}${a.country ? ' · ' + esc(a.country) : ''}${a.currency ? ' · ' + esc(a.currency) : ''}</option>`).join('')}</select></label><div class="row" style="margin-top:12px"><button class="btn p" data-act="startPreview">Open portal</button></div>`); },
   startPreview() { const aid = $('#pvAgent').value; const a = aid === DEMO_AGENT.id ? DEMO_AGENT : S.agents.find(x => x.id === aid); if (!a) return; closeModal(); stopChat(); S.realMe = S.me; S.me = { ...S.me, role: 'agent', agentId: aid, tier: a.tier || 'A', _preview: true }; S.myAgent = { ...a }; UI.prof = null; UI.sl = null; shell(); startData(onData); location.hash = '#/home'; route(); },
@@ -53,6 +53,7 @@ import { buildDoc, statement, showDoc, printDoc } from './docs.js';
 import { myEmployee, leaveDays } from './hr.js';
 import { startChat, stopChat, chatView, openThread, closeThread, send, newChannel, newDM, unreadCount, chatState, drawMessages, uploadFile, downloadFile } from './chat.js';
 import { taskForm, myOpenTasks } from './tasks.js';
+import { COST_A, costHook, pickAgentFromText, newCostingDefaults, syncCost, syncHotels, daysFromRoute } from './costing.js';
 
 const root = $('#root');
 const ICON = {
@@ -167,6 +168,7 @@ function startEdit() {
   if (id && id !== 'new') { const r = S[col].find(x => x.id === id); if (!r) { UI.edit = { kind: name, col, waiting: id }; return; } UI.edit = { kind: name, col, rec: clone(r) }; }
   else UI.edit = { kind: name, col, rec: name === 'contract' ? blankContract(params) : blank(name, params) };
   const r = UI.edit.rec;
+  if (name === 'quote' && r && !r.id && !params?.req) { newCostingDefaults(r); UI.step = 0; if (!r.no) nextNo('pf', 'PF-', 1000).then(n => { if (UI.edit?.rec === r && !r.no) { r.no = n; render(); } }); }
   if (r && ['quote', 'booking'].includes(name)) for (const k of ['hotels', 'transport', 'activities', 'misc', 'payments', 'destinations', 'program']) r[k] = r[k] || [];
   if (name === 'quote' && r && !r.id && params?.req) { const q = S.requests.find(x => x.id === params.req); if (q) { Object.assign(r, { agent: q.agentId, lead: q.lead || '', adults: q.adults, children: q.children, childAges: q.childAges || '', nationality: q.nationality || '', arrival: q.arrival, departure: q.departure, agentRef: q.agentRef || '', notes: `${q.title ? q.title + '\n' : ''}${q.notes || ''}`, request: q.id, destinations: q.destination ? [q.destination] : [] }); const ag = S.agents.find(a => a.id === q.agentId); if (ag) { r.currency = ag.currency || r.currency; r.company = ag.company || r.company; } } }
 }
@@ -221,7 +223,7 @@ function setPath(obj, path, val) { const ks = path.split('.'); let o = obj; for 
 function store(el) { const r = UI.edit?.rec; if (!r) return;
   if (el.dataset.path) setPath(r, el.dataset.path, NUMERIC.test(el.dataset.path) && el.value !== '' ? num(el.value) : el.value);
   else if (el.dataset.f) r[el.dataset.f] = el.value; }
-function refreshCalcs() { const q = UI.edit?.rec; if (!q) return;
+function refreshCalcs() { const q = UI.edit?.rec; if (!q) return; if (UI.edit.kind === 'quote' && Array.isArray(q.route)) syncCost(q);
   document.querySelectorAll('[data-calc]').forEach(el => { const k = el.dataset.calc; if (k.startsWith('room:')) { const [, ref, part] = k.split(':'); el.textContent = calcText('room:' + ref, q)[part]; } else el.innerHTML = calcText(k, q); }); }
 document.addEventListener('input', e => { if (e.target.id === 'agentQ') { UI.agentQ = e.target.value; const pos = e.target.selectionStart; render(); const n = $('#agentQ'); n.focus(); n.setSelectionRange(pos, pos); return; } if (!UI.edit || !e.target.closest('#main')) return; store(e.target); refreshCalcs(); markDirty(); });
 document.addEventListener('change', e => {
@@ -239,8 +241,10 @@ document.addEventListener('change', e => {
   if (el.dataset.actChange === 'copyItin' && UI.edit?.rec) { const it = S.itineraries.find(x => x.id === el.value); if (it) { const r = UI.edit.rec; r.program = clone(it.program || []); if (!r.program.length && it.days) r.itinerary = it.days; if (it.inclusions) r.inclusions = it.inclusions; if (it.exclusions) r.exclusions = it.exclusions; markDirty(); render(); toast('Copied: ' + it.title); } return; }
   if (el.classList?.contains('sheetIn') && el.files[0]) { routeSheet(el.files[0], el.dataset.kind); return; }
   if (el.classList?.contains('qbIn') && el.files[0]) { readQB(el.files[0], el.dataset.kind); return; }
+  if (UI.edit?.kind === 'quote' && el.id === 'agentPick') { if (pickAgentFromText(UI.edit.rec, el.value)) { markDirty(); render(); } else toast('Pick the agent from the list'); return; }
   if (!UI.edit || !el.closest('#main')) return;
   store(el); markDirty();
+  if (UI.edit.kind === 'quote' && Array.isArray(UI.edit.rec.route)) { const pth = el.dataset.path || ''; if (pth === 'veh.guide') UI.edit.rec.veh.guide = el.value === '1'; if (costHook(UI.edit.rec, pth)) { render(); return; } }
   // suppliers and rates: the currency follows the destination (and type) until someone picks one by hand
   const fk = el.dataset.f || el.dataset.path || '';
   if (UI.edit.kind === 'agent' && fk === 'country' && !UI.edit.rec.id && !UI.edit.curSet) { UI.edit.rec.currency = countryCur(UI.edit.rec.country); render(); return; }
@@ -383,7 +387,7 @@ function readAccess(box, role) {
 }
 
 /* ---------- actions ---------- */
-const A = MORE_A;
+const A = MORE_A; UI.saveQuote = () => A.saveQuote(); UI.toBooking = () => A.toBooking();
 Object.assign(A, {
   menu() { $('#sub').classList.toggle('open'); },
   logout() { signOut(auth); location.hash = ''; },
@@ -400,7 +404,9 @@ Object.assign(A, {
   agentDoc(id, el) { const b = S.bookings.find(x => x.id === id); if (b) showDoc(buildDoc(el.dataset.k, b)); },
   stmt() { const a = $('#stmtAgent').value; if (!a) { toast('Choose an agent'); return; } showDoc(statement(a)); },
   qb(kind) { qbExport(kind); },
-  step(i) { UI.step = +i; render(); scrollTo(0, 0); },
+  step(i, el) { const q = UI.edit?.rec; const to = +i;
+    if (q && Array.isArray(q.route)) { if (to === 2 && (!q.hotels?.length || q.hotels.length !== new Set((q.hotels || []).map(h => h.checkIn)).size || !q.hotels.some(h => h.supplierId || h.name))) syncHotels(q); if (to === 4 && !(q.program || []).length) q.program = daysFromRoute(q); }
+    UI.step = to; render(); scrollTo(0, 0); if (el?.dataset?.save && q && q.agent) A.saveQuote(); },
   rmAtt(i) { UI.atts.splice(+i, 1); drawPend(); },
   addLink() { openModal('Share a Google Drive link', `<form id="linkForm" style="display:grid;gap:12px"><label>Link<input name="url" required placeholder="https://drive.google.com/…"></label><label>Name<input name="name" placeholder="Hotel contract 2027"></label><div class="row"><span class="sp"></span><button class="btn p">Add to message</button></div></form>`); },
   viewPhoto(id) { openModal('Photo', `<div style="text-align:center">${`<img data-photo="${esc(id)}" style="max-width:100%;border-radius:12px">`}</div>`); hydratePhotos($('#mbody')); },
@@ -440,7 +446,7 @@ Object.assign(A, {
     if (k === 'hotels') q.hotels.push({ name: x.supplier, supplierId: x.supplierId || '', category: x.service, meal: x.meal || 'BB', checkIn: q.arrival || '', checkOut: q.departure || '', currency: x.currency, dest: x.destination || (q.destinations || [])[0] || '', rooms: { DBL: { n: 1, rate: x.cost } }, rateId: x.id });
     else q.activities.push({ date: q.arrival || '', name: x.service + (x.supplier ? ' — ' + x.supplier : ''), supplierId: x.supplierId || '', per: /person|pax/i.test(x.unit || '') ? 'person' : 'group', pax: pax || 1, price: x.cost, currency: x.currency, rateId: x.id });
     closeModal(); markDirty(); render(); toast('Added: ' + (x.supplier || x.service)); },
-  async saveQuote() { const r = UI.edit.rec; if (!destsOk(r.company, r.destinations)) { toast('Curative books Sri Lanka and the Maldives only. Choose Le Ceylan as the company.'); return; } if ((r.program || []).length) r.itinerary = programText(r); if (!r.no) r.no = await nextNo('pf', 'PF-', 1000); const id = await save('quotes', r); if (!id) return; if (!r.id) { r.id = id; history.replaceState(null, '', '#/quote/' + id); current = parseHash(); }
+  async saveQuote() { const r = UI.edit.rec; if (Array.isArray(r.route)) syncCost(r); if (!Array.isArray(r.route) && !destsOk(r.company, r.destinations)) { toast('Curative books Sri Lanka and the Maldives only. Choose Le Ceylan as the company.'); return; } if ((r.program || []).length) r.itinerary = programText(r); if (!r.no) r.no = await nextNo('pf', 'PF-', 1000); const id = await save('quotes', r); if (!id) return; if (!r.id) { r.id = id; history.replaceState(null, '', '#/quote/' + id); current = parseHash(); }
     if (r.request) { const q = S.requests.find(x => x.id === r.request); if (q && !q.quote) await save('requests', { ...q, quote: id, status: 'Quoted' }, { silent: true }); } render(); },
   dupQuote() { const r = clone(UI.edit.rec); delete r.id; delete r.createdAt; delete r.createdBy; r.status = 'Draft'; const o = (r.option || 'Option A').match(/([A-Z])$/); r.option = o ? 'Option ' + String.fromCharCode(o[1].charCodeAt(0) + 1) : 'Option B'; UI.edit.rec = r; history.replaceState(null, '', '#/quote/new'); current = parseHash(); toast('Copied as ' + r.option + '. Change it, then Save'); render(); },
   async toBooking() {
@@ -450,7 +456,7 @@ Object.assign(A, {
     const { id, no, status, option, validUntil, createdAt, updatedAt, createdBy, ...rest } = q;
     const ag = S.agents.find(a => a.id === q.agent);
     const b = { ...clone(rest), quote: q.id, quoteNo: no, status: 'Under process', payments: [], no: '', invoiceNo: '', invoiceDate: today(), dueDate: addDays(today(), num(ag?.creditDays)) };
-    b.no = await tourNo(q.company); b.invoiceNo = b.no; b.opCompany = opCompanyFor(b);
+    b.no = await tourNo(q.company); b.invoiceNo = b.no; b.opCompany = q.opChoice || opCompanyFor(b);
     const nid = await save('bookings', b, { silent: true }); if (!nid) return;
     await savePortalCopy({ ...b, id: nid });
     await save('quotes', { ...q, status: 'Booked' }, { silent: true });

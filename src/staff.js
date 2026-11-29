@@ -1,4 +1,5 @@
 import { programBuilder, fileTasks, photosField } from './widgets.js';
+import { CSTEPS, costingBody, costingTop, syncCost } from './costing.js';
 import { S, UI, esc, num, fmt, today, addDays, cfg, coById, agentName, bkAgent, supName, userName, inCo, qMatch, byNew, tagFor, totals, flatLines, received,
   sel, inp, area, field, coOpts, isCurative, destsOk, CV_DEST, agentOpts, supOpts, table, isAdmin, opCompanyFor, icAmount, IC_PROFIT_USD, DEST, CURS, curCo, ROOM_TYPES, nightsBetween, hotelNet, hotelPax, transportNet, activityNet, miscNet, rateTo , nextNo } from './core.js';
 
@@ -200,11 +201,12 @@ const stepBody = {
     </div><div><div class="card bk" data-calc="break">${breakdownHTML(q)}</div></div></div>`; },
 };
 export const EDIT = {};
-EDIT.quote = q => { const step = UI.step || 0; const a = S.agents.find(x => x.id === q.agent);
-  return `<div class="pagehead"><div><h1>Proforma ${esc(q.no || '(new)')}</h1><p class="lead">${esc(a?.name || 'No agent yet')} · billed in ${esc(q.currency || 'AED')}</p></div><div class="row"><span class="note" id="saveState">${q.id ? 'All changes saved' : 'Not saved yet'}</span>${tagFor(q.status || 'Draft')}<button class="btn" data-act="saveQuote">Save</button><button class="btn" data-act="doc" data-id="itinPrice">Preview itinerary</button><a class="link" href="#/quotes">All quotations</a></div></div>
-  <div class="steps">${STEPS.map((s, i) => `<button class="${i === step ? 'on' : i < step ? 'done' : ''}" data-act="step" data-id="${i}">${i < step ? '✓' : i + 1} ${s}</button>`).join('')}</div>
-  ${stepBody[step](q)}
-  <div class="row stepnav">${step ? `<button class="btn" data-act="step" data-id="${step - 1}">← Back</button>` : ''}<span class="sp"></span>${step < 7 ? `<button class="btn p" data-act="step" data-id="${step + 1}">Next: ${STEPS[step + 1]} →</button>` : `<button class="btn p" data-act="saveQuote">Save quotation</button>`}</div>
+EDIT.quote = q => { const neu = Array.isArray(q.route); const ST = neu ? CSTEPS : STEPS; const last = ST.length - 1; const step = Math.min(UI.step || 0, last); const a = S.agents.find(x => x.id === q.agent);
+  if (neu) syncCost(q);
+  return `<div class="pagehead"><div>${neu ? costingTop(q) : `<h1>Proforma ${esc(q.no || '(new)')}</h1>`}<p class="lead">${esc(a?.name || 'No agent yet')} · billed in ${esc(q.currency || 'AED')}</p></div><div class="row"><span class="note" id="saveState">${q.id ? 'All changes saved' : 'Not saved yet'}</span>${tagFor(q.status || 'Draft')}<button class="btn" data-act="saveQuote">Save</button><button class="btn" data-act="doc" data-id="itinPrice">Preview itinerary</button><a class="link" href="#/quotes">All quotations</a></div></div>
+  <div class="steps">${ST.map((s, i) => `<button class="${i === step ? 'on' : i < step ? 'done' : ''}" data-act="step" data-id="${i}">${i < step ? '✓' : i + 1} ${s}</button>`).join('')}</div>
+  ${neu ? costingBody(q, step) : stepBody[step](q)}
+  <div class="row stepnav">${step ? `<button class="btn" data-act="step" data-id="${step - 1}">← Back</button>` : ''}<span class="sp"></span>${step < last ? `<button class="btn p" data-act="step" data-id="${step + 1}" data-save="1">Save & next: ${ST[step + 1]} →</button>` : `<button class="btn p" data-act="saveQuote">Save quotation</button>`}</div>
   ${q.id ? `<div class="card" style="margin-top:20px"><h2>Team on this quotation <span class="sp"></span><a class="btn s" href="#/chat/qt_${esc(q.id)}">Open chat thread</a><button class="btn s p" data-act="newTask" data-ref="${esc(q.id)}" data-reftype="quote" data-reflabel="Quotation ${esc(q.no)}">+ Task</button></h2>${fileTasks(q.id)}</div><div class="row" style="margin-top:12px"><span class="sp"></span><button class="btn d s" data-act="delRec" data-id="quotes">Delete quotation</button></div>` : ''}`;
 };
 
