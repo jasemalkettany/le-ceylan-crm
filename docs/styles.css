@@ -407,3 +407,4 @@ body[data-role=dataentry] [data-act^=publish],body[data-role=dataentry] [data-ac
 .cpick li{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:8px;cursor:pointer}.cpick li[aria-selected="true"],.cpick li:hover{background:var(--lilac)}.cpick li.none{color:var(--mute);cursor:default}
 .cpick .flag,.flag{width:20px;height:15px;object-fit:cover;border-radius:2px;box-shadow:0 0 0 1px rgba(0,0,0,.08);flex:none}
 input.hasflag{background-repeat:no-repeat;background-size:20px 15px;background-position:10px center;padding-left:38px}
+.vzh{font-size:14px;color:var(--indigo);margin:16px 0 6px}

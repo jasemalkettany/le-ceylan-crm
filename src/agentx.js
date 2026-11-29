@@ -3,6 +3,7 @@
 import { db, doc, collection, setDoc, updateDoc, getDoc } from './fb.js';
 import { S, UI, $, esc, num, fmt, today, cfg, coById, toast, openModal, closeModal, save, table, compressPhoto, photoTag, tagFor , isCurative, CV_DEST } from './core.js';
 import { P } from './portal.js';
+import { visaForm, readVisaForm } from './visa.js';
 import { redraw } from './more.js';
 import { parseDays, RTL } from './studio.js';
 // the chosen language of an itinerary: returns the translated copy, or the original
@@ -227,13 +228,13 @@ P.myquotes = { title: 'My quotations', render() {
 
 /* ---------- visa ---------- */
 P.visa = { title: 'Visa', render() {
-  const list = portal().visa || []; const v = UI.visaC || list[0]?.country || '';
+  const list = (portal().visa || []).length ? portal().visa : [{ country: 'Sri Lanka', requirements: 'Passport valid for at least 6 months after arrival. We apply for the ETA and send it to you by email.', docs: 'Passport bio page, Photo (white background), Return ticket, Hotel booking' }, { country: 'Indonesia', requirements: 'Passport valid for at least 6 months after arrival with 2 blank pages. We apply on the official e-Visa site and send you the visa.', docs: 'Passport bio page, Photo (white background), Return ticket, Hotel booking' }]; const v = UI.visaC || list[0]?.country || '';
   const c = list.find(x => x.country === v);
   const mine = (S.visaRequests || []).slice().sort((a, b) => (b.createdAt || '').localeCompare(a.createdAt || ''));
   return `<div class="pagehead"><div><h1>Visa requests</h1><p class="lead">Send us the documents and we apply for your clients.</p></div></div>
   ${list.length ? `<div class="chips">${list.map(x => `<button class="chip ${x.country === v ? 'on' : ''}" data-act="visaC" data-id="${esc(x.country)}">${esc(x.country)}</button>`).join('')}</div>` : '<div class="empty">Visa services will be listed here soon.</div>'}
   ${c ? `<div class="card"><h2>${esc(c.country)} visa ${num(c.fee) ? `<span class="sub">${esc(money(c.fee, c.currency || 'USD'))} per person</span>` : ''}</h2><div style="white-space:pre-line">${esc(c.requirements || '')}</div>
-  <div class="grid" style="margin-top:12px"><label>Traveller full name (as in passport)<input id="vz_name"></label><label>Nationality<input id="vz_nat"></label><label>Travel date<input id="vz_date" type="date"></label></div>
+  <div style="margin-top:8px">${visaForm(c.country)}</div><h3 class="vzh">Documents</h3>
   <div class="grid" style="margin-top:8px">${String(c.docs || 'Passport copy, Photo').split(',').map(x => x.trim()).filter(Boolean).map((d, i) => `<label>${esc(d)}<input type="file" accept="image/*,application/pdf" class="vzFile" data-doc="${esc(d)}"></label>`).join('')}</div>
   <div class="row" style="margin-top:12px"><button class="btn p" data-act="visaSend" data-id="${esc(c.country)}">Send visa request</button><span class="note">Photos and scans are compressed before upload. PDFs up to 700 KB.</span></div></div>` : ''}
   <div class="card"><h2>Sent requests</h2>${table(['Date', 'Country', 'Traveller', 'Status'], mine.map(x => `<tr><td class="note">${esc((x.createdAt || '').slice(0, 10))}</td><td>${esc(x.country)}</td><td>${esc(x.name)}</td><td>${tagFor(x.status || 'New request')}</td></tr>`), 'No visa requests yet.')}</div>`;
@@ -297,14 +298,14 @@ export const AGENT_A = {
     printHtml(clientDoc({ title: s.qname ? `${s.title} · ${s.qname}` : s.title, sub: `Sri Lanka · ${s.nights.length} nights · ${res.pax} guests${s.start ? ' · arrival ' + s.start : ''}`, lines: [['Route', res.stops.map(x => `${x.nights}N ${x.area}`).join(' → ')], ['Hotels', res.stops.map(x => x.hotel ? `${x.area}: ${x.hotel.name}${x.room ? ' · ' + x.room.service + (x.room.meal ? ' ' + x.room.meal : '') : ''}` : `${x.area}: to be confirmed`).join('\n')], ['Transport', `${res.vehicle.name} with English-speaking chauffeur${res.needGuide ? `, national guide${s.guideLang ? ' (' + s.guideLang + ')' : ''}` : ''}`]], dayList: slDays(k, s, res), priceLines: [['Total package price', fmt(Math.ceil(tot), to)], ['Per person', fmt(Math.ceil(tot / res.pax), to)]], notes: 'Hotels are subject to availability at the time of booking. Prices may change with dates and availability.' }), s.title); },
   visaC(id) { UI.visaC = id; redraw(); },
   async visaSend(country, btn) {
-    const name = $('#vz_name').value.trim(); if (!name) { toast('Add the traveller name'); return; }
+    const { out, miss } = readVisaForm(); if (miss.length) { toast('Please fill the passport details, date of birth, nationality and arrival date'); return; } if (out._warn) { toast(out._warn); return; } const name = (out.given + ' ' + out.surname).trim();
     btn.disabled = true; btn.textContent = 'Uploading…';
     try {
       const ref = doc(collection(db, 'visaRequests')); const files = [];
       for (const inp of document.querySelectorAll('.vzFile')) { const f = inp.files?.[0]; if (!f) continue; let data;
         if (/^image\//.test(f.type)) data = await compressPhoto(f, 1600); else { if (f.size > 700000) { toast(f.name + ' is too large (max 700 KB)'); continue; } data = await new Promise(r => { const fr = new FileReader(); fr.onload = () => r(fr.result); fr.readAsDataURL(f); }); }
         files.push({ doc: inp.dataset.doc, name: f.name, data }); }
-      await setDoc(ref, { agentId: S.me.agentId, byName: S.me.name || '', agentName: me().name || '', country, name, nationality: $('#vz_nat').value.trim(), travelDate: $('#vz_date').value, status: 'New request', fileCount: files.length, createdAt: new Date().toISOString() });
+      await setDoc(ref, { agentId: S.me.agentId, byName: S.me.name || '', agentName: me().name || '', country, name, nationality: out.nationality, travelDate: out.arrival, form: out, status: 'New request', fileCount: files.length, createdAt: new Date().toISOString() });
       for (let i = 0; i < files.length; i++) await setDoc(doc(db, 'visaRequests', ref.id, 'files', String(i)), { ...files[i], agentId: S.me.agentId });
       toast('Visa request sent'); redraw();
     } catch (e) { toast('Could not send: ' + (e.code || e.message)); btn.disabled = false; btn.textContent = 'Send visa request'; }
