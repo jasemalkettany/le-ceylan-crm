@@ -13,3 +13,9 @@ if [ -d ../le-ceylan-crm-staff/.git ]; then
   echo "crm.leceylan.ae" > ../le-ceylan-crm-staff/docs/CNAME
   echo "mirrored to le-ceylan-crm-staff"
 fi
+# mirror to the agent portal (agents.leceylan.ae)
+if [ -d ../le-ceylan-crm-agents/.git ]; then
+  rm -rf ../le-ceylan-crm-agents/docs && cp -r docs ../le-ceylan-crm-agents/docs
+  echo "agents.leceylan.ae" > ../le-ceylan-crm-agents/docs/CNAME
+  echo "mirrored to le-ceylan-crm-agents"
+fi

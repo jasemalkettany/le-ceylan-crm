@@ -17,7 +17,7 @@ import { STUDIO_A, publicView, importContacts, publicHome } from './studio.js';
 const HOST = location.hostname; const ON_CRM = /^crm\./.test(HOST); const ON_OWN = /leceylan\.ae$/.test(HOST); const ON_AGENTS = /^agents\./.test(HOST);
 // agents.leceylan.ae is the agent portal, crm.leceylan.ae is strictly for our team, www.leceylan.ae is the public site.
 // Switch AGENTS_LIVE on once agents.leceylan.ae points to the agent portal (DNS).
-const AGENTS_LIVE = false;
+const AGENTS_LIVE = true;
 const CRM_LIVE = true; // switch on once crm.leceylan.ae is served
 const CRM_URL = 'https://crm.leceylan.ae/', AGENT_URL = AGENTS_LIVE ? 'https://agents.leceylan.ae/' : 'https://www.leceylan.ae/';
 window.LC_AGENT_URL = AGENT_URL; window.LC_AGENT_LOGIN_HERE = !AGENTS_LIVE || ON_AGENTS;
