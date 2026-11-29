@@ -34,6 +34,7 @@ export const CV_DEST = ['Sri Lanka', 'Maldives'];
 export const isCurative = id => /curative/i.test(coById(id).name || '');
 export const destsOk = (coId, ds) => !isCurative(coId) || (ds || []).every(d => CV_DEST.includes(d));
 export const agentName = id => (S.agents.find(a => a.id === id) || (S.myAgent?.id === id ? S.myAgent : {}) || {}).name || '';
+export const bkAgent = b => agentName(b.agent) || b.agentLabel || '';
 export const supName = (id, l) => (S.suppliers.find(a => a.id === id) || {}).name || l?.supplierName || '';
 export const userName = id => { const u = S.users.find(x => x.id === id); return u?.name || u?.email || ''; };
 export const curCo = () => { let v = ''; try { v = localStorage.getItem('lc_co') || ''; } catch (e) { } const al = S.me?.companies || []; if (al.length && !al.includes(v)) return al.length === 1 ? al[0] : ''; return v; };

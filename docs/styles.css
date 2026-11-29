@@ -426,3 +426,4 @@ h1 .ar{text-align:left;font-size:.6em}
 .bksec td{font-weight:700;padding-top:14px;color:var(--indigo)}.bktot td{font-weight:700;border-top:1px solid var(--mute)}.bkgrand td{font-weight:800;border-top:2px solid var(--indigo);font-size:15px}
 label.inl{display:inline-flex;align-items:center;gap:6px;margin:0}label.inl input{width:auto}
 @media (max-width:860px){.bkcards{grid-template-columns:1fr}}
+details.ttrow{border:1px solid var(--line);border-radius:10px;padding:8px 12px;margin-top:8px}details.ttrow summary{cursor:pointer;font-weight:600;color:var(--indigo)}details.ttrow .kv{margin-top:8px}
