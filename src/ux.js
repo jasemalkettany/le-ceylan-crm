@@ -6,8 +6,8 @@ export const flagImg = code => code ? `<img class="flag" src="https://flagcdn.co
 export const countryCode = name => (COUNTRIES.find(c => c.name.toLowerCase() === String(name || '').trim().toLowerCase()) || {}).code || '';
 
 /* ---------- logout after inactivity ---------- */
-// 5 minutes without any activity shows a warning; with no answer in 1 minute the person is logged out.
-const IDLE_MS = 5 * 60 * 1000, WARN_S = 60;
+// 20 minutes without any activity shows a warning; with no answer in 1 minute the person is logged out.
+const IDLE_MS = 20 * 60 * 1000, WARN_S = 60;
 let idleT = null, warnT = null, onLogout = null, armed = false;
 function resetIdle() { if (!armed || warnT) return; clearTimeout(idleT); idleT = setTimeout(showWarn, IDLE_MS); }
 function showWarn() {
