@@ -114,7 +114,7 @@ function results() {
   res.sort(s.sort === 'stars' ? (a, b) => num(b.h.stars) - num(a.h.stars) || a.min - b.min : s.sort === 'name' ? (a, b) => (a.h.name || '').localeCompare(b.h.name || '') : (a, b) => a.min - b.min);
   return { res, n, rooms };
 }
-const totalFor = (r, n, rooms) => (perNight(r.unit) && n ? r.price * n * rooms : 0);
+const totalFor = (r, n, rooms) => (perNight(r.unit) && !/^Extra night/i.test(r.service || '') && n ? r.price * n * rooms : 0);
 P.hotels = { title: 'Hotels', render() {
   const s = hs(); const all = hotels();
   const dests = [...new Set(all.map(h => h.destination).filter(Boolean))].sort(); if (!s.dest && dests.length) s.dest = dests[0];
@@ -161,7 +161,7 @@ const perPkg = r => /package/i.test(r.unit || '');
 export function stayQuote(h, q) {
   const n = nightsOf(q.cin, q.cout); if (!n) return null; const R = Math.max(1, num(q.rooms)), A = Math.max(1, num(q.adults) || 2), C = num(q.children);
   const dates = Array.from({ length: n }, (_, i) => dAdd(q.cin, i)); const all = h.rooms || [];
-  const base = all.filter(r => !r.extra && !/extra|supplement|surcharge/i.test(r.service || '')), sup = all.filter(r => !base.includes(r));
+  const base = all.filter(r => !r.extra && !/extra (bed|mattress|person|adult|child)|supplement|surcharge/i.test(r.service || '')), sup = all.filter(r => !base.includes(r));
   const pick = (kind, cat, d) => { const c = sup.filter(r => suppKind(r) === kind && covers(r, d || q.cin)); if (!c.length) return null; const lc = String(cat || '').toLowerCase();
     return c.find(r => lc && String(r.service).toLowerCase().includes(lc)) || (kind === 'surcharge' ? (c.find(r => (/pool villa|private pool/i.test(cat) ? /villa/i : /bunk|dorm/i.test(cat) ? /bunk/i : /rooms/i).test(r.service)) || c[0]) : c.find(r => !/·/.test(r.service)) || c[0]); };
   const groups = {};
