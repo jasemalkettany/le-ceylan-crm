@@ -1,13 +1,14 @@
 import { auth, db, doc, getDoc, setDoc, writeBatch, collection, onAuthStateChanged, signInWithEmailAndPassword, signOut, sendPasswordResetEmail, createLogin } from './fb.js';
 import { uploadPhotos, hydratePhotos, programText } from './core.js';
 import { S, UI, $, esc, num, fmt, today, addDays, toast, clone, cfg, coById, agentName, supName, isStaff, isAdmin, curCo, totals, flatLines, save, remove, nextNo, savePortalCopy, startData, stopAll,
-  openModal, closeModal, confirmBtn, download, csv, LINE_TYPES, DEST, CURS, tagFor } from './core.js';
+  openModal, closeModal, confirmBtn, download, csv, LINE_TYPES, DEST, CURS, tagFor, destsOk } from './core.js';
 import { V, EDIT, ratePicker, calcText, crumbs, DEFAULT_TERMS, DEFAULT_INC, DEFAULT_EXC } from './staff.js';
 import { RATE_COLS, RATE_PAGES, accessFields, ROLE_PRESETS, SHEET_COLS, dayPicker } from './admin.js';
 import { P } from './portal.js';
 import { MORE_A, setRender, syncTiers, pendingCount, portalFooter } from './more.js';
 import { AGENT_A, loadProfile } from './agentx.js';
 import { RH_A } from './rh.js';
+import { startIdle, stopIdle, initPickers } from './ux.js';
 import { STUDIO_A, publicView, importContacts, publicHome } from './studio.js';
 const HOST = location.hostname; const ON_CRM = /^crm\./.test(HOST); const ON_OWN = /leceylan\.ae$/.test(HOST);
 const CRM_LIVE = true; // switch on once crm.leceylan.ae is served
@@ -75,8 +76,10 @@ function loginView(msg = '') {
   <ul><li><b>Build the right quotation</b><span>Hotel rates, transport and activities together.</span></li><li><b>Keep every booking moving</b><span>Clear confirmations, passenger details and itineraries.</span></li><li><b>Know where your business stands</b><span>Invoices, supplier bills and multi-currency accounts.</span></li></ul>
   <div class="dests">${DEST.slice(0, 8).map(d => `<span>${esc(d)}</span>`).join('')}</div></div></div>`;
 }
+initPickers();
 onAuthStateChanged(auth, async user => {
   stopAll(); stopChat(); S.user = user; S.me = null; UI.edit = null;
+  if (user) startIdle(() => { signOut(auth); location.hash = ''; }); else stopIdle();
   if (!user) { if (/^#\/(register|unsub)/.test(location.hash)) root.innerHTML = publicView(location.hash); else publicOrLogin(); return; }
   root.innerHTML = '<div class="boot">Opening the register…</div>';
   try {
@@ -340,6 +343,8 @@ const A = MORE_A;
 Object.assign(A, {
   menu() { $('#sub').classList.toggle('open'); },
   logout() { signOut(auth); location.hash = ''; },
+  addSupContact() { const r = UI.edit.rec; r.contacts = r.contacts || []; r.contacts.push({ role: r.contacts.length ? 'Reservations' : 'Sales', name: '', email: '', phone: '', whatsapp: '' }); markDirty(); render(); },
+  delSupContact(k) { const r = UI.edit.rec; (r.contacts || []).splice(+k, 1); markDirty(); render(); },
   async forgot() { const em = document.querySelector('#loginForm [name=email]').value.trim(); if (!em) { $('#loginErr').textContent = 'Type your email first.'; return; } try { await sendPasswordResetEmail(auth, em); } catch (e) { } $('#loginErr').textContent = 'If that email has a login, a reset link is on its way.'; },
   async myReset() { try { await sendPasswordResetEmail(auth, S.me.email); toast('Reset link sent to ' + S.me.email); } catch (e) { toast('Could not send the email'); } },
   closeModal, printDoc,
@@ -391,7 +396,7 @@ Object.assign(A, {
     if (k === 'hotels') q.hotels.push({ name: x.supplier, supplierId: x.supplierId || '', category: x.service, meal: x.meal || 'BB', checkIn: q.arrival || '', checkOut: q.departure || '', currency: x.currency, dest: x.destination || (q.destinations || [])[0] || '', rooms: { DBL: { n: 1, rate: x.cost } }, rateId: x.id });
     else q.activities.push({ date: q.arrival || '', name: x.service + (x.supplier ? ' — ' + x.supplier : ''), supplierId: x.supplierId || '', per: /person|pax/i.test(x.unit || '') ? 'person' : 'group', pax: pax || 1, price: x.cost, currency: x.currency, rateId: x.id });
     closeModal(); markDirty(); render(); toast('Added: ' + (x.supplier || x.service)); },
-  async saveQuote() { const r = UI.edit.rec; if ((r.program || []).length) r.itinerary = programText(r); if (!r.no) r.no = await nextNo('pf', 'PF-', 1000); const id = await save('quotes', r); if (!id) return; if (!r.id) { r.id = id; history.replaceState(null, '', '#/quote/' + id); current = parseHash(); }
+  async saveQuote() { const r = UI.edit.rec; if (!destsOk(r.company, r.destinations)) { toast('Curative books Sri Lanka and the Maldives only. Choose Le Ceylan as the company.'); return; } if ((r.program || []).length) r.itinerary = programText(r); if (!r.no) r.no = await nextNo('pf', 'PF-', 1000); const id = await save('quotes', r); if (!id) return; if (!r.id) { r.id = id; history.replaceState(null, '', '#/quote/' + id); current = parseHash(); }
     if (r.request) { const q = S.requests.find(x => x.id === r.request); if (q && !q.quote) await save('requests', { ...q, quote: id, status: 'Quoted' }, { silent: true }); } render(); },
   dupQuote() { const r = clone(UI.edit.rec); delete r.id; delete r.createdAt; delete r.createdBy; r.status = 'Draft'; const o = (r.option || 'Option A').match(/([A-Z])$/); r.option = o ? 'Option ' + String.fromCharCode(o[1].charCodeAt(0) + 1) : 'Option B'; UI.edit.rec = r; history.replaceState(null, '', '#/quote/new'); current = parseHash(); toast('Copied as ' + r.option + '. Change it, then Save'); render(); },
   async toBooking() {

@@ -1,6 +1,6 @@
 // Agent portal, RateHawk-style layout in Le Ceylan colours:
 // home with a search band and an account dashboard, hotel results with filters and a map, and a hotel page with a rooms table.
-import { S, UI, $, esc, num, fmt, today, cfg, toast, photoTag } from './core.js';
+import { S, UI, $, esc, num, fmt, today, cfg, toast, photoTag, isCurative, CV_DEST } from './core.js';
 import { P } from './portal.js';
 import { redraw } from './more.js';
 import { money, agentCur, conv } from './agentx.js';
@@ -13,7 +13,7 @@ const addDays = (d, n) => { const x = new Date(d + 'T12:00:00'); x.setDate(x.get
 const nice = d => d ? new Date(d + 'T12:00:00').toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) : '';
 const starsH = n => num(n) ? `<span class="rh-stars" aria-label="${num(n)} stars">${'★'.repeat(num(n))}</span>` : '';
 const hs = () => { const s = (UI.hs = UI.hs || { dest: '', city: '', cin: '', cout: '', rooms: 1, name: '', stars: '', max: '', sort: 'price', open: {} }); s.meals = s.meals || []; s.starSet = s.starSet || []; s.guests = s.guests || 2; return s; };
-const hotels = () => (S.portal || []).filter(d => d.kind === 'hotel');
+const hotels = () => (S.portal || []).filter(d => d.kind === 'hotel' && (!isCurative(me().company) || CV_DEST.includes(d.destination)));
 const roomOk = (r, cin) => !cin || ((!r.validFrom || r.validFrom <= cin) && (!r.validTo || r.validTo >= cin));
 const perNight = u => /night/i.test(u || '');
 const mapSrc = q => `https://maps.google.com/maps?q=${encodeURIComponent(q)}&z=14&output=embed`;
@@ -68,7 +68,7 @@ function dashboard() {
 const MAIN_DEST = ['Sri Lanka', 'Bali', 'Maldives', 'Thailand', 'Malaysia'];
 function searchBand() {
   const s = hs(), tab = UI.rhTab || 'hotels';
-  const dests = [...new Set([...hotels().map(h => h.destination).filter(Boolean), ...MAIN_DEST])];
+  const dests = [...new Set([...hotels().map(h => h.destination).filter(Boolean), ...MAIN_DEST])].filter(d => !isCurative(me().company) || CV_DEST.includes(d));
   const tabs = [['hotels', 'Hotels'], ['packages', 'Sri Lanka packages'], ['tours', 'Tours & transfers'], ['offline', 'Offline request']];
   const body = tab === 'hotels' ? `<div class="rh-form"><label><span>Destination</span><select id="rb_dest">${dests.map(d => `<option ${d === s.dest ? 'selected' : ''}>${esc(d)}</option>`).join('')}</select></label><label><span>Check-in</span><input id="rb_cin" type="date" value="${esc(s.cin)}" min="${today()}"></label><label><span>Check-out</span><input id="rb_cout" type="date" value="${esc(s.cout)}" min="${today()}"></label><label><span>Rooms</span><input id="rb_rooms" type="number" min="1" value="${esc(s.rooms || 1)}"></label><label><span>Guests</span><input id="rb_guests" type="number" min="1" value="${esc(s.guests || 2)}"></label><button class="btn p" data-act="rhSearch">Search</button></div>`
     : tab === 'packages' ? `<div class="rh-form one"><p>Pick a ready route, choose hotels and activities, and see the price straight away.</p><a class="btn p" ${go('slbuild')}>Build a Sri Lanka package</a></div>`

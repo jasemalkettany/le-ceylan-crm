@@ -11,7 +11,7 @@ export const clone = o => JSON.parse(JSON.stringify(o ?? null));
 
 export const LINE_TYPES = ['Hotel', 'Transfer', 'Tour', 'Activity', 'Guide', 'Meals', 'Entrance', 'Visa', 'Flight', 'Other'];
 export const MEALS = ['RO', 'BB', 'HB', 'FB', 'AI'];
-export const DEST = ['Sri Lanka', 'Maldives', 'Bali', 'Indonesia', 'Thailand', 'Malaysia', 'UAE', 'Turkey', 'Lebanon', 'Philippines'];
+export const DEST = ['Sri Lanka', 'Maldives', 'Bali', 'Indonesia', 'Thailand', 'Malaysia', 'UAE', 'Turkey', 'Lebanon', 'Philippines', 'Other'];
 export const CURS = ['AED', 'USD', 'EUR', 'IDR', 'LKR', 'MVR', 'THB', 'MYR', 'SAR', 'PHP'];
 export const STAFF_ROLES = ['admin', 'manager', 'salesmgr', 'salesexec', 'operations', 'accountant', 'dataentry', 'staff'];
 export const ROLES = [['admin', 'Admin'], ['manager', 'Manager'], ['salesmgr', 'Sales Manager'], ['salesexec', 'Sales Executive'], ['operations', 'Operations'], ['accountant', 'Accountant'], ['dataentry', 'Data Entry']];
@@ -29,6 +29,10 @@ export const cfg = () => S.settings || { companies: [], fx: { AED: 1, USD: 3.672
 export const isStaff = () => STAFF_ROLES.includes(S.me?.role) && S.me?.active !== false;
 export const isAdmin = () => ['admin', 'manager'].includes(S.me?.role) && S.me?.active !== false;
 export const coById = id => cfg().companies.find(c => c.id === id) || { name: '', currency: 'AED' };
+// Curative only sells Sri Lanka and the Maldives; Le Ceylan sells everything
+export const CV_DEST = ['Sri Lanka', 'Maldives'];
+export const isCurative = id => /curative/i.test(coById(id).name || '');
+export const destsOk = (coId, ds) => !isCurative(coId) || (ds || []).every(d => CV_DEST.includes(d));
 export const agentName = id => (S.agents.find(a => a.id === id) || (S.myAgent?.id === id ? S.myAgent : {}) || {}).name || '';
 export const supName = (id, l) => (S.suppliers.find(a => a.id === id) || {}).name || l?.supplierName || '';
 export const userName = id => { const u = S.users.find(x => x.id === id); return u?.name || u?.email || ''; };

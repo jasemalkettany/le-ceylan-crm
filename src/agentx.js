@@ -1,7 +1,7 @@
 // Agent portal v2: TourRadar-style pages, offer audiences, agent currency, Sri Lanka route builder,
 // agent branding, quotations with versions, visa requests, help videos.
 import { db, doc, collection, setDoc, updateDoc, getDoc } from './fb.js';
-import { S, UI, $, esc, num, fmt, today, cfg, coById, toast, openModal, closeModal, save, table, compressPhoto, photoTag, tagFor } from './core.js';
+import { S, UI, $, esc, num, fmt, today, cfg, coById, toast, openModal, closeModal, save, table, compressPhoto, photoTag, tagFor , isCurative, CV_DEST } from './core.js';
 import { P } from './portal.js';
 import { redraw } from './more.js';
 import { parseDays, RTL } from './studio.js';
@@ -24,6 +24,7 @@ export const money = (v, from) => { const to = (cfg().fx || {})[from] && (cfg().
 /* ---------- who sees an offer or itinerary ---------- */
 export function visibleTo(o, a = me()) {
   if (o.published === false) return false;
+  if (a && isCurative(a.company) && o.destination && !CV_DEST.includes(o.destination)) return false;
   const t = today();
   if (o.startDate && o.startDate > t) return false;
   if (o.validTo && o.validTo < t) return false;
