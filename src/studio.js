@@ -29,56 +29,257 @@ Ella | 32 | Nuwara Eliya | 100 | Nine Arch Bridge | Scenic drive or train to Ell
 Yala | 40 | Ella | 100 | | Drive south to Yala for an afternoon jeep safari.
 Mirissa | 50 | Galle, Bentota | 100 | | Drive to the south coast and relax at Mirissa beach.
 Galle | 51 | Mirissa, Bentota | 100 | Galle Fort walk | Explore the Dutch Galle Fort.
-Bentota | 52 | Galle, Mirissa | 100 | Turtle hatchery | Relax on the west coast beach of Bentota.`,
-  kmText: `# From | To | km (approximate: please check)
+Bentota | 52 | Galle, Mirissa | 100 | Turtle hatchery | Relax on the west coast beach of Bentota.
+Anuradhapura | 9 | Dambulla, Habarana | 100 | | Drive to the sacred ancient city of Anuradhapura.
+Polonnaruwa | 13 | Habarana, Sigiriya | 100 | | Explore the ruins of the medieval capital Polonnaruwa.
+Ratnapura | 35 | | 100 | | Drive to Ratnapura, the city of gems.
+Hikkaduwa | 53 | Galle, Bentota | 100 | | Relax at Hikkaduwa beach, famous for corals and turtles.
+Ahungalla | 54 | Bentota, Hikkaduwa | 100 | | Relax on the quiet beaches of Ahungalla.
+Kalutara | 55 | Bentota | 100 | | Relax by the beach at Kalutara.`,
+  kmText: `# From | To | km | road (E expressway, L lowland, H hill: leave empty for automatic)
+# from the Explore Vacations distance chart
+Ahungalla | Airport | 115
+Ahungalla | Anuradhapura | 286
+Ahungalla | Bentota | 14
+Ahungalla | Colombo | 78
+Ahungalla | Dambulla | 229
+Ahungalla | Galle | 37
+Ahungalla | Hikkaduwa | 21
+Ahungalla | Habarana | 250
+Ahungalla | Kandy | 194
+Ahungalla | Kalutara | 35
+Ahungalla | Negombo | 118
+Ahungalla | Nuwara Eliya | 254
+Ahungalla | Polonnaruwa | 293
+Ahungalla | Ratnapura | 112
+Ahungalla | Sigiriya | 243
+Ahungalla | Trincomalee | 334
+Ahungalla | Yala | 213
+Airport | Anuradhapura | 179
+Airport | Bentota | 101
+Airport | Colombo | 40
+Airport | Dambulla | 136
+Airport | Galle | 152
+Airport | Hikkaduwa | 136
+Airport | Habarana | 160
+Airport | Kandy | 112
+Airport | Kalutara | 80
 Airport | Negombo | 10
-Airport | Colombo | 35
-Airport | Dambulla | 150
-Airport | Sigiriya | 165
-Airport | Habarana | 165
-Airport | Kandy | 100
-Airport | Bentota | 100
-Airport | Galle | 150
-Airport | Mirissa | 175
-Negombo | Dambulla | 145
-Negombo | Kandy | 110
+Airport | Nuwara Eliya | 186
+Airport | Polonnaruwa | 192
+Airport | Ratnapura | 138
+Airport | Sigiriya | 152
+Airport | Trincomalee | 240
+Airport | Yala | 328
+Anuradhapura | Bentota | 272
+Anuradhapura | Colombo | 208
+Anuradhapura | Dambulla | 66
+Anuradhapura | Galle | 320
+Anuradhapura | Hikkaduwa | 307
+Anuradhapura | Habarana | 58
+Anuradhapura | Kandy | 138
+Anuradhapura | Kalutara | 248
+Anuradhapura | Negombo | 168
+Anuradhapura | Nuwara Eliya | 214
+Anuradhapura | Polonnaruwa | 101
+Anuradhapura | Ratnapura | 238
+Anuradhapura | Sigiriya | 80
+Anuradhapura | Trincomalee | 106
+Anuradhapura | Yala | 499
+Bentota | Colombo | 64
+Bentota | Dambulla | 214
+Bentota | Galle | 51
+Bentota | Hikkaduwa | 35
+Bentota | Habarana | 235
+Bentota | Kandy | 179
+Bentota | Kalutara | 21
+Bentota | Negombo | 104
+Bentota | Nuwara Eliya | 240
+Bentota | Polonnaruwa | 278
+Bentota | Ratnapura | 98
+Bentota | Sigiriya | 229
+Bentota | Trincomalee | 320
+Bentota | Yala | 227
+Colombo | Dambulla | 150
+Colombo | Galle | 115
+Colombo | Hikkaduwa | 99
+Colombo | Habarana | 171
 Colombo | Kandy | 115
-Colombo | Bentota | 65
-Colombo | Galle | 125
-Dambulla | Sigiriya | 20
-Dambulla | Habarana | 25
+Colombo | Kalutara | 43
+Colombo | Negombo | 40
+Colombo | Nuwara Eliya | 189
+Colombo | Polonnaruwa | 214
+Colombo | Ratnapura | 101
+Colombo | Sigiriya | 165
+Colombo | Trincomalee | 256
+Colombo | Yala | 291
+Dambulla | Galle | 262
+Dambulla | Hikkaduwa | 250
+Dambulla | Habarana | 29
 Dambulla | Kandy | 72
-Dambulla | Trincomalee | 105
-Dambulla | Yala | 250
-Sigiriya | Kandy | 90
-Sigiriya | Habarana | 15
-Habarana | Trincomalee | 85
-Habarana | Pasikudah | 110
-Trincomalee | Pasikudah | 115
+Dambulla | Kalutara | 190
+Dambulla | Negombo | 136
+Dambulla | Nuwara Eliya | 149
+Dambulla | Polonnaruwa | 67
+Dambulla | Ratnapura | 173
+Dambulla | Sigiriya | 16
+Dambulla | Trincomalee | 109
+Dambulla | Yala | 363
+Galle | Hikkaduwa | 16
+Galle | Habarana | 283
+Galle | Kandy | 230
+Galle | Kalutara | 72
+Galle | Negombo | 155
+Galle | Nuwara Eliya | 288
+Galle | Polonnaruwa | 330
+Galle | Ratnapura | 149
+Galle | Sigiriya | 280
+Galle | Trincomalee | 371
+Galle | Yala | 176
+Hikkaduwa | Habarana | 270
+Hikkaduwa | Kandy | 214
+Hikkaduwa | Kalutara | 56
+Hikkaduwa | Negombo | 136
+Hikkaduwa | Nuwara Eliya | 304
+Hikkaduwa | Polonnaruwa | 314
+Hikkaduwa | Ratnapura | 165
+Hikkaduwa | Sigiriya | 264
+Hikkaduwa | Trincomalee | 355
+Hikkaduwa | Yala | 192
+Habarana | Kandy | 101
+Habarana | Kalutara | 214
+Habarana | Negombo | 152
+Habarana | Nuwara Eliya | 178
+Habarana | Polonnaruwa | 42
+Habarana | Ratnapura | 181
+Habarana | Sigiriya | 24
+Habarana | Trincomalee | 90
+Habarana | Yala | 421
+Kandy | Kalutara | 158
+Kandy | Negombo | 104
 Kandy | Nuwara Eliya | 77
-Kandy | Hatton | 80
-Kandy | Ella | 140
-Kandy | Bentota | 160
-Hatton | Nuwara Eliya | 45
-Hatton | Ella | 100
-Nuwara Eliya | Ella | 55
-Nuwara Eliya | Yala | 145
-Ella | Yala | 100
-Yala | Mirissa | 115
-Yala | Galle | 150
+Kandy | Polonnaruwa | 139
+Kandy | Ratnapura | 141
+Kandy | Sigiriya | 90
+Kandy | Trincomalee | 181
+Kandy | Yala | 291
+Kalutara | Negombo | 83
+Kalutara | Nuwara Eliya | 190
+Kalutara | Polonnaruwa | 258
+Kalutara | Ratnapura | 77
+Kalutara | Sigiriya | 208
+Kalutara | Trincomalee | 299
+Kalutara | Yala | 248
+Negombo | Nuwara Eliya | 181
+Negombo | Polonnaruwa | 210
+Negombo | Ratnapura | 141
+Negombo | Sigiriya | 152
+Negombo | Trincomalee | 246
+Negombo | Yala | 331
+Nuwara Eliya | Polonnaruwa | 216
+Nuwara Eliya | Ratnapura | 147
+Nuwara Eliya | Sigiriya | 166
+Nuwara Eliya | Trincomalee | 258
+Nuwara Eliya | Yala | 192
+Polonnaruwa | Ratnapura | 240
+Polonnaruwa | Sigiriya | 67
+Polonnaruwa | Trincomalee | 128
+Polonnaruwa | Yala | 376
+Ratnapura | Sigiriya | 181
+Ratnapura | Trincomalee | 282
+Ratnapura | Yala | 182
+Sigiriya | Trincomalee | 109
+Sigiriya | Yala | 445
+Trincomalee | Yala | 477
+# places not on the chart: approximate, please check
 Mirissa | Galle | 35
-Galle | Bentota | 60
+Mirissa | Hikkaduwa | 50
+Mirissa | Ahungalla | 70
 Mirissa | Bentota | 90
-Nuwara Eliya | Bentota | 190
-Nuwara Eliya | Galle | 210
+Mirissa | Kalutara | 115
+Mirissa | Colombo | 150
+Mirissa | Airport | 175
+Mirissa | Negombo | 180
+Mirissa | Yala | 115
+Mirissa | Ella | 170
+Mirissa | Nuwara Eliya | 200
+Mirissa | Ratnapura | 160
+Mirissa | Kandy | 245
+Ella | Kandy | 140
+Ella | Nuwara Eliya | 55
+Ella | Yala | 100
+Ella | Hatton | 100
+Ella | Ratnapura | 140
+Ella | Colombo | 210
+Ella | Airport | 230
 Ella | Bentota | 210
 Ella | Galle | 190
-Ella | Mirissa | 170
-Kandy | Galle | 210
-Yala | Bentota | 200
-Sigiriya | Trincomalee | 95
-Airport | Trincomalee | 250
-Airport | Pasikudah | 280`,
+Ella | Dambulla | 210
+Ella | Sigiriya | 225
+Ella | Kithulgala | 160
+Hatton | Kandy | 80
+Hatton | Nuwara Eliya | 45
+Hatton | Colombo | 140
+Hatton | Airport | 145
+Hatton | Ratnapura | 95
+Hatton | Kithulgala | 40
+Pasikudah | Habarana | 110
+Pasikudah | Trincomalee | 115
+Pasikudah | Polonnaruwa | 75
+Pasikudah | Dambulla | 130
+Pasikudah | Sigiriya | 120
+Pasikudah | Kandy | 190
+Pasikudah | Airport | 280
+Pinnawala | Airport | 75
+Pinnawala | Negombo | 70
+Pinnawala | Colombo | 90
+Pinnawala | Kandy | 40
+Pinnawala | Dambulla | 110
+Pinnawala | Sigiriya | 125
+Pinnawala | Habarana | 135
+Pinnawala | Bentota | 150
+Matale | Kandy | 26
+Matale | Dambulla | 46
+Matale | Sigiriya | 60
+Matale | Habarana | 70
+Matale | Polonnaruwa | 115
+Matale | Trincomalee | 155
+Matale | Airport | 120
+Kithulgala | Colombo | 85
+Kithulgala | Airport | 95
+Kithulgala | Negombo | 100
+Kithulgala | Nuwara Eliya | 90
+Kithulgala | Kandy | 85
+Kithulgala | Ratnapura | 70
+Kithulgala | Bentota | 130`,
+  speedE: 70, speedL: 50, speedH: 30,
+  stopsText: `# From | To | stop on the way | extra km | minutes | entrance per person | what guests do
+Airport | Kandy | Pinnawala Elephant Orphanage | 10 | 90 | 0 | Watch the elephants bathe in the river at Pinnawala.
+Colombo | Kandy | Pinnawala Elephant Orphanage | 10 | 90 | 0 | Watch the elephants bathe in the river at Pinnawala.
+Negombo | Kandy | Pinnawala Elephant Orphanage | 10 | 90 | 0 | Watch the elephants bathe in the river at Pinnawala.
+Airport | Dambulla | Pinnawala Elephant Orphanage | 25 | 90 | 0 | Visit the elephants at Pinnawala on the way north.
+Airport | Sigiriya | Pinnawala Elephant Orphanage | 25 | 90 | 0 | Visit the elephants at Pinnawala on the way north.
+Colombo | Dambulla | Pinnawala Elephant Orphanage | 25 | 90 | 0 | Visit the elephants at Pinnawala on the way north.
+Colombo | Sigiriya | Pinnawala Elephant Orphanage | 25 | 90 | 0 | Visit the elephants at Pinnawala on the way north.
+Negombo | Dambulla | Pinnawala Elephant Orphanage | 25 | 90 | 0 | Visit the elephants at Pinnawala on the way north.
+Negombo | Sigiriya | Pinnawala Elephant Orphanage | 25 | 90 | 0 | Visit the elephants at Pinnawala on the way north.
+Kandy | Dambulla | Matale | 0 | 45 | 0 | Stop at a Matale spice garden and the Aluvihare rock temple.
+Kandy | Sigiriya | Matale | 0 | 45 | 0 | Stop at a Matale spice garden and the Aluvihare rock temple.
+Kandy | Habarana | Matale | 0 | 45 | 0 | Stop at a Matale spice garden and the Aluvihare rock temple.
+Colombo | Nuwara Eliya | Kithulgala | 0 | 60 | 0 | Break at Kithulgala by the Kelani river: white-water rafting country.
+Airport | Nuwara Eliya | Kithulgala | 0 | 60 | 0 | Break at Kithulgala by the Kelani river: white-water rafting country.
+Colombo | Hatton | Kithulgala | 0 | 60 | 0 | Break at Kithulgala by the Kelani river.
+Airport | Hatton | Kithulgala | 0 | 60 | 0 | Break at Kithulgala by the Kelani river.
+Bentota | Nuwara Eliya | Kithulgala | 0 | 60 | 0 | Break at Kithulgala by the Kelani river.
+Yala | Galle | Mirissa | 0 | 60 | 0 | Lunch stop at Mirissa beach on the way west.
+Yala | Bentota | Mirissa | 0 | 60 | 0 | Lunch stop at Mirissa beach on the way west.
+Yala | Colombo | Mirissa | 0 | 60 | 0 | Lunch stop at Mirissa beach on the way west.
+Yala | Hikkaduwa | Mirissa | 0 | 60 | 0 | Lunch stop at Mirissa beach on the way west.
+Yala | Ahungalla | Mirissa | 0 | 60 | 0 | Lunch stop at Mirissa beach on the way west.`,
+  chargesText: `# Charge | how charged: expressway leg, per leg, per day, per tour or per person | amount | note
+Highway tolls | expressway leg | 0 | each drive on the Southern or Katunayake expressway
+Parking fees | per day | 0 |
+Driver meals and sundries | per day | 0 |`,
   vehiclesText: `# Vehicle | up to guests | rate per km
 Car | 2 | 0.40
 KDH van | 9 | 0.50
@@ -95,10 +296,13 @@ Grand Tour 10N | Classic | Sigiriya:2, Kandy:2, Nuwara Eliya:1, Ella:1, Yala:1, 
 export function parseKit(t) {
   const k = { ...t };
   k.areas = lines(t.areasText).map(l => { const [name, order, swaps, minKm, freeItems, dayText] = cells(l); return { name, order: order === '' ? '' : num(order), swaps: swaps || '', minKm: num(minKm) || '', freeItems: freeItems || '', dayText: dayText || '' }; }).filter(a => a.name);
-  k.km = {}; lines(t.kmText).forEach(l => { const [a, b, km] = cells(l); if (a && b && num(km)) k.km[[a, b].sort().join('|')] = num(km); });
+  k.km = {}; k.road = {}; lines(t.kmText).forEach(l => { const [a, b, km, road] = cells(l); if (a && b && num(km)) { const key = [a, b].sort().join('|'); k.km[key] = num(km); if (/^[ELH]$/i.test(road || '')) k.road[key] = road.toUpperCase(); } });
+  k.wayStops = lines(t.stopsText).map(l => { const [from, to, stop, extraKm, minutes, fee, text] = cells(l); return { key: [from, to].sort().join('|'), stop, extraKm: num(extraKm), minutes: num(minutes), fee: num(fee), text: text || '' }; }).filter(x => x.stop);
+  k.charges = lines(t.chargesText).map(l => { const [name, how, amount, note] = cells(l); return { name, how: (how || '').toLowerCase(), amount: num(amount), note: note || '' }; }).filter(x => x.name);
+  k.speedE = num(t.speedE) || 70; k.speedL = num(t.speedL) || 50; k.speedH = num(t.speedH) || 30;
   k.vehicles = lines(t.vehiclesText).map(l => { const [name, max, perKm] = cells(l); return { name, max: num(max), perKm: num(perKm) }; }).filter(v => v.name).sort((a, b) => a.max - b.max);
   k.routes = lines(t.routesText).map((l, i) => { const [title, style, stops, summary, photo] = cells(l); return { id: 'r' + (i + 1), title, style: style || '', summary: summary || '', photo: photo || '', stops: String(stops || '').split(',').map(x => x.trim()).filter(Boolean).map(x => { const [a, n] = x.split(':'); return { area: a.trim(), nights: Math.max(1, num(n) || 1) }; }) }; }).filter(r => r.title && r.stops.length);
-  delete k.areasText; delete k.kmText; delete k.vehiclesText; delete k.routesText;
+  delete k.areasText; delete k.kmText; delete k.vehiclesText; delete k.routesText; delete k.stopsText; delete k.chargesText;
   return k;
 }
 setKitParser(parseKit);
@@ -115,6 +319,9 @@ V.slkit = { title: 'Sri Lanka builder', render() {
   <div class="card"><h2>Rates and rules <span class="sub">in ${esc(t.currency || 'USD')} · net cost · profit groups add their markup</span></h2><div class="grid">${f('k_cur', 'Currency', t.currency || 'USD', 'text')}${f('k_pp', 'Service fee per person', t.markupPP)}${f('k_gday', 'National guide per day', t.guideDay)}${f('k_groom', 'Guide room per night', t.guideRoom)}${f('k_droom', 'Driver room per night (hotels that do not give one)', t.driverRoom)}${f('k_gmin', 'Guide required from guests', t.guideMin || 10)}${f('k_min', 'Minimum km on a leisure day', t.minKm || 100)}${f('k_warn', 'Warn when a drive is over km', t.warnKm || 180)}${f('k_start', 'Start and end area', t.startArea || 'Airport', 'text')}${f('k_langs', 'Guide languages (comma)', t.guideLangs, 'text')}</div></div>
   <div class="card"><h2>Areas <span class="sub">${k.areas.length} areas</span></h2>${ta('k_areas', 'Area | route order | can swap with | min km per extra night | included free items (;) | arrival-day text', t.areasText, 300)}<p class="note">Route order sets the recommended direction: agents are warned when a route goes back and forth. "Can swap with" lists the areas an agent may put on the second night onwards.</p></div>
   <div class="g2"><div class="card"><h2>Driving distances <span class="sub">${Object.keys(k.km).length} pairs</span></h2>${ta('k_km', 'From | To | km', t.kmText, 300)}</div><div class="card"><h2>Vehicles by group size</h2>${ta('k_veh', 'Vehicle | up to guests | rate per km', t.vehiclesText, 140)}<p class="note">Agents get the first vehicle that fits their group.</p></div></div>
+  <div class="card"><h2>Driving speeds <span class="sub">used for drive times</span></h2><div class="grid">${f('k_spE', 'Southern Expressway routes (Colombo – Galle – Mirissa – Yala), km/h', t.speedE || 70)}${f('k_spL', 'Lowland and Cultural Triangle roads, km/h', t.speedL || 50)}${f('k_spH', 'Hill country roads (Kandy – Nuwara Eliya – Ella), km/h', t.speedH || 30)}</div><p class="note">Each drive is timed by its road: hill when either end is in the hills (Nuwara Eliya, Ella, Hatton, Kithulgala), expressway when both ends are on the south or west coast, lowland otherwise. Put E, L or H in the 4th column of a distance line to set it yourself.</p></div>
+  <div class="g2"><div class="card"><h2>Stops on the way <span class="sub">${k.wayStops.length} stops</span></h2>${ta('k_stops', 'From | To | stop on the way | extra km | minutes | entrance per person | what guests do', t.stopsText, 260)}<p class="note">The stop is added to that day of the itinerary, its extra km to the transport and its entrance fee (if any) to the price.</p></div>
+  <div class="card"><h2>Road charges <span class="sub">highway tolls, parking and other</span></h2>${ta('k_charges', 'Charge | how charged | amount | note', t.chargesText, 160)}<p class="note">How charged: <b>expressway leg</b> (each drive on an expressway), <b>per leg</b> (each drive), <b>per day</b>, <b>per tour</b> or <b>per person</b>. Amounts in ${esc(t.currency || 'USD')}.</p></div></div>
   <div class="card"><h2>Ready routes <span class="sub">${k.routes.length} routes</span></h2>${ta('k_routes', 'Title | style | stops (Area:nights, comma) | summary | photo link (optional)', t.routesText, 200)}</div>
   <div class="card"><h2>Hotels and activities</h2><p class="note" style="margin:0">Hotels come from your Sri Lanka hotel rates (the City column must match the area name, the star rating from the supplier). Activities come from Sri Lanka tour and activity rates with the same City. Mark hotels that give a free driver room on the supplier page.</p></div>
   <div class="row"><button class="btn p" data-act="saveKit">Save</button><a class="btn" ${go('portalset')}>Go to publishing</a></div>`;
@@ -196,7 +403,7 @@ export function publicView(hash) {
 export const STUDIO_A = {
   async saveKit(_, btn) {
     const v = id => $('#' + id)?.value ?? '';
-    const t = { currency: v('k_cur').trim() || 'USD', markupPP: num(v('k_pp')), guideDay: num(v('k_gday')), guideRoom: num(v('k_groom')), driverRoom: num(v('k_droom')), guideMin: num(v('k_gmin')) || 10, minKm: num(v('k_min')) || 100, warnKm: num(v('k_warn')) || 180, startArea: v('k_start').trim() || 'Airport', endArea: v('k_start').trim() || 'Airport', guideLangs: v('k_langs'), areasText: v('k_areas'), kmText: v('k_km'), vehiclesText: v('k_veh'), routesText: v('k_routes'), updatedAt: new Date().toISOString() };
+    const t = { currency: v('k_cur').trim() || 'USD', markupPP: num(v('k_pp')), guideDay: num(v('k_gday')), guideRoom: num(v('k_groom')), driverRoom: num(v('k_droom')), guideMin: num(v('k_gmin')) || 10, minKm: num(v('k_min')) || 100, warnKm: num(v('k_warn')) || 180, startArea: v('k_start').trim() || 'Airport', endArea: v('k_start').trim() || 'Airport', guideLangs: v('k_langs'), areasText: v('k_areas'), kmText: v('k_km'), stopsText: v('k_stops'), chargesText: v('k_charges'), speedE: num(v('k_spE')) || 70, speedL: num(v('k_spL')) || 50, speedH: num(v('k_spH')) || 30, vehiclesText: v('k_veh'), routesText: v('k_routes'), updatedAt: new Date().toISOString() };
     btn.disabled = true; try { await setDoc(doc(db, 'settings', 'srilanka'), t); UI.kit = t; toast('Saved. Publish portal prices to update agents.'); } catch (e) { toast('Could not save: ' + (e.code || '')); } btn.disabled = false; redraw(); },
   audAgent(id) { const r = UI.edit?.rec; if (!r) return; const a = new Set(r.audAgents || []); a.has(id) ? a.delete(id) : a.add(id); r.audAgents = [...a]; UI.edit.dirty = true; redraw(); },
   async doRegister(_, btn) {

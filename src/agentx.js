@@ -135,6 +135,13 @@ const kit = () => (S.portal || []).find(d => d.kind === 'slkit') || null;
 const areaOf = (k, n) => (k.areas || []).find(a => a.name === n) || { name: n };
 const kmKey = (a, b) => [a, b].sort().join('|');
 export const kmBetween = (k, a, b) => a === b ? 0 : num((k.km || {})[kmKey(a, b)]);
+// road type for a drive: H hill, E expressway (south and west coast), L lowland / Cultural Triangle
+const HILL = /nuwara eliya|ella|hatton|kithulgala|haputale|bandarawela|horton/i, COAST = /^(airport|negombo|colombo|kalutara|bentota|ahungalla|hikkaduwa|galle|unawatuna|weligama|mirissa|tangalle|yala|hambantota)$/i;
+export const roadOf = (k, a, b) => (k.road || {})[kmKey(a, b)] || (HILL.test(a) || HILL.test(b) ? 'H' : COAST.test(a) && COAST.test(b) ? 'E' : 'L');
+export const ROAD_NAME = { E: 'expressway', L: 'lowland roads', H: 'hill-country roads' };
+export const hoursBetween = (k, a, b) => { const km = kmBetween(k, a, b); if (!km) return 0; const sp = { E: num(k.speedE) || 70, L: num(k.speedL) || 50, H: num(k.speedH) || 30 }[roadOf(k, a, b)]; return km / sp; };
+export const fmtHrs = h => { const m = Math.round(h * 60 / 15) * 15; const hh = Math.floor(m / 60), mm = m % 60; return hh ? `${hh} h${mm ? ' ' + mm + ' min' : ''}` : `${mm} min`; };
+export const wayStopsOf = (k, a, b) => (k.wayStops || []).filter(x => x.key === kmKey(a, b));
 const slHotels = (area) => (S.portal || []).filter(d => d.kind === 'hotel' && d.destination === 'Sri Lanka' && (d.city || '').toLowerCase() === area.toLowerCase());
 const slActs = (area) => (S.portal || []).filter(d => d.kind === 'tour' && d.destination === 'Sri Lanka').flatMap(d => (d.items || []).map((x, i) => ({ ...x, key: d.id + ':' + i, currency: d.currency }))).filter(x => (x.city || '').toLowerCase() === area.toLowerCase() && x.type !== 'Transfer');
 export function stopsOf(nights) { const s = []; nights.forEach((a, i) => { if (s.length && s[s.length - 1].area === a) s[s.length - 1].nights++; else s.push({ area: a, nights: 1, first: i }); }); return s; }
@@ -145,7 +152,7 @@ export function routeChecks(k, nights) {
   const ord = st.map(s => areaOf(k, s.area).order).filter(o => o !== undefined && o !== '' && !isNaN(o)).map(Number);
   const up = ord.every((o, i) => !i || o >= ord[i - 1]), down = ord.every((o, i) => !i || o <= ord[i - 1]);
   if (ord.length > 2 && !up && !down) { const rec = [...st].sort((x, y) => num(areaOf(k, x.area).order) - num(areaOf(k, y.area).order)).map(s => s.area); out.push({ t: 'bad', m: `This order is not how the route runs. Recommended: ${[...new Set(rec)].join(' → ')}.`, fix: true }); }
-  for (let i = 1; i < st.length; i++) { const km = kmBetween(k, st[i - 1].area, st[i].area); if (!km) out.push({ t: 'acc', m: `Driving distance ${st[i - 1].area} → ${st[i].area} is not set yet. We will confirm it.` }); else if (km >= num(k.warnKm || 180)) out.push({ t: 'acc', m: `${st[i].area} is about ${Math.round(km / 40)} hours (${km} km) from ${st[i - 1].area}. Consider a stop in between.` }); }
+  for (let i = 1; i < st.length; i++) { const km = kmBetween(k, st[i - 1].area, st[i].area); if (!km) out.push({ t: 'acc', m: `Driving distance ${st[i - 1].area} → ${st[i].area} is not set yet. We will confirm it.` }); else { const h = hoursBetween(k, st[i - 1].area, st[i].area); if (km >= num(k.warnKm || 180) || h >= 5) out.push({ t: 'acc', m: `${st[i].area} is about ${fmtHrs(h)} (${km} km on ${ROAD_NAME[roadOf(k, st[i - 1].area, st[i].area)]}) from ${st[i - 1].area}. Consider a stop in between.` }); } }
   return out;
 }
 export function slPrice(k, s) {
@@ -161,12 +168,15 @@ export function slPrice(k, s) {
     else ab.push(x.area);
     x.hotel = h; x.room = r;
   });
-  const legs = []; const ends = [k.startArea || 'Airport', ...st.map(x => x.area), k.endArea || k.startArea || 'Airport'];
-  for (let i = 1; i < ends.length; i++) legs.push(kmBetween(k, ends[i - 1], ends[i]));
+  const legs = []; const ends = [k.startArea || 'Airport', ...st.map(x => x.area), k.endArea || k.startArea || 'Airport']; let exLegs = 0, nLegs = 0; const onWay = [];
+  for (let i = 1; i < ends.length; i++) { const d = kmBetween(k, ends[i - 1], ends[i]); if (!d) continue; nLegs++; if (roadOf(k, ends[i - 1], ends[i]) === 'E') exLegs++; const ws = wayStopsOf(k, ends[i - 1], ends[i])[0]; legs.push(d + (ws ? ws.extraKm : 0)); if (ws) onWay.push(ws); }
   const leisure = st.reduce((a, x) => a + (x.nights - 1) * num(areaOf(k, x.area).minKm || k.minKm || 100), 0);
   const km = legs.reduce((a, b) => a + b, 0) + leisure;
   const veh = (k.vehicles || []).find(v => pax <= num(v.max)) || (k.vehicles || []).slice(-1)[0] || { name: 'Vehicle', perKm: 0 };
   add(`${veh.name} with chauffeur, about ${km} km`, km * num(veh.perKm), 'Transport');
+  onWay.filter(w => w.fee).forEach(w => add(`On the way: ${w.stop}`, w.fee * pax, 'Activities'));
+  const days = nights.length + 1;
+  (k.charges || []).forEach(c => { if (!c.amount) return; const n = /express/.test(c.how) ? exLegs : /leg/.test(c.how) ? nLegs : /day/.test(c.how) ? days : /person/.test(c.how) ? pax : 1; if (n) add(`${c.name}${n > 1 && !/tour/.test(c.how) ? ' × ' + n : ''}`, c.amount * n, 'Transport'); });
   const needGuide = pax >= num(k.guideMin || 10) || s.guide;
   if (needGuide) { add(`National guide${s.guideLang ? ' (' + s.guideLang + ')' : ''} × ${nights.length + 1} days`, num(k.guideDay) * (nights.length + 1), 'Guide'); add(`Guide accommodation × ${nights.length} nights`, num(k.guideRoom) * nights.length, 'Guide'); }
   Object.entries(s.acts || {}).forEach(([key, on]) => { if (!on) return; const a = st.flatMap(x => slActs(x.area)).find(y => y.key === key); if (a) add(a.service, conv(a.price, a.currency, cur) * (/person/i.test(a.unit || '') ? pax : 1), 'Activities'); });
@@ -177,7 +187,8 @@ function slDays(k, s, res) {
   const st = res.stops, out = []; let day = 0;
   st.forEach((x, i) => { const A = areaOf(k, x.area); const prev = i ? st[i - 1].area : null;
     for (let n = 0; n < x.nights; n++) { day++; const acts = n === 0 ? slActs(x.area).filter(a => s.acts?.[a.key]).map(a => a.service) : [];
-      out.push({ title: n === 0 ? (prev ? `${prev} to ${x.area}` : `Arrival · transfer to ${x.area}`) : `${x.area}`, description: [n === 0 ? (A.dayText || '') : (A.leisureText || `Day at leisure in ${x.area}, or join an optional excursion.`), (A.freeItems && n === 0) ? 'Included: ' + A.freeItems : '', acts.length ? 'Your activities: ' + acts.join(', ') : ''].filter(Boolean).join('\n'), overnight: x.hotel ? `${x.hotel.name}, ${x.area}` : x.area }); } });
+      const from = n === 0 ? (prev || k.startArea || 'Airport') : null; const ws = from ? wayStopsOf(k, from, x.area)[0] : null; const h = from ? hoursBetween(k, from, x.area) : 0;
+      out.push({ title: n === 0 ? (prev ? `${prev} to ${x.area}` : `Arrival · transfer to ${x.area}`) : `${x.area}`, description: [h ? `Drive about ${fmtHrs(h)} (${kmBetween(k, from, x.area)} km).` : '', ws ? `On the way: ${ws.stop}. ${ws.text}` : '', n === 0 ? (A.dayText || '') : (A.leisureText || `Day at leisure in ${x.area}, or join an optional excursion.`), (A.freeItems && n === 0) ? 'Included: ' + A.freeItems : '', acts.length ? 'Your activities: ' + acts.join(', ') : ''].filter(Boolean).join('\n'), overnight: x.hotel ? `${x.hotel.name}, ${x.area}` : x.area }); } });
   out.push({ title: 'Departure', description: 'Transfer to the airport for your flight home.', overnight: '' });
   return out;
 }

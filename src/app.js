@@ -1,7 +1,7 @@
 import { auth, db, doc, getDoc, setDoc, writeBatch, collection, onAuthStateChanged, signInWithEmailAndPassword, signOut, sendPasswordResetEmail, createLogin } from './fb.js';
 import { uploadPhotos, hydratePhotos, programText } from './core.js';
 import { S, UI, $, esc, num, fmt, today, addDays, toast, clone, cfg, coById, agentName, supName, isStaff, isAdmin, curCo, totals, flatLines, save, remove, nextNo, savePortalCopy, startData, stopAll,
-  openModal, closeModal, confirmBtn, download, csv, LINE_TYPES, DEST, CURS, tagFor, destsOk } from './core.js';
+  openModal, closeModal, confirmBtn, download, csv, LINE_TYPES, DEST, CURS, tagFor, destsOk, destCur, dailyFx } from './core.js';
 import { V, EDIT, ratePicker, calcText, crumbs, DEFAULT_TERMS, DEFAULT_INC, DEFAULT_EXC } from './staff.js';
 import { RATE_COLS, RATE_PAGES, accessFields, ROLE_PRESETS, SHEET_COLS, dayPicker } from './admin.js';
 import { P } from './portal.js';
@@ -141,8 +141,8 @@ function startEdit() {
 function blank(kind) {
   const co = curCo() || cfg().companies[0]?.id || ''; const cur = coById(co).currency || 'AED';
   return ({ quote: { company: co, currency: cur, status: 'Draft', option: 'Option A', adults: 2, children: 0, destinations: [], hotelsIncluded: true, transportIncluded: true, hotels: [], transport: [], activities: [], misc: [], markupMethod: 'percent', markup: cfg().markup ?? 15, discountPct: 0, terms: DEFAULT_TERMS, inclusions: DEFAULT_INC, exclusions: DEFAULT_EXC, fx: {} },
-    agent: { company: co, currency: 'USD', creditDays: 0, type: 'Travel Agent' }, supplier: { type: 'Hotel', currency: 'USD', destination: 'Sri Lanka' },
-    rate: { type: (UI.rateTypes || ['Hotel'])[0], currency: 'USD', unit: (UI.rateTypes || ['Hotel'])[0] === 'Hotel' ? 'per room per night' : 'per person', meal: (UI.rateTypes || ['Hotel'])[0] === 'Hotel' ? 'BB' : '', destination: 'Sri Lanka' },
+    agent: { company: co, currency: 'USD', creditDays: 0, type: 'Travel Agent' }, supplier: { type: 'Hotel', currency: destCur('Sri Lanka', 'Hotel'), destination: 'Sri Lanka' },
+    rate: { type: (UI.rateTypes || ['Hotel'])[0], currency: destCur('Sri Lanka', (UI.rateTypes || ['Hotel'])[0]), unit: (UI.rateTypes || ['Hotel'])[0] === 'Hotel' ? 'per room per night' : 'per person', meal: (UI.rateTypes || ['Hotel'])[0] === 'Hotel' ? 'BB' : '', destination: 'Sri Lanka' },
     itinerary: { destination: 'Sri Lanka', currency: 'USD', published: false, program: [], photos: [] }, offer: { destination: 'Sri Lanka', currency: 'AED', published: false, photos: [] }, dayplan: { destination: 'Sri Lanka', photos: [] }, employee: { status: 'Active', branch: 'UAE', company: co, annualLeave: 30, contractType: 'Full time', salaryCur: 'AED' } })[kind] || {};
 }
 function badges() { const c = $('#chatBadge'); if (c) { const n = unreadCount() + myOpenTasks(); c.hidden = !n; c.textContent = n; } }
@@ -209,7 +209,10 @@ document.addEventListener('change', e => {
   if (el.classList?.contains('qbIn') && el.files[0]) { readQB(el.files[0], el.dataset.kind); return; }
   if (!UI.edit || !el.closest('#main')) return;
   store(el); markDirty();
-  if (el.tagName === 'SELECT' && /(^currency$|\.currency$|^markupMethod$|\.method$)/.test(el.dataset.path || el.dataset.f || '')) render(); else refreshCalcs();
+  // suppliers and rates: the currency follows the destination (and type) until someone picks one by hand
+  const fk = el.dataset.f || el.dataset.path || '';
+  if (['supplier', 'rate'].includes(UI.edit.kind)) { const r = UI.edit.rec; if (fk === 'currency') UI.edit.curSet = true; else if ((fk === 'destination' || fk === 'type') && !UI.edit.curSet) { r.currency = destCur(r.destination, r.type); render(); return; } }
+  if (el.tagName === 'SELECT' && /(^currency$|\.currency$|^markupMethod$|\.method$)/.test(fk)) render(); else refreshCalcs();
 });
 function markDirty() { const s = $('#saveState'); if (s) s.textContent = 'Unsaved changes'; }
 function bindPage() {
@@ -419,6 +422,7 @@ Object.assign(A, {
     if (q.request) { const r = S.requests.find(x => x.id === q.request); if (r) await save('requests', { ...r, status: 'Confirmed' }, { silent: true }); }
     toast('Booking ' + b.no + ' created'); location.hash = '#/booking/' + nid;
   },
+  fxNow() { dailyFx(true); },
   bkCancelAsk() { openModal('Cancel booking ' + (UI.edit.rec.no || ''), `<p>Write why this booking is cancelled. ${isAdmin() ? 'As admin or manager you can confirm it on the next screen.' : 'The admin or a manager confirms it before it is cancelled.'}</p><label>Reason<textarea id="cxReason" rows="4" placeholder="Guest cancelled, agent request, visa refused…"></textarea></label>`, `<button class="btn" data-act="closeModal">Back</button><button class="btn d" data-act="bkCancelSend">Ask to cancel</button>`); },
   async bkCancelSend() { const reason = ($('#cxReason')?.value || '').trim(); if (reason.length < 4) { toast('Write the reason for cancelling'); return; }
     const r = UI.edit.rec; r.cancel = { reason, by: S.user.uid, at: new Date().toISOString(), prev: r.status || 'Under process' }; r.status = 'Cancellation requested';
@@ -466,7 +470,7 @@ Object.assign(A, {
 function collectSettings() {
   if (!S.settings) S.settings = { companies: [], fx: { AED: 1, USD: 3.6725 }, markup: 15 };
   document.querySelectorAll('[data-co]').forEach(el => { const c = S.settings.companies[+el.dataset.co]; if (c) c[el.dataset.k] = el.value; });
-  S.settings.fx = S.settings.fx || {}; document.querySelectorAll('.fxin').forEach(el => { if (el.value !== '') S.settings.fx[el.dataset.cur] = num(el.value); else delete S.settings.fx[el.dataset.cur]; });
+  S.settings.fxLock = {}; document.querySelectorAll('.fxlock').forEach(el => { if (el.checked) S.settings.fxLock[el.dataset.cur] = true; }); S.settings.fx = S.settings.fx || {}; document.querySelectorAll('.fxin').forEach(el => { if (el.value !== '') S.settings.fx[el.dataset.cur] = num(el.value); else delete S.settings.fx[el.dataset.cur]; });
   const m = $('#dMarkup'); if (m) S.settings.markup = num(m.value); const im = $('#iMarkup'); if (im) S.settings.interMarkup = num(im.value); const fd = $('#fxDate'); if (fd) S.settings.fxDate = fd.value; const gc = $('#gClient'); if (gc) S.settings.googleClientId = gc.value.trim();
 }
 document.addEventListener('click', e => {

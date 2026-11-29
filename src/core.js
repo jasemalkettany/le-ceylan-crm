@@ -11,8 +11,12 @@ export const clone = o => JSON.parse(JSON.stringify(o ?? null));
 
 export const LINE_TYPES = ['Hotel', 'Transfer', 'Tour', 'Activity', 'Guide', 'Meals', 'Entrance', 'Visa', 'Flight', 'Other'];
 export const MEALS = ['RO', 'BB', 'HB', 'FB', 'AI'];
-export const DEST = ['Sri Lanka', 'Maldives', 'Bali', 'Indonesia', 'Thailand', 'Malaysia', 'UAE', 'Turkey', 'Lebanon', 'Philippines', 'Other'];
-export const CURS = ['AED', 'USD', 'EUR', 'IDR', 'LKR', 'MVR', 'THB', 'MYR', 'SAR', 'PHP'];
+export const DEST = ['Sri Lanka', 'Maldives', 'Bali', 'Indonesia', 'Thailand', 'Malaysia', 'China', 'Seychelles', 'Singapore', 'UAE', 'Turkey', 'Lebanon', 'Philippines', 'Other'];
+export const CURS = ['AED', 'USD', 'EUR', 'IDR', 'LKR', 'MVR', 'THB', 'MYR', 'CNY', 'SAR', 'PHP', 'SCR', 'SGD', 'TRY', 'GBP'];
+// the currency suppliers charge in: hotels in local money in Indonesia, Thailand, China and Malaysia; Seychelles in euro;
+// UAE in dirhams; Maldives and Sri Lanka hotels in US dollars; Sri Lanka local services (transport, guides, activities) in rupees
+export const DEST_CUR = { Bali: 'IDR', Indonesia: 'IDR', Thailand: 'THB', China: 'CNY', Malaysia: 'MYR', Seychelles: 'EUR', UAE: 'AED', Maldives: 'USD', 'Sri Lanka': 'USD', Turkey: 'EUR', Philippines: 'PHP', Singapore: 'SGD' };
+export const destCur = (dest, type) => dest === 'Sri Lanka' && type && type !== 'Hotel' ? 'LKR' : DEST_CUR[dest] || 'USD';
 export const STAFF_ROLES = ['admin', 'manager', 'salesmgr', 'salesexec', 'operations', 'accountant', 'dataentry', 'staff'];
 export const ROLES = [['admin', 'Admin'], ['manager', 'Manager'], ['salesmgr', 'Sales Manager'], ['salesexec', 'Sales Executive'], ['operations', 'Operations'], ['accountant', 'Accountant'], ['dataentry', 'Data Entry']];
 export const roleName = r => (ROLES.find(x => x[0] === r) || [r, r === 'staff' ? 'Staff' : r])[1];
@@ -128,9 +132,22 @@ function sub(name, q, onData) {
   unsubs.push(onSnapshot(q, s => { S[name] = s.docs.map(d => ({ id: d.id, ...d.data() })); S.loaded[name] = true; onData(); },
     e => { console.error(name, e); S.loaded[name] = true; onData(); }));
 }
+// exchange rates refresh once a day, the first time the admin or a manager opens the CRM that day.
+// Stored as the value of 1 unit in AED. Rates the team locked by hand are kept.
+let fxBusy = false;
+export async function dailyFx(force) {
+  const st = S.settings; if (!st || fxBusy || !isAdmin()) return; const day = today();
+  if (!force && st.fxDate === day) return; fxBusy = true;
+  try { const r = await fetch('https://open.er-api.com/v6/latest/AED'); const j = await r.json(); if (j.result !== 'success') throw new Error('rates not available');
+    const lock = st.fxLock || {}; const fx = { ...(st.fx || {}), AED: 1 };
+    for (const c of CURS) if (c !== 'AED' && j.rates?.[c] && !lock[c]) fx[c] = +(1 / j.rates[c]).toPrecision(6);
+    await setDoc(doc(db, 'settings', 'main'), { fx, fxDate: day, fxAt: new Date().toISOString(), fxSource: j.time_last_update_utc || '' }, { merge: true });
+    if (force) toast('Exchange rates updated');
+  } catch (e) { if (force) toast('Could not update the rates: ' + (e.message || e)); } fxBusy = false;
+}
 export function startData(onData) {
   stopAll();
-  unsubs.push(onSnapshot(doc(db, 'settings', 'main'), s => { S.settings = s.exists() ? s.data() : null; S.loaded.settings = true; onData(); }, e => { S.loaded.settings = true; onData(); }));
+  unsubs.push(onSnapshot(doc(db, 'settings', 'main'), s => { S.settings = s.exists() ? s.data() : null; S.loaded.settings = true; onData(); dailyFx(); }, e => { S.loaded.settings = true; onData(); }));
   if (isStaff()) {
     const own = S.me.role === 'salesexec';
     for (const c of ['agents', 'suppliers', 'rates', 'itineraries', 'offers', 'dayplans', 'inquiries', 'quotes', 'bookings', 'requests', 'users', 'tasks', 'agentQuotes', 'visaRequests', 'registrations', 'contacts', 'campaigns', 'accounts']) sub(c, own && ['quotes', 'bookings'].includes(c) ? query(collection(db, c), where('createdBy', '==', S.user.uid)) : collection(db, c), onData);

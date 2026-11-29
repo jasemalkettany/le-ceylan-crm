@@ -79,7 +79,7 @@ export function buildPortal(kitT) {
   }
   if (kitT) { const k = parseKitFn(kitT); const kc = k.currency || 'USD';
     for (const t of tiers()) { const m = (v, type) => Math.round(conv(num(v), kc) * (1 + mkFor(t, type) / 100) * 100) / 100;
-      out[`${t.id}_slkit`] = { ...k, kind: 'slkit', tier: t.id, currency: pc, vehicles: k.vehicles.map(v => ({ ...v, perKm: m(v.perKm, 'Transfer') })), guideDay: m(k.guideDay, 'Guide'), guideRoom: m(k.guideRoom, 'Guide'), driverRoom: m(k.driverRoom, 'Transfer'), markupPP: Math.round(conv(num(t.slPP !== undefined && t.slPP !== '' ? t.slPP : k.markupPP), kc) * 100) / 100 }; } }
+      out[`${t.id}_slkit`] = { ...k, kind: 'slkit', tier: t.id, currency: pc, vehicles: k.vehicles.map(v => ({ ...v, perKm: m(v.perKm, 'Transfer') })), guideDay: m(k.guideDay, 'Guide'), guideRoom: m(k.guideRoom, 'Guide'), driverRoom: m(k.driverRoom, 'Transfer'), charges: (k.charges || []).map(c => ({ ...c, amount: m(c.amount, 'Transfer') })), wayStops: (k.wayStops || []).map(w => ({ ...w, fee: m(w.fee, 'Activity') })), markupPP: Math.round(conv(num(t.slPP !== undefined && t.slPP !== '' ? t.slPP : k.markupPP), kc) * 100) / 100 }; } }
   return { out, skipped, hotels: Object.keys(hotels).length, tours: Object.values(tours).reduce((s, g) => s + g.rates.length, 0) };
 }
 async function publishPortal(btn) {
