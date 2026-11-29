@@ -3,7 +3,7 @@
 import { db, doc, collection, setDoc, updateDoc, getDoc } from './fb.js';
 import { S, UI, $, esc, num, fmt, today, cfg, coById, toast, openModal, closeModal, save, table, compressPhoto, photoTag, tagFor , isCurative, CV_DEST } from './core.js';
 import { P } from './portal.js';
-import { visaForm, readVisaForm } from './visa.js';
+import { visaForm, readVisaForm, VISA_TIPS } from './visa.js';
 import { redraw } from './more.js';
 import { parseDays, RTL } from './studio.js';
 // the chosen language of an itinerary: returns the translated copy, or the original
@@ -228,13 +228,13 @@ P.myquotes = { title: 'My quotations', render() {
 
 /* ---------- visa ---------- */
 P.visa = { title: 'Visa', render() {
-  const list = (portal().visa || []).length ? portal().visa : [{ country: 'Sri Lanka', requirements: 'Passport valid for at least 6 months after arrival. We apply for the ETA and send it to you by email.', docs: 'Passport bio page, Photo (white background), Return ticket, Hotel booking' }, { country: 'Indonesia', requirements: 'Passport valid for at least 6 months after arrival with 2 blank pages. We apply on the official e-Visa site and send you the visa.', docs: 'Passport bio page, Photo (white background), Return ticket, Hotel booking' }]; const v = UI.visaC || list[0]?.country || '';
+  const list = (portal().visa || []).length ? portal().visa : [{ country: 'Sri Lanka', requirements: 'Passport valid for at least 6 months after arrival. We apply for the ETA and send it to you by email.', docs: 'Passport bio page, Photo (white background), Return ticket, Hotel booking' }, { country: 'Indonesia', requirements: 'Passport valid for at least 6 months after arrival with 2 blank pages. We apply on the official e-Visa site and send you the visa.', docs: 'Passport bio page, Photo (white background), Return ticket, Hotel booking, Bank statement (last 3 months, for C1)' }]; const v = UI.visaC || list[0]?.country || '';
   const c = list.find(x => x.country === v);
   const mine = (S.visaRequests || []).slice().sort((a, b) => (b.createdAt || '').localeCompare(a.createdAt || ''));
   return `<div class="pagehead"><div><h1>Visa requests</h1><p class="lead">Send us the documents and we apply for your clients.</p></div></div>
   ${list.length ? `<div class="chips">${list.map(x => `<button class="chip ${x.country === v ? 'on' : ''}" data-act="visaC" data-id="${esc(x.country)}">${esc(x.country)}</button>`).join('')}</div>` : '<div class="empty">Visa services will be listed here soon.</div>'}
   ${c ? `<div class="card"><h2>${esc(c.country)} visa ${num(c.fee) ? `<span class="sub">${esc(money(c.fee, c.currency || 'USD'))} per person</span>` : ''}</h2><div style="white-space:pre-line">${esc(c.requirements || '')}</div>
-  <div style="margin-top:8px">${visaForm(c.country)}</div><h3 class="vzh">Documents</h3>
+  <div style="margin-top:8px">${visaForm(c.country)}</div><h3 class="vzh">Documents</h3>${VISA_TIPS[c.country] ? `<p class="note">${esc(VISA_TIPS[c.country])}</p>` : ''}
   <div class="grid" style="margin-top:8px">${String(c.docs || 'Passport copy, Photo').split(',').map(x => x.trim()).filter(Boolean).map((d, i) => `<label>${esc(d)}<input type="file" accept="image/*,application/pdf" class="vzFile" data-doc="${esc(d)}"></label>`).join('')}</div>
   <div class="row" style="margin-top:12px"><button class="btn p" data-act="visaSend" data-id="${esc(c.country)}">Send visa request</button><span class="note">Photos and scans are compressed before upload. PDFs up to 700 KB.</span></div></div>` : ''}
   <div class="card"><h2>Sent requests</h2>${table(['Date', 'Country', 'Traveller', 'Status'], mine.map(x => `<tr><td class="note">${esc((x.createdAt || '').slice(0, 10))}</td><td>${esc(x.country)}</td><td>${esc(x.name)}</td><td>${tagFor(x.status || 'New request')}</td></tr>`), 'No visa requests yet.')}</div>`;

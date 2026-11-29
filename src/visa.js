@@ -5,7 +5,7 @@ import { S, UI, $, esc, toast, openModal, table, tagFor, num } from './core.js';
 export const VISA_SITES = { 'Sri Lanka': 'https://www.eta.gov.lk', Indonesia: 'https://evisa.imigrasi.go.id/web/visa-selection', Bali: 'https://evisa.imigrasi.go.id/web/visa-selection' };
 export const VISA_TYPES = {
   'Sri Lanka': ['Tourist ETA (30 days, double entry)', 'Business ETA', 'Transit ETA', 'Visa extension'],
-  Indonesia: ['e-VOA, visa on arrival (tourism, family visit, transit)', 'Tourism visit visa, single entry', 'Business, meeting and goods purchasing', 'Other (write in notes)'],
+  Indonesia: ['e-VOA, visa on arrival (30 days, extendable; eligible passports only)', 'C1 Tourist single-entry visit visa (60 days, extendable)', 'D1 Tourist multiple-entry visa (1 year)', 'D1 Tourist multiple-entry visa (2 years)', 'D1 Tourist multiple-entry visa (5 years)', 'Business, meeting and goods purchasing', 'Other (write in notes)'],
 };
 // the fields, grouped as on the official forms
 export const VISA_FIELDS = [
@@ -14,6 +14,10 @@ export const VISA_FIELDS = [
   ['Contact', [['email', 'Email', 'email'], ['phone', 'Mobile number', 'tel'], ['homeAddress', 'Home address', 'textarea']]],
   ['Travel', [['visaType', 'Visa type', 'visatype'], ['purpose', 'Purpose of visit', 'select', ['Tourism', 'Business', 'Family visit', 'Transit', 'Medical treatment', 'Other']], ['arrival', 'Arrival date', 'date'], ['departure', 'Departure date', 'date'], ['port', 'Arrival airport / port'], ['flight', 'Flight number'], ['stayAddress', 'Hotel or address during the stay', 'textarea']]],
 ];
+export const VISA_TIPS = {
+  Indonesia: 'Passport: a sharp, landscape photo of the bio page, not cropped or covered. Photo: recent colour photo, JPG or PNG, at least 400×600 px, under 2 MB, head 50–60% of the height. For the C1 visa also send a personal bank statement for the last 3 months showing at least USD 2,000. A return or onward ticket is needed.',
+  'Sri Lanka': 'Passport valid for at least 6 months after arrival. A clear photo of the passport bio page and a recent colour photo on a white background.',
+};
 const allKeys = () => VISA_FIELDS.flatMap(([, fs]) => fs);
 
 /* the agent's form */
