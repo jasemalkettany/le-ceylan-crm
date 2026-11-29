@@ -109,9 +109,9 @@ function gToken() {
 }
 const b64 = s => btoa(unescape(encodeURIComponent(s)));
 const b64url = s => b64(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
-export function mime({ to, cc, subject, text }) {
+export function mime({ to, cc, subject, text, from }) {
   const html = `<div style="font:14px Arial,sans-serif;color:#1D2B38">${esc(text).replace(/\n/g, '<br>')}</div>`;
-  return ['To: ' + to, cc ? 'Cc: ' + cc : '', 'Subject: =?UTF-8?B?' + b64(subject) + '?=', 'MIME-Version: 1.0', 'Content-Type: text/html; charset=UTF-8', 'Content-Transfer-Encoding: base64', '', b64(html)].filter((l, i) => l || i > 3).join('\r\n');
+  return [from ? 'From: ' + from : '', 'To: ' + to, cc ? 'Cc: ' + cc : '', 'Subject: =?UTF-8?B?' + b64(subject) + '?=', 'MIME-Version: 1.0', 'Content-Type: text/html; charset=UTF-8', 'Content-Transfer-Encoding: base64', '', b64(html)].filter((l, i, a) => l || i > a.indexOf('Content-Transfer-Encoding: base64')).join('\r\n');
 }
 export async function gmailSend(msg, threadId) {
   const tok = await gToken();
@@ -249,7 +249,8 @@ export const MORE_A = {
       closeModal(); toast('Your email app is open. Press Send there.'); rerender(); return; }
     btn.disabled = true; btn.textContent = 'Sending…';
     try {
-      const r = await gmailSend({ to, cc, subject, text }, m.threadId);
+      const sf = S.me?.sendFrom && S.me.sendFrom.toLowerCase() !== (S.me?.email || '').toLowerCase() ? `${S.me?.name || ''} <${S.me.sendFrom}>` : ''; // Gmail "send mail as" address, e.g. reservation@leceylan.ae
+      const r = await gmailSend({ to, cc, subject, text, from: sf }, m.threadId);
       const entry = { at: new Date().toISOString(), to, cc, subject, by: S.me?.name || S.me?.email || '', byUid: S.user.uid, supplier: m.key, supName: m.supName, sec: m.k, idx: +m.idx, threadId: r.threadId || '' };
       const list = [...((S.bookings.find(x => x.id === b.id) || {}).emails || []), entry];
       await updateDoc(doc(db, 'bookings', b.id), { emails: list }); b.emails = list;
