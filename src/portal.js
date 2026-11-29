@@ -17,7 +17,7 @@ P.offer = { title: 'Offer', render(id) {
 } };
 P.itineraries = { title: 'Itineraries', render() {
   const f = UI.filter.pdest || '';
-  const r = S.itineraries.filter(i => !f || i.destination === f).sort((a, b) => (a.destination || '').localeCompare(b.destination || ''));
+  const r = S.itineraries.filter(i => !f || i.destination === f).sort((a, b) => (a.destination || '').localeCompare(b.destination || '') || (+a.nights || 0) - (+b.nights || 0) || String(a.code || a.title).localeCompare(String(b.code || b.title)));
   const dests = [...new Set(S.itineraries.map(i => i.destination).filter(Boolean))];
   return `<div class="tabs"><button class="${!f ? 'on' : ''}" data-act="filter" data-k="pdest" data-id="">All</button>${dests.map(d => `<button class="${f === d ? 'on' : ''}" data-act="filter" data-k="pdest" data-id="${esc(d)}">${esc(d)}</button>`).join('')}</div>
   <div class="tiles">${r.map(i => `<a class="tile" style="text-decoration:none;color:inherit" ${go('itinerary/' + esc(i.id))}><div class="cover">${photoTag((i.photos || [])[0] || ((i.program || [])[0]?.photos || [])[0])}</div><div class="bd"><span class="note">${esc(i.destination)}</span><h3>${esc(i.title)}</h3><p class="note" style="margin:0">${num(i.nights) ? num(i.nights) + ' nights · ' : ''}${i.style ? esc(i.style) + ' · ' : ''}${esc((i.summary || '').slice(0, 100))}</p>${num(i.priceFrom) ? `<div class="price">From ${esc(fmt(i.priceFrom, i.currency))} <span class="note">per person</span></div>` : ''}</div></a>`).join('') || '<div class="empty">No itineraries published yet.</div>'}</div>`;

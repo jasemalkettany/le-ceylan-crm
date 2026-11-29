@@ -63,6 +63,7 @@ const mkKey = type => type === 'Hotel' ? 'Hotel' : type === 'Transfer' || type =
 const mkFor = (t, type) => { const m = t.mk || {}; const k = mkKey(type); return m[k] !== undefined && m[k] !== '' ? num(m[k]) : num(t.markup); };
 // selling price from net: percentage or a fixed amount (in the portal currency) per service, as set on the profit group
 export const applyMk = (t, type, net) => { const k = mkKey(type); const fixed = (t.mkMode || {})[k] === 'fixed'; return fixed ? net + num((t.mk || {})[k]) : net * (1 + mkFor(t, type) / 100); };
+const SUPP = /extra (bed|mattress|person|adult|child)|child (bed|supplement|sharing)|supplement|upgrade|surcharge|gala dinner/i;
 export function buildPortal(kitT) {
   const pc = portal().currency || 'USD', fx = cfg().fx || {};
   const conv = (v, c) => { if (!c || c === pc) return v; const a = num(fx[c]), b = num(fx[pc]); return a && b ? v * a / b : NaN; };
@@ -77,8 +78,8 @@ export function buildPortal(kitT) {
   const out = {};
   for (const t of tiers()) {
     const price = x => Math.ceil(num(x.markup) ? conv(num(x.cost) + num(x.markup), x.currency) : applyMk(t, x.type, conv(num(x.cost), x.currency)));
-    for (const [k, h] of Object.entries(hotels)) { const { rates: rs, ...rest } = h; out[`${t.id}_h_${slug(k)}`] = { ...rest, tier: t.id, currency: pc, rooms: rs.map(x => ({ cancel: x.cancel || rest.cancelDef || '', freeDays: num(x.freeDays) || num(rest.freeDaysDef) || 0, service: x.service || '', meal: x.meal || '', validFrom: x.validFrom || '', validTo: x.validTo || '', price: price(x), unit: x.unit || '', notes: x.notes || '' })).sort((a, b) => a.price - b.price) }; }
-    for (const [k, g] of Object.entries(tours)) { const { rates: rs, ...rest } = g; out[`${t.id}_t_${slug(k)}`] = { ...rest, tier: t.id, currency: pc, items: rs.map(x => ({ service: x.service || '', type: x.type || '', city: x.city || '', validFrom: x.validFrom || '', validTo: x.validTo || '', price: price(x), unit: x.unit || '', notes: x.notes || '' })).sort((a, b) => a.service.localeCompare(b.service)) }; }
+    for (const [k, h] of Object.entries(hotels)) { const { rates: rs, ...rest } = h; out[`${t.id}_h_${slug(k)}`] = { ...rest, tier: t.id, currency: pc, rooms: rs.map(x => ({ cancel: x.cancel || rest.cancelDef || '', freeDays: num(x.freeDays) || num(rest.freeDaysDef) || 0, service: x.service || '', meal: x.meal || '', validFrom: x.validFrom || '', validTo: x.validTo || '', price: price(x), unit: x.unit || '', notes: x.agentNote || '', extra: SUPP.test(x.service || '') })).sort((a, b) => (a.extra - b.extra) || a.price - b.price) }; }
+    for (const [k, g] of Object.entries(tours)) { const { rates: rs, ...rest } = g; out[`${t.id}_t_${slug(k)}`] = { ...rest, tier: t.id, currency: pc, items: rs.map(x => ({ service: x.service || '', type: x.type || '', kind: x.kind || x.type || '', city: x.city || '', from: x.from || '', to: x.to || '', vehicle: x.vehicle || '', pax: num(x.pax) || '', bags: num(x.bags) || '', validFrom: x.validFrom || '', validTo: x.validTo || '', price: price(x), unit: x.unit || '', notes: x.agentNote || '' })).sort((a, b) => a.service.localeCompare(b.service)) }; }
   }
   if (kitT) { const k = parseKitFn(kitT); const kc = k.currency || 'USD';
     // a Sri Lanka package is one combined product: when the group has a combined-package markup it replaces the per-service markups
@@ -180,13 +181,22 @@ P.hotels = { title: 'Hotels', render() {
   <div><p class="note">${res.length} ${res.length === 1 ? 'hotel' : 'hotels'}${n ? ` · ${n} nights` : ''}</p>${res.map(card).join('') || '<div class="empty">No hotels match. Try another area or remove a filter.</div>'}</div></div>`;
 } };
 P.tours = { title: 'Tours', render() {
-  const f = UI.tf = UI.tf || { dest: '', type: '', name: '' };
-  const items = (S.portal || []).filter(d => d.kind === 'tour').flatMap(d => (d.items || []).map((x, i) => ({ ...x, d, i, destination: d.destination, currency: d.currency }))).filter(x => !x.validTo || x.validTo >= today());
-  const dests = [...new Set(items.map(x => x.destination).filter(Boolean))].sort(); const types = [...new Set(items.map(x => x.type).filter(Boolean))].sort();
-  const r = items.filter(x => (!f.dest || x.destination === f.dest) && (!f.type || x.type === f.type) && (!f.name || (x.service + ' ' + x.city).toLowerCase().includes(f.name.toLowerCase())));
-  return `<div class="pagehead"><div><h1>Tours & transfers</h1><p class="lead">Tours, transfers and activities with your prices. Send a request and we confirm.</p></div></div>
-  <div class="card"><div class="grid"><label>Destination<select id="tf_dest"><option value="">All</option>${dests.map(d => `<option ${d === f.dest ? 'selected' : ''}>${esc(d)}</option>`).join('')}</select></label><label>Type<select id="tf_type"><option value="">All</option>${types.map(d => `<option ${d === f.type ? 'selected' : ''}>${esc(d)}</option>`).join('')}</select></label><label>Search<input id="tf_name" value="${esc(f.name)}" placeholder="Tour or city"></label><div style="align-self:end"><button class="btn p" data-act="tfApply">Apply</button></div></div></div>
-  <div class="card">${table(['Tour / service', 'Destination', 'Type', 'Price', ''], r.map(x => `<tr><td><b>${esc(x.service)}</b>${x.notes ? `<div class="note">${esc(x.notes)}</div>` : ''}</td><td>${esc(x.destination)}${x.city ? `<div class="note">${esc(x.city)}</div>` : ''}</td><td>${esc(x.type)}</td><td class="num">${esc(fmt(x.price, x.currency))}<div class="note">${esc(x.unit)}</div></td><td><button class="btn s p" data-act="tourReq" data-id="${esc(x.d.id)}" data-k="${x.i}">Request</button></td></tr>`), 'No tours published yet.')}</div>`;
+  const f = UI.tf = UI.tf || { dest: '', kind: '', from: '', to: '', car: '', pax: '', bags: '', name: '', sort: 'price' };
+  const items = (S.portal || []).filter(d => d.kind === 'tour').flatMap(d => (d.items || []).map((x, i) => ({ ...x, kind: x.kind || x.type, d, i, destination: d.destination, currency: d.currency }))).filter(x => !x.validTo || x.validTo >= today());
+  const uniq = k => [...new Set(items.filter(x => !f.dest || x.destination === f.dest).map(x => x[k]).filter(Boolean))].sort();
+  const dests = [...new Set(items.map(x => x.destination).filter(Boolean))].sort();
+  const sel = (id, label, list, v, all = 'Any') => `<label>${label}<select id="${id}"><option value="">${all}</option>${list.map(d => `<option ${String(d) === String(v) ? 'selected' : ''}>${esc(d)}</option>`).join('')}</select></label>`;
+  const r = items.filter(x => (!f.dest || x.destination === f.dest) && (!f.kind || x.kind === f.kind) && (!f.from || x.from === f.from) && (!f.to || x.to === f.to) && (!f.car || x.vehicle === f.car)
+    && (!f.pax || !x.pax || +x.pax >= +f.pax) && (!f.bags || !x.bags || +x.bags >= +f.bags) && (!f.name || [x.service, x.city, x.from, x.to].join(' ').toLowerCase().includes(f.name.toLowerCase())))
+    .sort((a, b) => f.sort === 'name' ? a.service.localeCompare(b.service) : a.price - b.price);
+  const title = x => x.from ? `${esc(x.from)} → ${esc(x.to)}` : esc(x.service);
+  const car = x => x.vehicle ? `${esc(x.vehicle)}<div class="note">${x.pax ? `Up to ${x.pax} guests` : ''}${x.bags ? ` · ${x.bags} large bags` : ''}</div>` : '';
+  return `<div class="pagehead"><div><h1>Tours & transfers</h1><p class="lead">Transfers, cars with driver and tours at your prices. Send a request and we confirm.</p></div></div>
+  <div class="card"><div class="grid">${sel('tf_dest', 'Destination', dests, f.dest, 'All')}${sel('tf_kind', 'Service', uniq('kind'), f.kind, 'All')}${sel('tf_from', 'From', uniq('from'), f.from)}${sel('tf_to', 'To', uniq('to'), f.to)}${sel('tf_car', 'Car type', uniq('vehicle'), f.car)}
+  <label>Guests<input id="tf_pax" type="number" min="1" value="${esc(f.pax)}" placeholder="Any"></label><label>Large bags<input id="tf_bags" type="number" min="0" value="${esc(f.bags)}" placeholder="Any"></label>
+  <label>Search<input id="tf_name" value="${esc(f.name)}" placeholder="Tour, area or hotel area"></label><label>Sort by<select id="tf_sort"><option value="price" ${f.sort === 'price' ? 'selected' : ''}>Lowest price</option><option value="name" ${f.sort === 'name' ? 'selected' : ''}>Name</option></select></label>
+  <div style="align-self:end" class="row"><button class="btn p" data-act="tfApply">Apply</button><button class="btn" data-act="tfClear">Clear</button></div></div></div>
+  <div class="card"><p class="note">${r.length} ${r.length === 1 ? 'option' : 'options'}</p>${table(['Route / service', 'Service', 'Car', 'Price', ''], r.map(x => `<tr><td><b>${title(x)}</b><div class="note">${esc(x.destination)}${x.city ? ' · ' + esc(x.city) : ''}</div>${x.notes ? `<div class="note">${esc(x.notes)}</div>` : ''}</td><td>${esc(x.kind)}</td><td>${car(x)}</td><td class="num">${esc(fmt(x.price, x.currency))}<div class="note">${esc(x.unit)}</div></td><td><button class="btn s p" data-act="tourReq" data-id="${esc(x.d.id)}" data-k="${x.i}">Request</button></td></tr>`), 'Nothing matches. Try removing a filter.')}</div>`;
 } };
 function reqModal(title, text, extra = {}) {
   UI.hsReq = { title, text, ...extra };
@@ -272,8 +282,9 @@ export const MORE_A = {
     const text = `Hello, please check availability:\n\nHotel: ${h.name}${h.city ? ', ' + h.city : ''} (${h.destination})${r ? `\nRoom: ${r.service}\nMeal: ${r.meal}\nRate: ${fmt(r.price, h.currency)} ${r.unit}` : ''}\nCheck-in: ${s.cin || '…'}\nCheck-out: ${s.cout || '…'}${n ? ` (${n} nights)` : ''}\nRooms: ${num(s.rooms) || 1}\nGuests: \nNationality: \n\nAgent: ${S.myAgent?.name || ''} · ${S.me?.name || ''}`;
     reqModal(`${h.name}${r ? ' · ' + r.service : ''}`, text, { arrival: s.cin, departure: s.cout, destination: h.destination });
   },
-  tfApply() { const f = UI.tf; Object.assign(f, { dest: $('#tf_dest').value, type: $('#tf_type').value, name: $('#tf_name').value }); rerender(); },
-  tourReq(id, el) { const d = (S.portal || []).find(x => x.id === id); const x = d?.items?.[+el.dataset.k]; if (!x) return; reqModal(x.service, `Hello, please check availability:\n\n${x.type || 'Tour'}: ${x.service} (${d.destination}${x.city ? ', ' + x.city : ''})\nRate: ${fmt(x.price, d.currency)} ${x.unit}\nDate: \nGuests: \n\nAgent: ${S.myAgent?.name || ''} · ${S.me?.name || ''}`, { destination: d.destination }); },
+  tfApply() { const f = UI.tf, v = id => $('#' + id)?.value || ''; const dest = v('tf_dest'); Object.assign(f, { kind: v('tf_kind'), from: v('tf_from'), to: v('tf_to'), car: v('tf_car'), pax: v('tf_pax'), bags: v('tf_bags'), name: v('tf_name'), sort: v('tf_sort') || 'price' }); if (dest !== f.dest) Object.assign(f, { from: '', to: '', car: '' }); f.dest = dest; rerender(); },
+  tfClear() { UI.tf = null; rerender(); },
+  tourReq(id, el) { const d = (S.portal || []).find(x => x.id === id); const x = d?.items?.[+el.dataset.k]; if (!x) return; reqModal(x.service, `Hello, please check availability:\n\n${x.kind || x.type || 'Tour'}: ${x.service}${x.vehicle ? ' (' + x.vehicle + ')' : ''} (${d.destination}${x.city ? ', ' + x.city : ''})\nRate: ${fmt(x.price, d.currency)} ${x.unit}\nDate: \nGuests: \n\nAgent: ${S.myAgent?.name || ''} · ${S.me?.name || ''}`, { destination: d.destination }); },
   async hsSend(_, el) {
     const q = UI.hsReq; if (!q) return; const text = $('#hsText').value;
     const url = el.dataset.k === 'wa' ? `https://wa.me/${waNo()}?text=${encodeURIComponent(text)}` : `mailto:${reqEmail()}?subject=${encodeURIComponent('Availability request · ' + q.title)}&body=${encodeURIComponent(text)}`;

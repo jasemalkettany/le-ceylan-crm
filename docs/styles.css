@@ -435,7 +435,7 @@ details.ttrow{border:1px solid var(--line);border-radius:10px;padding:8px 12px;m
 .s-foot2 .soc{background:#3C79A9}.s-foot2 .soc:hover{background:#2C5C82}
 .td .s-hdr nav{flex-wrap:wrap}.ghost2{border:1px solid #3C79A9;color:#3C79A9;background:#fff}
 .s-kick.light{color:#bcd7ee}
-h1.rot{position:relative;min-height:2.6em}h1.rot span{position:absolute;left:0;top:0;opacity:0;animation:rotT 20s infinite}
+h1.rot{display:grid}h1.rot span{grid-area:1/1;opacity:0;animation:rotT 20s infinite}
 @keyframes rotT{0%{opacity:0;transform:translateY(10px)}3%,18%{opacity:1;transform:none}21%,100%{opacity:0;transform:translateY(-10px)}}
 @media (prefers-reduced-motion:reduce){h1.rot span{animation:none}h1.rot span:first-child{opacity:1}}
 .s-strip{display:flex;flex-wrap:wrap;justify-content:center;gap:14px;padding:16px;background:#eef4f9;color:#2C5C82;font-weight:700;letter-spacing:.06em;text-transform:uppercase;font-size:13px}.s-strip i{color:#9ab8d1;font-style:normal}

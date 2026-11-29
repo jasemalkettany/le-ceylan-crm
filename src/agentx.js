@@ -68,8 +68,10 @@ P.home = { title: 'Home', render() {
 /* ---------- destination list ---------- */
 P.dest = { title: 'Destination', render(id) {
   const d = decodeURIComponent(id || ''); const f = UI.df = UI.df || { max: '', nights: '' };
-  let r = [...liveOffers().map(o => [o, 'offer']), ...liveItins().map(o => [o, 'itinerary'])].filter(([o]) => o.destination === d)
+  const same = x => x === d || (d === 'Bali' && x === 'Indonesia') || (d === 'Indonesia' && x === 'Bali');
+  let r = [...liveOffers().map(o => [o, 'offer']), ...liveItins().map(o => [o, 'itinerary'])].filter(([o]) => same(o.destination))
     .filter(([o]) => (!num(f.max) || conv(o.priceFrom, o.currency) <= num(f.max)) && (!f.nights || (f.nights === 's' ? num(o.nights) <= 5 : f.nights === 'm' ? num(o.nights) >= 6 && num(o.nights) <= 9 : num(o.nights) >= 10)));
+  r.sort(([a, ka], [b, kb]) => (ka === kb ? 0 : ka === 'offer' ? -1 : 1) || num(a.nights) - num(b.nights) || String(a.code || a.title).localeCompare(String(b.code || b.title)));
   const row = ([o, k]) => { const off = pct(o); const ph = (o.photos || [])[0] || ((o.program || [])[0]?.photos || [])[0]; const route = (o.program || []).map(x => x.overnight).filter(Boolean); const uniq = route.filter((x, i) => x !== route[i - 1]);
     return `<div class="lrow"><div class="lr-ph">${photoTag(ph)}${off ? `<em class="tc-off">${off}% off</em>` : ''}</div><div class="lr-bd">${o.badge ? `<span class="tag acc">${esc(o.badge)}</span> ` : ''}<h3>${esc(o.title)}</h3><table class="facts">${num(o.nights) ? `<tr><td>Duration</td><td>${num(o.nights)} nights</td></tr>` : ''}${uniq.length ? `<tr><td>Route</td><td>${esc(uniq.join(' → '))}</td></tr>` : ''}${o.travel ? `<tr><td>Travel</td><td>${esc(o.travel)}</td></tr>` : ''}${o.validTo ? `<tr><td>Book by</td><td>${esc(o.validTo)}</td></tr>` : ''}</table></div>
     <div class="lr-pr">${num(o.priceFrom) ? `<div class="note">From</div>${off ? `<s class="note">${esc(money(o.oldPrice, o.currency))}</s>` : ''}<div class="big">${esc(money(o.priceFrom, o.currency))}</div><div class="note">per person</div>` : ''}<a class="btn p" ${go(k + '/' + esc(o.id))}>View</a></div></div>`; };
