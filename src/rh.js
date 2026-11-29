@@ -148,6 +148,60 @@ P.hotels = { title: 'Hotels', render() {
 } };
 
 /* ---------- hotel page ---------- */
+/* ---------- stay price calculator: nights by season, extra adults, children, surcharges, meal plans, transfers ---------- */
+const dAdd = (d, n) => { const t = new Date(d + 'T12:00:00Z'); t.setUTCDate(t.getUTCDate() + n); return t.toISOString().slice(0, 10); };
+const covers = (r, d) => (!r.validFrom || r.validFrom <= d) && (!r.validTo || r.validTo >= d);
+const catOf = sv => String(sv || '').replace(/\s*\((q4 campaign|campaign[^)]*|low[^)]*|high[^)]*|peak[^)]*|season[^)]*|shoulder[^)]*|regular[^)]*|green[^)]*|w2\d|s2\d|winter[^)]*|summer[^)]*)\)/ig, '').trim();
+const MEALN = { RO: 'Room only', BB: 'Bed & breakfast', HB: 'Half board', FB: 'Full board', AI: 'All inclusive' };
+function suppKind(r) { if (r.kind) return r.kind; const t = r.service || '';
+  if (/surcharge/i.test(t)) return 'surcharge'; if (/seaplane|speedboat|transfer/i.test(t)) return /child/i.test(t) ? 'transferChild' : 'transfer';
+  if (/half board|\bHB\b/i.test(t)) return 'meal:HB'; if (/full board|\bFB\b/i.test(t)) return 'meal:FB'; if (/all inclusive|\bAI\b/i.test(t)) return 'meal:AI';
+  if (/child/i.test(t) && !/adult|12\+/i.test(t)) return 'child'; if (/extra (bed|mattress|person|adult)|adult/i.test(t)) return 'adult'; return 'other'; }
+const perPkg = r => /package/i.test(r.unit || '');
+export function stayQuote(h, q) {
+  const n = nightsOf(q.cin, q.cout); if (!n) return null; const R = Math.max(1, num(q.rooms)), A = Math.max(1, num(q.adults) || 2), C = num(q.children);
+  const dates = Array.from({ length: n }, (_, i) => dAdd(q.cin, i)); const all = h.rooms || [];
+  const base = all.filter(r => !r.extra && !/extra|supplement|surcharge/i.test(r.service || '')), sup = all.filter(r => !base.includes(r));
+  const pick = (kind, cat, d) => { const c = sup.filter(r => suppKind(r) === kind && covers(r, d || q.cin)); if (!c.length) return null; const lc = String(cat || '').toLowerCase();
+    return c.find(r => lc && String(r.service).toLowerCase().includes(lc)) || (kind === 'surcharge' ? (c.find(r => (/pool villa|private pool/i.test(cat) ? /villa/i : /bunk|dorm/i.test(cat) ? /bunk/i : /rooms/i).test(r.service)) || c[0]) : c.find(r => !/·/.test(r.service)) || c[0]); };
+  const groups = {};
+  for (const r of base) { const m = String(r.service).match(/^(\d+)-night package · (.+)$/); const xn = String(r.service).match(/^Extra night · (.+)$/); const up = /^Upgrade from/i.test(r.service);
+    if (up) continue; const cat = m ? m[2] : xn ? xn[1] : catOf(r.service); const key = cat + '|' + (r.meal || ''); const g = groups[key] = groups[key] || { cat, meal: r.meal || '', nightly: [], pkgs: [], xn: [] };
+    if (m) g.pkgs.push({ N: +m[1], r }); else if (xn) g.xn.push(r); else g.nightly.push(r); }
+  const out = [];
+  for (const g of Object.values(groups)) {
+    let room = 0, ok = true, how = '', minN = 0;
+    if (g.pkgs.length) { const cands = g.pkgs.filter(p => p.N <= n && covers(p.r, q.cin)).sort((a, b) => b.N - a.N); minN = Math.min(...g.pkgs.map(p => p.N));
+      if (!cands.length) { ok = false; how = `Minimum ${minN} nights`; } else { const p = cands[0]; room = p.r.price; how = `${p.N}-night package`;
+        for (let i = p.N; i < n; i++) { const x = g.xn.find(r => covers(r, dates[i])); if (!x) { ok = false; how = 'Extra night on request'; break; } room += x.price; } if (ok && n > p.N) how += ` + ${n - p.N} extra night${n - p.N > 1 ? 's' : ''}`; } }
+    else { for (const d of dates) { const r = g.nightly.find(x => covers(x, d)); if (!r) { ok = false; how = 'Not available on some nights'; break; } room += r.price; } if (ok) how = `${n} night${n > 1 ? 's' : ''}`; }
+    if (!ok) { out.push({ ...g, ok, how, total: 0, lines: [] }); continue; }
+    const lines = [[`${g.cat} · ${how} × ${R} room${R > 1 ? 's' : ''}`, room * R]];
+    // peak / high season surcharges, per room per night
+    let sc = 0; for (const d of dates) { const r = pick('surcharge', g.cat, d); if (r) sc += r.price; } if (sc) lines.push(['Season surcharges', sc * R]);
+    // extra adults beyond 2 per room
+    const E = Math.max(0, A - 2 * R); if (E) { if (g.pkgs.length) { const pk = g.pkgs.filter(p => p.N <= n).sort((a, b) => b.N - a.N)[0]; const ra = pick('adult', `${pk.N}-night package · ${g.cat}`); const rx = pick('adult', `Extra night · ${g.cat}`); const v = (ra ? ra.price : NaN) + (n - pk.N) * (rx ? rx.price : 0); lines.push([`Extra adult × ${E}`, isNaN(v) ? NaN : v * E]); }
+      else { let v = 0, miss = false; for (const d of dates) { const r = pick('adult', g.cat, d); if (!r) { miss = true; break; } v += r.price; } lines.push([`Extra adult / extra bed × ${E}`, miss ? NaN : v * E]); } }
+    // children
+    if (C) { const r0 = g.pkgs.length ? pick('child', `${(g.pkgs.filter(p => p.N <= n).sort((a, b) => b.N - a.N)[0] || {}).N}-night package · ${g.cat}`) : pick('child', g.cat);
+      if (!r0) lines.push([`Child × ${C} (rate on request)`, NaN]); else { const v = perPkg(r0) ? r0.price + (n - (g.pkgs.filter(p => p.N <= n).sort((a, b) => b.N - a.N)[0]?.N || n)) * ((pick('child', `Extra night · ${g.cat}`) || {}).price || 0) : /stay/i.test(r0.unit || '') ? r0.price : dates.reduce((s2, d) => s2 + ((pick('child', g.cat, d) || r0).price), 0); lines.push([`Child × ${C}${r0.price ? '' : ' (free)'}`, v * C]); } }
+    // meal plan upgrade
+    if (q.meal && q.meal !== g.meal) { const r = pick('meal:' + q.meal, g.cat); if (r) lines.push([`${MEALN[q.meal] || q.meal} supplement × ${A + C}`, r.price * n * (A + C)]); else continue; }
+    // resort transfers (Maldives)
+    const ta = pick('transfer'), tc = pick('transferChild'); if (ta) lines.push([`${/seaplane/i.test(ta.service) ? 'Return seaplane' : 'Return speedboat'} × ${A} adult${A > 1 ? 's' : ''}`, ta.price * A]); if (tc && C) lines.push([`Transfer × ${C} child${C > 1 ? 'ren' : ''}`, tc.price * C]);
+    const bad = lines.some(l => isNaN(l[1])); out.push({ ...g, meal: q.meal && pick('meal:' + q.meal, g.cat) ? q.meal : g.meal, ok: true, how, lines, total: lines.reduce((s2, l) => s2 + (isNaN(l[1]) ? 0 : l[1]), 0), bad });
+  }
+  return out.sort((a, b) => (b.ok - a.ok) || a.total - b.total);
+}
+function mealOptions(h) { const m = new Set((h.rooms || []).filter(r => !r.extra && r.meal).map(r => r.meal)); (h.rooms || []).forEach(r => { const k = suppKind(r); if (k.startsWith('meal:')) m.add(k.slice(5)); }); return ['RO', 'BB', 'HB', 'FB', 'AI'].filter(x => m.has(x)); }
+function calcCard(h, s) {
+  const q = { cin: s.cin, cout: s.cout, rooms: s.rooms || 1, adults: s.adults || s.guests || 2, children: s.children || 0, meal: s.meal || '' }; const meals = mealOptions(h);
+  const res = stayQuote(h, q); const cur = h.currency;
+  const form = `<div class="rc-form"><label>Check-in<input id="rc_cin" type="date" value="${esc(q.cin || '')}" min="${today()}"></label><label>Check-out<input id="rc_cout" type="date" value="${esc(q.cout || '')}" min="${today()}"></label><label>Rooms<input id="rc_rooms" type="number" min="1" value="${esc(q.rooms)}"></label><label>Adults<input id="rc_ad" type="number" min="1" value="${esc(q.adults)}"></label><label>Children<input id="rc_ch" type="number" min="0" value="${esc(q.children)}"></label>${meals.length > 1 ? `<label>Meal plan<select id="rc_meal"><option value="">As contracted</option>${meals.map(m => `<option value="${m}" ${m === q.meal ? 'selected' : ''}>${esc(MEALN[m] || m)}</option>`).join('')}</select></label>` : ''}<button class="btn p" data-act="rcCalc">Calculate</button></div>`;
+  const body = !res ? '<p class="note">Choose the dates to see the total for your stay.</p>' : res.map(x => `<div class="rc-row ${x.ok ? '' : 'na'}"><div><b>${esc(x.cat)}</b><div class="note">${esc(MEALN[x.meal] || x.meal || '')} · ${esc(x.how)}</div>${x.ok ? `<details><summary class="note">Price details</summary>${x.lines.map(([k, v]) => `<div class="kvrow"><span>${esc(k)}</span><b>${isNaN(v) ? 'on request' : esc(money(v, cur))}</b></div>`).join('')}</details>` : ''}</div><div class="rc-tot">${x.ok ? `<b>${esc(money(x.total, cur))}</b><span class="note">${x.bad ? 'some items on request' : 'total for your stay'}</span><button class="btn s p" data-act="hsReq" data-id="${esc(h.id)}" data-k="${(h.rooms || []).findIndex(r => catOf(r.service) === x.cat || String(r.service).endsWith(x.cat))}">Request</button>` : '<span class="note">Not available</span>'}</div></div>`).join('');
+  return `<div class="card" id="rcCard"><h2>Price for your stay <span class="sub">extra adults, children, season surcharges${meals.length > 1 ? ', meal plans' : ''} and transfers added automatically</span></h2>${form}<div class="rc-list">${body}</div></div>`;
+}
+
 P.hotel = { title: 'Hotel', render(id) {
   const h = hotels().find(x => x.id === id); if (!h) return '<div class="empty">This hotel is not available. <a href="#/hotels">Back to hotels</a></div>';
   const s = hs(); remember(h, s); const n = nightsOf(s.cin, s.cout), rooms = Math.max(1, num(s.rooms));
@@ -164,6 +218,7 @@ P.hotel = { title: 'Hotel', render(id) {
   <div class="rh-cols"><div class="card"><h2>About the hotel</h2><p style="margin:0;white-space:pre-line">${esc(h.description || 'Details coming soon.')}</p>${(h.amenities || []).length ? `<h2 style="margin-top:16px">Amenities</h2><div class="rh-amen big">${h.amenities.map(x => `<span>${esc(x)}</span>`).join('')}</div>` : ''}</div>
   <div class="card rh-mapbox"><h2>Location</h2><iframe title="Map of ${esc(h.name)}" src="${esc(mapSrc(mapQ(h)))}" loading="lazy" referrerpolicy="no-referrer-when-downgrade"></iframe></div></div>
   <div class="card rh-dates"><div><span class="note">Check-in</span><b>${s.cin ? nice(s.cin) : '—'}</b></div><div><span class="note">Check-out</span><b>${s.cout ? nice(s.cout) : '—'}</b></div><div><span class="note">Rooms</span><b>${rooms}</b></div><div><span class="note">Guests</span><b>${num(s.guests) || 2}</b></div><button class="btn" data-act="rhEdit">Change</button></div>
+  ${calcCard(h, s)}
   <div class="card" id="rhRooms"><h2>Available rooms <span class="sub">${n ? `for ${n} night${n > 1 ? 's' : ''}, ${rooms} room${rooms > 1 ? 's' : ''}` : 'add dates to see the total'}</span></h2>
   <div class="rh-rooms"><table><thead><tr><th>Room</th><th>Meals</th><th>Cancellation</th><th class="num">Your price</th><th></th></tr></thead><tbody>${rs.map(row).join('') || '<tr><td colspan="5" class="empty">No rates for these dates. Send us a request and we will check.</td></tr>'}</tbody></table></div>
   ${sups.length ? `<h2 style="margin-top:16px">Supplements <span class="sub">added to the room price</span></h2><div class="rh-rooms"><table><thead><tr><th>Supplement</th><th>Dates</th><th class="num">Your price</th></tr></thead><tbody>${sups.map(({ r }) => `<tr><td data-l="Supplement"><b>${esc(r.service)}</b></td><td data-l="Dates" class="note">${esc(r.validFrom || '')} → ${esc(r.validTo || '')}</td><td data-l="Your price" class="num"><b>${esc(money(r.price, h.currency))}</b><div class="note">${esc(r.unit || '')}</div></td></tr>`).join('')}</tbody></table></div>` : ''}
@@ -172,6 +227,7 @@ P.hotel = { title: 'Hotel', render(id) {
 
 /* ---------- actions ---------- */
 export const RH_A = {
+  rcCalc() { const s = hs(); const v = k => $('#' + k)?.value ?? ''; Object.assign(s, { cin: v('rc_cin'), cout: v('rc_cout'), rooms: v('rc_rooms') || 1, adults: v('rc_ad') || 2, children: v('rc_ch') || 0, meal: v('rc_meal') }); s.guests = num(s.adults) + num(s.children); if (s.cin && s.cout && s.cout <= s.cin) { toast('Check-out must be after check-in'); return; } redraw(); setTimeout(() => $('#rcCard')?.scrollIntoView({ block: 'start' }), 50); },
   rhTab(id) { UI.rhTab = id; redraw(); },
   rbCountry(_, el) { const s = hs(); s.country = el.value; s.area = ''; redraw(); },
   rhSearch() { const s = hs(); const v = k => $('#' + k)?.value ?? ''; const tab = UI.rhTab || 'package'; const c = v('rb_country'), ar = v('rb_area');

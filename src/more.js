@@ -67,7 +67,7 @@ const SUPP = /extra (bed|mattress|person|adult|child)|child (bed|supplement|shar
 export function buildPortal(kitT) {
   const pc = portal().currency || 'USD', fx = cfg().fx || {};
   const conv = (v, c) => { if (!c || c === pc) return v; const a = num(fx[c]), b = num(fx[pc]); return a && b ? v * a / b : NaN; };
-  const rates = S.rates.filter(x => x.approved !== false && num(x.cost) && (!x.validTo || x.validTo >= today()));
+  const rates = S.rates.filter(x => x.approved !== false && (num(x.cost) || x.supplement) && (!x.validTo || x.validTo >= today()));
   const hotels = {}, tours = {}; let skipped = 0;
   const supOf = x => S.suppliers.find(s => s.id === x.supplierId) || S.suppliers.find(s => (s.name || '').toLowerCase() === (x.supplier || '').toLowerCase()) || {};
   for (const x of rates) {
@@ -78,7 +78,7 @@ export function buildPortal(kitT) {
   const out = {};
   for (const t of tiers()) {
     const price = x => Math.ceil(num(x.markup) ? conv(num(x.cost) + num(x.markup), x.currency) : applyMk(t, x.type, conv(num(x.cost), x.currency)));
-    for (const [k, h] of Object.entries(hotels)) { const { rates: rs, ...rest } = h; out[`${t.id}_h_${slug(k)}`] = { ...rest, tier: t.id, currency: pc, rooms: rs.map(x => ({ cancel: x.cancel || rest.cancelDef || '', freeDays: num(x.freeDays) || num(rest.freeDaysDef) || 0, service: x.service || '', meal: x.meal || '', validFrom: x.validFrom || '', validTo: x.validTo || '', price: price(x), unit: x.unit || '', notes: x.agentNote || '', extra: !!x.supplement || SUPP.test(x.service || '') })).sort((a, b) => (a.extra - b.extra) || a.price - b.price) }; }
+    for (const [k, h] of Object.entries(hotels)) { const { rates: rs, ...rest } = h; out[`${t.id}_h_${slug(k)}`] = { ...rest, tier: t.id, currency: pc, rooms: rs.map(x => ({ cancel: x.cancel || rest.cancelDef || '', freeDays: num(x.freeDays) || num(rest.freeDaysDef) || 0, service: x.service || '', meal: x.meal || '', validFrom: x.validFrom || '', validTo: x.validTo || '', price: price(x), unit: x.unit || '', notes: x.agentNote || '', extra: !!x.supplement || SUPP.test(x.service || ''), kind: x.suppKind || '' })).sort((a, b) => (a.extra - b.extra) || a.price - b.price) }; }
     for (const [k, g] of Object.entries(tours)) { const { rates: rs, ...rest } = g; out[`${t.id}_t_${slug(k)}`] = { ...rest, tier: t.id, currency: pc, items: rs.map(x => ({ service: x.service || '', type: x.type || '', kind: x.kind || x.type || '', city: x.city || '', from: x.from || '', to: x.to || '', vehicle: x.vehicle || '', pax: num(x.pax) || '', bags: num(x.bags) || '', validFrom: x.validFrom || '', validTo: x.validTo || '', price: price(x), unit: x.unit || '', notes: x.agentNote || '' })).sort((a, b) => a.service.localeCompare(b.service)) }; }
   }
   if (kitT) { const k = parseKitFn(kitT); const kc = k.currency || 'USD';
