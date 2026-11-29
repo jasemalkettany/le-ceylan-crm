@@ -77,7 +77,7 @@ const MODS_STAFF = [
 ];
 const HR_ONLY = ['employees', 'employee', 'expiries'];
 const MODS_AGENT = [
-  { k: 'home', label: 'Destinations', icon: 'dashboard', items: [['home', 'Deals & destinations'], ['dest/Sri%20Lanka', 'Sri Lanka'], ['dest/Indonesia', 'Indonesia'], ['dest/Maldives', 'Maldives'], ['dest/Thailand', 'Thailand'], ['dest/Malaysia', 'Malaysia'], ['dest/UAE', 'UAE'], ['slbuild', 'Build a Sri Lanka package']] },
+  { k: 'home', label: 'Main page', icon: 'dashboard', items: [['home', 'Main page'], ['dest/Sri%20Lanka', 'Sri Lanka'], ['dest/Indonesia', 'Indonesia'], ['dest/Maldives', 'Maldives'], ['dest/Thailand', 'Thailand'], ['dest/Malaysia', 'Malaysia'], ['dest/UAE', 'UAE'], ['slbuild', 'Build a Sri Lanka package']] },
   { k: 'hotels', label: 'Hotels', icon: 'hotelRates', items: [['hotels', 'Hotel search']] },
   { k: 'tours', label: 'Tours', icon: 'bookings', items: [['tours', 'Tours & transfers']] },
   { k: 'itineraries', label: 'Itineraries', icon: 'itineraries', items: [['itineraries', 'Ready-made itineraries']] },
@@ -155,7 +155,7 @@ function drawNav(routeKey) {
 /* agent portal breadcrumb with a back button: Destinations › Indonesia › Bali › Hotels */
 const COUNTRY_OF = { Bali: 'Indonesia', Jakarta: 'Indonesia', Puncak: 'Indonesia', Bandung: 'Indonesia', Yogyakarta: 'Indonesia', Lombok: 'Indonesia', 'Gili Islands': 'Indonesia', 'Labuan Bajo': 'Indonesia' };
 function agentCrumb(name, id) {
-  const link = (h, l) => `<a href="#/${h}">${esc(l)}</a>`; const parts = [link('home', 'Destinations')];
+  const link = (h, l) => `<a href="#/${h}">${esc(l)}</a>`; const parts = [link('home', 'Main page')];
   const country = d => COUNTRY_OF[d] || d; const addDest = (d, area) => { if (!d) return; const c = country(d); parts.push(link('dest/' + encodeURIComponent(c), c)); if (area && area !== c) parts.push(`<span>${esc(area)}</span>`); else if (c !== d) parts.push(`<span>${esc(d)}</span>`); };
   const it = x => (S.itineraries || []).find(i => i.id === x), of = x => (S.offers || []).find(o => o.id === x), ho = x => (S.portal || []).find(h => h.id === x);
   if (name === 'dest') { const d = decodeURIComponent(id || ''); parts.push(`<span>${esc(country(d))}</span>`); if (country(d) !== d) parts.push(`<span>${esc(d)}</span>`); }
