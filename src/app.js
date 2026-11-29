@@ -31,12 +31,12 @@ function bridgeLogin(email, password) {
     const done = (fn, v) => { window.removeEventListener('message', on); clearTimeout(t); fr.remove(); fn(v); };
     const on = e => { if (e.origin !== origin || !e.data) return;
       if (e.data.type === 'lc-bridge-ready' && !sent) { sent = true; fr.contentWindow.postMessage({ type: 'lc-login', email, password }, origin); }
-      if (e.data.type === 'lc-login-result') e.data.ok ? done(ok) : done(bad, { code: e.data.code }); };
+      if (e.data.type === 'lc-login-result') e.data.ok ? done(ok, e.data.role || '') : done(bad, { code: e.data.code }); };
     const t = setTimeout(() => done(bad, { code: 'timeout' }), 25000);
     window.addEventListener('message', on); document.body.appendChild(fr);
   });
 }
-async function publicOrLogin(msg) { if (ON_CRM) { loginView(msg); return; } if (msg) { loginView(msg); return; } root.innerHTML = '<div class="boot">Loading…</div>'; try { root.innerHTML = await publicHome(); } catch (e) { loginView(); } }
+async function publicOrLogin(msg) { if (ON_CRM || ON_AGENTS) { loginView(msg); return; } if (msg) { loginView(msg); return; } root.innerHTML = '<div class="boot">Loading…</div>'; try { root.innerHTML = await publicHome(); } catch (e) { loginView(); } }
 const DEMO_AGENT = { id: '_demo', name: 'Demo agency (sample)', country: 'United Arab Emirates', currency: 'AED', tier: 'A', creditLimit: 50000, wallet: 5000 };
 Object.assign(MORE_A, AGENT_A, STUDIO_A, RH_A, CT_A, VISA_A, BOOKS_A, {
   previewAgent() { const list = [...S.agents.filter(a => a.type !== 'Direct customer'), DEMO_AGENT];
@@ -92,6 +92,13 @@ const EDIT_NAV = { contract: 'contracts', employee: 'employees', dayplan: 'daypl
 
 /* ---------- auth ---------- */
 function loginView(msg = '') {
+  if (ON_AGENTS) { root.innerHTML = `<div class="login"><div class="login-l"><div class="brand"><img src="logo.png" alt="Le Ceylan Destinations" class="lclogo"></div><form id="loginForm" method="post" action="#" autocomplete="on"><h1>Agent portal</h1><p class="lead">Sign in for net rates, packages, quotations and your bookings.</p>
+  <label>Email<input name="email" type="email" autocomplete="username" required></label><label>Password<input name="password" type="password" autocomplete="current-password" required></label>
+  <div class="err" id="loginErr">${esc(msg)}</div><button class="btn p big" type="submit">Sign in →</button><button class="link" type="button" data-act="forgot" style="justify-self:end">Forgot password?</button>
+  <p class="note" style="border-top:1px solid var(--line);padding-top:14px;margin-top:6px">New agency? <a href="https://www.leceylan.ae/#/register">Register here</a> · <a href="https://www.leceylan.ae/">www.leceylan.ae</a></p></form></div>
+  <div class="login-r"><h2>Your Le Ceylan<br><span>agent portal.</span></h2><p>Sri Lanka, Bali, Maldives, Thailand, Malaysia and UAE, at your net rates.</p>
+  <ul><li><b>Hotels and packages</b><span>Live prices in your currency.</span></li><li><b>Quotations and tour requests</b><span>Send a request and track the reply.</span></li><li><b>Your bookings</b><span>Vouchers, invoices and statements in one place.</span></li></ul>
+  <div class="dests">${DEST.slice(0, 8).map(d => `<span>${esc(d)}</span>`).join('')}</div></div></div>`; return; }
   root.innerHTML = `<div class="login"><div class="login-l"><div class="brand"><img src="logo.png" alt="Le Ceylan Destinations" class="lclogo"></div><form id="loginForm" method="post" action="#" autocomplete="on"><h1>Welcome back.</h1><p class="lead">Sign in to your travel workspace.</p>
   <label>Email<input name="email" type="email" autocomplete="username" required></label><label>Password<input name="password" type="password" autocomplete="current-password" required></label>
   <div class="err" id="loginErr">${esc(msg)}</div><button class="btn p big" type="submit">Sign in →</button><button class="link" type="button" data-act="forgot" style="justify-self:end">Forgot password?</button>
@@ -112,6 +119,7 @@ finishEmailLink().catch(() => {}).finally(() => onAuthStateChanged(auth, async u
     S.me = { id: s.id, ...s.data() };
     if (S.me.active === false) { await signOut(auth); loginView('This login is suspended.'); return; }
   } catch (e) { console.error(e); await signOut(auth); loginView('Could not open your workspace: ' + (e.code || e.message)); return; }
+  if (CRM_LIVE && ON_OWN && isStaff() && ON_AGENTS) { await signOut(auth); loginView('This is a Le Ceylan team login. Please use crm.leceylan.ae.'); return; }
   if (CRM_LIVE && ON_OWN && isStaff() && !ON_CRM) { location.href = CRM_URL; return; }
   if (ON_OWN && !isStaff() && (ON_CRM || (AGENTS_LIVE && !ON_AGENTS))) { await signOut(auth); location.href = AGENT_URL; return; }
   const open = () => { shell(); startData(onData); if (isStaff()) startChat(onChat);
@@ -519,7 +527,10 @@ document.addEventListener('keydown', e => { if (e.key === 'Escape') closeModal()
 document.addEventListener('submit', async e => {
   e.preventDefault(); const f = e.target; const fd = Object.fromEntries(new FormData(f));
   if (f.id === 'enqForm') { STUDIO_A.siteEnq(f); return; }
-  if (f.id === 'loginForm' && VIA_BRIDGE) { $('#loginErr').textContent = 'Signing in…'; try { await bridgeLogin(fd.email.trim(), fd.password); savePassword(fd.email.trim(), fd.password); location.href = AGENT_URL; } catch (x) { $('#loginErr').textContent = /invalid|wrong|not-found/.test(x.code || '') ? 'Email or password is not right.' : 'Could not sign in: ' + (x.code || x.message); } return; }
+  if (f.id === 'loginForm' && VIA_BRIDGE) { $('#loginErr').textContent = 'Signing in…'; try { const role = await bridgeLogin(fd.email.trim(), fd.password);
+      if (role === 'none') { $('#loginErr').textContent = 'This login is not set up yet. Please contact Le Ceylan.'; return; }
+      if (role && role !== 'agent') { $('#loginErr').innerHTML = 'This is a Le Ceylan team login. Please sign in at <a href="' + CRM_URL + '">crm.leceylan.ae</a>.'; return; }
+      savePassword(fd.email.trim(), fd.password); location.href = AGENT_URL; } catch (x) { $('#loginErr').textContent = /invalid|wrong|not-found/.test(x.code || '') ? 'Email or password is not right.' : 'Could not sign in: ' + (x.code || x.message); } return; }
   if (f.id === 'loginForm') { $('#loginErr').textContent = ''; try { await signInWithEmailAndPassword(auth, fd.email.trim(), fd.password); savePassword(fd.email.trim(), fd.password); } catch (x) { $('#loginErr').textContent = /invalid|wrong|not-found/.test(x.code || '') ? 'Email or password is not right.' : 'Could not sign in: ' + (x.code || x.message); } return; }
   if (f.id === 'newLogin') {
     const data = Object.fromEntries([...f.querySelectorAll('[data-f]')].map(el => [el.dataset.f, el.value.trim()]));
