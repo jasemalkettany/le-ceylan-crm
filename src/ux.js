@@ -39,7 +39,28 @@ function open(el) { field = el; hi = 0; if (!pop) { pop = document.createElement
 function close() { if (pop) pop.hidden = true; if (field) field.setAttribute('aria-expanded', 'false'); field = null; }
 function choose(name) { const el = field; if (!el) return; el.value = name; el.dispatchEvent(new Event('input', { bubbles: true })); el.dispatchEvent(new Event('change', { bubbles: true })); showFlag(el); close(); }
 function showFlag(el) { const code = countryCode(el.value); el.style.backgroundImage = code ? `url(https://flagcdn.com/w40/${code}.png)` : ''; el.classList.toggle('hasflag', !!code); }
+/* ---------- city list follows the country; phone numbers get the dialling code and are checked per country ---------- */
+const scopeOf = el => el.closest('.card, form, .modal, .grid') || document;
+const countryNear = el => { const sc = scopeOf(el); const c = [...sc.querySelectorAll(SEL)].find(x => !/nationality/i.test(x.dataset.f || x.name || x.dataset.path || '') && countryCode(x.value)) || [...sc.querySelectorAll(SEL)].find(x => countryCode(x.value)); return c ? countryCode(c.value).toUpperCase() : ''; };
+const CITY_SEL = 'input[data-f="city"], input[name="city"], input[data-path$=".city"], input[data-city]';
+const cityCache = {};
+async function cityList(el) { const cc = countryNear(el); if (!cc) return; const id = 'cl_' + cc; el.setAttribute('list', id); if (document.getElementById(id)) return;
+  try { const data = cityCache[cc] || (cityCache[cc] = await (await fetch('/cities/' + cc + '.json')).json()); const dl = document.createElement('datalist'); dl.id = id;
+    const seen = new Set(); for (const [st, arr] of Object.entries(data)) for (const c of arr) { if (seen.has(c)) continue; seen.add(c); const o = document.createElement('option'); o.value = c; if (st) o.label = st; dl.appendChild(o); }
+    document.body.appendChild(dl); } catch (e) { } }
+const PHONE_SEL = 'input[type="tel"], input[data-f="phone"], input[data-f="mobile"], input[data-f="mobile2"], input[data-f="landline"], input[data-f="whatsapp"], input[name="phone"], input[data-path$=".phone"], input[data-path$=".whatsapp"]';
+let LPN = null; const lpn = async () => LPN || (LPN = await import('libphonenumber-js/max'));
+async function phoneFocus(el) { if (el.value.trim()) return; const cc = countryNear(el); if (!cc) return; try { const { getCountryCallingCode } = await lpn(); el.value = '+' + getCountryCallingCode(cc) + ' '; } catch (e) { } }
+async function phoneCheck(el) { const v = el.value.trim(); const msg = el.parentElement.querySelector('.phmsg'); const say = t => { let m = msg; if (!m) { m = document.createElement('div'); m.className = 'phmsg'; el.insertAdjacentElement('afterend', m); } m.textContent = t; };
+  el.classList.remove('ph-bad'); if (msg) msg.textContent = '';
+  if (!v || /^\+\d{1,4}$/.test(v)) { if (/^\+\d{1,4}$/.test(v)) el.value = ''; return; }
+  try { const { parsePhoneNumberFromString } = await lpn(); const cc = countryNear(el); const p = parsePhoneNumberFromString(v, cc || undefined);
+    if (!p || !p.isValid()) { const name = (COUNTRIES.find(c => c.code === (p?.country || cc || '').toLowerCase()) || {}).name; el.classList.add('ph-bad'); say(`Invalid ${name ? name + ' ' : ''}number. Please enter a valid telephone number with its country code.`); return; }
+    el.value = p.formatInternational(); el.dataset.e164 = p.number; el.dispatchEvent(new Event('input', { bubbles: true })); } catch (e) { } }
+export const badPhones = () => document.querySelectorAll('#main .ph-bad').length;
 export function initPickers() {
+  document.addEventListener('focusin', e => { const c = e.target.closest?.(CITY_SEL); if (c) cityList(c); const p = e.target.closest?.(PHONE_SEL); if (p) phoneFocus(p); });
+  document.addEventListener('focusout', e => { const p = e.target.closest?.(PHONE_SEL); if (p) phoneCheck(p); });
   document.addEventListener('focusin', e => { const el = e.target.closest?.(SEL); if (el) open(el); else if (!e.target.closest?.('.cpick')) close(); });
   document.addEventListener('input', e => { if (e.target === field) { hi = 0; draw(); showFlag(field); } });
   document.addEventListener('keydown', e => {

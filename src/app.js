@@ -1,7 +1,7 @@
 import { auth, db, doc, getDoc, setDoc, writeBatch, collection, onAuthStateChanged, signInWithEmailAndPassword, signOut, sendPasswordResetEmail, createLogin } from './fb.js';
 import { uploadPhotos, hydratePhotos, programText } from './core.js';
 import { S, UI, $, esc, num, fmt, today, addDays, toast, clone, cfg, coById, agentName, supName, isStaff, isAdmin, curCo, totals, flatLines, save, remove, nextNo, savePortalCopy, startData, stopAll,
-  openModal, closeModal, confirmBtn, download, csv, LINE_TYPES, DEST, CURS, tagFor, destsOk, destCur, dailyFx, tourNo, opCompanyFor, icAmount } from './core.js';
+  openModal, closeModal, confirmBtn, download, csv, LINE_TYPES, DEST, CURS, tagFor, destsOk, destCur, dailyFx, tourNo, opCompanyFor, icAmount, countryCur } from './core.js';
 import { V, EDIT, ratePicker, calcText, crumbs, DEFAULT_TERMS, DEFAULT_INC, DEFAULT_EXC } from './staff.js';
 import { RATE_COLS, RATE_PAGES, accessFields, ROLE_PRESETS, SHEET_COLS, dayPicker } from './admin.js';
 import { P } from './portal.js';
@@ -12,7 +12,7 @@ import { VISA_A } from './visa.js';
 import { BOOKS_A } from './books.js';
 import { securityGate, finishEmailLink, savePassword } from './security.js';
 import { CT_A, blankContract, ctAllowed } from './contracts.js';
-import { startIdle, stopIdle, initPickers } from './ux.js';
+import { startIdle, stopIdle, initPickers, badPhones } from './ux.js';
 import { STUDIO_A, publicView, importContacts, publicHome } from './studio.js';
 const HOST = location.hostname; const ON_CRM = /^crm\./.test(HOST); const ON_OWN = /leceylan\.ae$/.test(HOST);
 const CRM_LIVE = true; // switch on once crm.leceylan.ae is served
@@ -211,6 +211,8 @@ document.addEventListener('change', e => {
   store(el); markDirty();
   // suppliers and rates: the currency follows the destination (and type) until someone picks one by hand
   const fk = el.dataset.f || el.dataset.path || '';
+  if (UI.edit.kind === 'agent' && fk === 'country' && !UI.edit.rec.id && !UI.edit.curSet) { UI.edit.rec.currency = countryCur(UI.edit.rec.country); render(); return; }
+  if (UI.edit.kind === 'agent' && fk === 'currency') UI.edit.curSet = true;
   if (['supplier', 'rate'].includes(UI.edit.kind)) { const r = UI.edit.rec; if (fk === 'currency') UI.edit.curSet = true; else if ((fk === 'destination' || fk === 'type') && !UI.edit.curSet) { r.currency = destCur(r.destination, r.type); render(); return; } }
   if (el.tagName === 'SELECT' && /(^currency$|\.currency$|^markupMethod$|\.method$)/.test(fk)) render(); else refreshCalcs();
 });
@@ -445,7 +447,9 @@ Object.assign(A, {
     Object.assign(r.cancel, { decision: yes, decidedBy: S.user.uid, decidedAt: new Date().toISOString(), note }); r.status = yes === 'yes' ? 'Cancelled' : (r.cancel.prev || 'Under process');
     const id = await save('bookings', r); if (id) { await savePortalCopy(r); toast(yes === 'yes' ? 'Booking cancelled' : 'Cancellation rejected'); render(); } },
   async saveBooking() { if ((UI.edit.rec.program || []).length) UI.edit.rec.itinerary = programText(UI.edit.rec); const id = await save('bookings', UI.edit.rec); if (id) { await savePortalCopy(UI.edit.rec); render(); } },
-  async saveSimple(col) { if (!UI.edit.rec.name) { toast('Name is needed'); return; } const id = await save(col, UI.edit.rec); if (id) location.hash = '#/' + col; },
+  async saveSimple(col) { if (!UI.edit.rec.name) { toast('Name is needed'); return; } if (badPhones()) { toast('Please correct the phone number marked in red'); return; }
+    if (col === 'agents' && !UI.edit.rec.code) UI.edit.rec.code = 'AGT-' + String(await nextNo('agentNo', '', 0)).padStart(6, '0');
+    const id = await save(col, UI.edit.rec); if (id) location.hash = '#/' + col; },
   async delRec(col, btn) { if (!confirmBtn(btn, 'Click again to delete')) return; const id = UI.edit.rec.id; if (await remove(col, id)) { if (col === 'bookings') remove('portalBookings', id); location.hash = '#/' + col; } },
   async saveRate() { const r = UI.edit.rec; if (!r.supplier || !r.service) { toast('Supplier and service are needed'); return; } const s = S.suppliers.find(x => (x.name || '').toLowerCase() === r.supplier.toLowerCase()); if (s) r.supplierId = s.id; else { const sid = await save('suppliers', { name: r.supplier, type: r.type === 'Hotel' ? 'Hotel' : 'Other', destination: r.destination, currency: r.currency }, { silent: true }); r.supplierId = sid; } r.cost = num(r.cost); if (await save('rates', r)) location.hash = '#/' + (UI.ratePage || 'hotelRates'); },
   rateTemplate() { download('rates-template.csv', csv([RATE_COLS, ['Hotel', 'Sri Lanka', 'Kandy', 'Earl\'s Regency', 'Deluxe Room', 'BB', '2026-11-01', '2027-04-30', '120', 'USD', 'per room per night', 'Extra bed USD 35'], ['Transfer', 'Sri Lanka', 'Colombo', 'Island Cabs', 'Airport to Negombo - car', '', '2026-11-01', '2027-10-31', '25', 'USD', 'per car', ''], ['Activity', 'Bali', 'Ubud', 'Bali Swing', 'Swing with lunch', '', '2026-11-01', '2027-10-31', '450000', 'IDR', 'per person', '']])); },

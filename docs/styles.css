@@ -451,3 +451,5 @@ h1.rot{position:relative;min-height:2.6em}h1.rot span{position:absolute;left:0;t
 @media (max-width:860px){.s-about2,.s-mvg,.s-foot2{grid-template-columns:1fr}.td .s-top{flex-direction:column;gap:6px}.td .s-hdr nav{display:none}}
 .s-offices{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;max-width:1150px;margin:0 auto}.s-off{background:#fff;border-radius:16px;padding:20px;box-shadow:0 8px 24px rgba(20,40,60,.06);display:flex;flex-direction:column;gap:6px}.s-off b{color:#2C5C82;font-size:17px}.s-off p{margin:0;color:#56606a;font-size:14px}.s-off a{color:#3C79A9;font-weight:600}.s-off .wa{display:inline-flex;align-items:center;gap:6px;color:#1E7A55}.s-off .wa svg{width:16px;height:16px}
 @media (max-width:860px){.s-offices{grid-template-columns:1fr}}
+.ph-bad{border-color:var(--red)!important;background:#fff6f6}.phmsg{color:var(--red);font-size:12px;margin-top:3px}
+.mkpair{display:flex;gap:4px}.mkpair input{flex:1;min-width:0}.mkpair select{width:auto}

@@ -3,7 +3,7 @@ import { auth, db, doc, getDoc, setDoc, deleteDoc, collection, onSnapshot, query
 export const $ = s => document.querySelector(s);
 export const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 export const num = v => { const n = parseFloat(v); return isFinite(n) ? n : 0; };
-export const fmt = (v, c) => { const n = num(v); const d = (c === 'IDR' || c === 'LKR') ? 0 : 2; return (c ? c + ' ' : '') + n.toLocaleString('en-US', { minimumFractionDigits: d, maximumFractionDigits: d }); };
+export const fmt = (v, c) => { const n = num(v); const d = c ? curDec(c) : 2; return (c ? c + ' ' : '') + n.toLocaleString('en-US', { minimumFractionDigits: d, maximumFractionDigits: d }); };
 export const today = () => new Date().toISOString().slice(0, 10);
 export const addDays = (d, n) => { if (!d) return ''; const t = new Date(d + 'T00:00:00Z'); t.setUTCDate(t.getUTCDate() + num(n)); return t.toISOString().slice(0, 10); };
 export const toast = m => { const t = $('#toast'); t.textContent = m; t.style.display = 'block'; clearTimeout(t._h); t._h = setTimeout(() => t.style.display = 'none', 2800); };
@@ -12,10 +12,18 @@ export const clone = o => JSON.parse(JSON.stringify(o ?? null));
 export const LINE_TYPES = ['Hotel', 'Transfer', 'Tour', 'Activity', 'Guide', 'Meals', 'Entrance', 'Visa', 'Flight', 'Other'];
 export const MEALS = ['RO', 'BB', 'HB', 'FB', 'AI'];
 export const DEST = ['Sri Lanka', 'Maldives', 'Bali', 'Indonesia', 'Thailand', 'Malaysia', 'China', 'Seychelles', 'Singapore', 'UAE', 'Turkey', 'Lebanon', 'Philippines', 'Other'];
-export const CURS = ['AED', 'USD', 'EUR', 'IDR', 'LKR', 'MVR', 'THB', 'MYR', 'CNY', 'SAR', 'PHP', 'SCR', 'SGD', 'TRY', 'GBP'];
+// the currencies we use most come first, then every current ISO 4217 currency
+export const CURS_MAIN = ['AED', 'USD', 'EUR', 'IDR', 'LKR', 'MVR', 'THB', 'MYR', 'CNY', 'SAR', 'PHP', 'SCR', 'SGD', 'TRY', 'GBP', 'QAR', 'KWD', 'BHD', 'OMR', 'JOD', 'LBP', 'JPY', 'INR', 'EGP', 'AUD', 'CAD', 'CHF', 'VND', 'KRW'];
+export const CURS = [...CURS_MAIN, ...['AFN', 'ALL', 'AMD', 'AOA', 'ARS', 'AWG', 'AZN', 'BAM', 'BBD', 'BDT', 'BIF', 'BMD', 'BND', 'BOB', 'BRL', 'BSD', 'BTN', 'BWP', 'BYN', 'BZD', 'CDF', 'CLP', 'COP', 'CRC', 'CUP', 'CVE', 'CZK', 'DJF', 'DKK', 'DOP', 'DZD', 'ERN', 'ETB', 'FJD', 'FKP', 'GEL', 'GHS', 'GIP', 'GMD', 'GNF', 'GTQ', 'GYD', 'HKD', 'HNL', 'HTG', 'HUF', 'ILS', 'IQD', 'IRR', 'ISK', 'JMD', 'KES', 'KGS', 'KHR', 'KMF', 'KPW', 'KYD', 'KZT', 'LAK', 'LRD', 'LSL', 'LYD', 'MAD', 'MDL', 'MGA', 'MKD', 'MMK', 'MNT', 'MOP', 'MRU', 'MUR', 'MWK', 'MXN', 'MZN', 'NAD', 'NGN', 'NIO', 'NOK', 'NPR', 'NZD', 'PAB', 'PEN', 'PGK', 'PKR', 'PLN', 'PYG', 'RON', 'RSD', 'RUB', 'RWF', 'SBD', 'SDG', 'SEK', 'SHP', 'SLE', 'SOS', 'SRD', 'SSP', 'STN', 'SYP', 'SZL', 'TJS', 'TMT', 'TND', 'TOP', 'TTD', 'TWD', 'TZS', 'UAH', 'UGX', 'UYU', 'UZS', 'VES', 'VUV', 'WST', 'XAD', 'XAF', 'XCD', 'XCG', 'XOF', 'XPF', 'YER', 'ZAR', 'ZMW', 'ZWG']];
+// decimals per currency (JPY 0, KWD 3 ...), IDR and LKR shown without cents
+const DEC = {}; export const curDec = c => { if (c === 'IDR' || c === 'LKR') return 0; if (DEC[c] === undefined) { try { DEC[c] = new Intl.NumberFormat('en', { style: 'currency', currency: c }).resolvedOptions().maximumFractionDigits; } catch (e) { DEC[c] = 2; } } return DEC[c]; };
 // the currency suppliers charge in: hotels in local money in Indonesia, Thailand, China and Malaysia; Seychelles in euro;
 // UAE in dirhams; Maldives and Sri Lanka hotels in US dollars; Sri Lanka local services (transport, guides, activities) in rupees
 export const DEST_CUR = { Bali: 'IDR', Indonesia: 'IDR', Thailand: 'THB', China: 'CNY', Malaysia: 'MYR', Seychelles: 'EUR', UAE: 'AED', Maldives: 'USD', 'Sri Lanka': 'USD', Turkey: 'EUR', Philippines: 'PHP', Singapore: 'SGD' };
+// suggested billing currency from the agent's country (Lebanon in US dollars)
+const CTRY_CUR = { 'united arab emirates': 'AED', 'saudi arabia': 'SAR', qatar: 'QAR', kuwait: 'KWD', bahrain: 'BHD', oman: 'OMR', jordan: 'JOD', lebanon: 'USD', 'sri lanka': 'LKR', indonesia: 'IDR', china: 'CNY', japan: 'JPY', india: 'INR', 'united kingdom': 'GBP', malaysia: 'MYR', thailand: 'THB', singapore: 'SGD', egypt: 'EGP', iraq: 'USD', turkey: 'TRY', 'turkiye': 'TRY', philippines: 'PHP', maldives: 'USD', 'united states': 'USD', switzerland: 'CHF', australia: 'AUD', canada: 'CAD' };
+const EURO = /^(germany|france|italy|spain|portugal|netherlands|belgium|austria|ireland|greece|finland|cyprus|malta|luxembourg|slovakia|slovenia|estonia|latvia|lithuania|croatia)$/i;
+export const countryCur = c => { const k = String(c || '').trim().toLowerCase(); return CTRY_CUR[k] || (EURO.test(k) ? 'EUR' : 'USD'); };
 export const destCur = (dest, type) => dest === 'Sri Lanka' && type && type !== 'Hotel' ? 'LKR' : DEST_CUR[dest] || 'USD';
 export const STAFF_ROLES = ['admin', 'manager', 'salesmgr', 'salesexec', 'operations', 'accountant', 'dataentry', 'staff'];
 export const ROLES = [['admin', 'Admin'], ['manager', 'Manager'], ['salesmgr', 'Sales Manager'], ['salesexec', 'Sales Executive'], ['operations', 'Operations'], ['accountant', 'Accountant'], ['dataentry', 'Data Entry']];

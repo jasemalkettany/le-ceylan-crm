@@ -31,7 +31,9 @@ service cloud.firestore {
 
     match /agents/{id} {
       allow read: if isStaff() || (isAgent() && myAgent() == id);
-      allow write: if can('sales') || can('finance');
+      allow create, delete: if can('sales') || can('finance');
+      // the billing currency is locked once set; only the admin can correct it
+      allow update: if (can('sales') || can('finance')) && (isAdmin() || resource.data.get('currency', '') == '' || request.resource.data.get('currency', '') == resource.data.get('currency', ''));
     }
 
     // portal content: agents see published items only
