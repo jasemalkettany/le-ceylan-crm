@@ -205,33 +205,59 @@ export function routeChecks(k, nights) {
   for (let i = 1; i < st.length; i++) { const km = kmBetween(k, st[i - 1].area, st[i].area); if (!km) out.push({ t: 'acc', m: `Driving distance ${st[i - 1].area} → ${st[i].area} is not set yet. We will confirm it.` }); else { const h = hoursBetween(k, st[i - 1].area, st[i].area); if (km >= num(k.warnKm || 180) || h >= 5) out.push({ t: 'acc', m: `${st[i].area} is about ${fmtHrs(h)} (${km} km on ${ROAD_NAME[roadOf(k, st[i - 1].area, st[i].area)]}) from ${st[i - 1].area}. Consider a stop in between.` }); } }
   return out;
 }
+/* rooms: the agent sets how many rooms; adults are spread over them, so 3 adults in 1 room use the triple rate */
+export function roomPlan(s) { const A = Math.max(1, num(s.adults)); const R = Math.max(1, Math.min(A, num(s.rooms) || (A === 3 ? 1 : Math.ceil(A / 2)))); const base = Math.floor(A / R), extra = A % R; return Array.from({ length: R }, (_, i) => base + (i < extra ? 1 : 0)); }
+const OCCRX = /\s*\((SGL|SINGLE|DBL|DOUBLE|TWN|TWIN|TPL|TRIPLE)\)/i;
+const occTag = sv => { const m = String(sv || '').match(OCCRX); if (!m) return ''; const t = m[1].toUpperCase(); return /^S/.test(t) ? 'S' : /^(TPL|TRIPLE)/.test(t) ? 'T' : 'D'; };
+const catName = sv => String(sv || '').replace(OCCRX, '').replace(/\s*\((q4 campaign|campaign[^)]*|w2\d|s2\d|winter[^)]*|summer[^)]*)\)/ig, '').trim();
+const isSupp = r => r.extra || /extra (bed|mattress|person|adult|child)|supplement|surcharge|upgrade/i.test(r.service || '');
+const okOn = (r, d) => !d || ((!r.validFrom || r.validFrom <= d) && (!r.validTo || r.validTo >= d));
+/* room categories of a hotel, each with its meal plan, and the price of one room for n adults on a date */
+export function hotelCats(h) { const m = new Map(); for (const r of (h.rooms || []).filter(r => !isSupp(r))) { const k = catName(r.service) + '|' + (r.meal || ''); if (!m.has(k)) m.set(k, { key: k, cat: catName(r.service), meal: r.meal || '' }); } return [...m.values()]; }
+function roomNight(h, key, n, date) {
+  const [cat, meal] = key.split('|'); const rs = (h.rooms || []).filter(r => !isSupp(r) && catName(r.service) === cat && (r.meal || '') === meal && okOn(r, date));
+  if (!rs.length) return null; const want = n <= 1 ? 'S' : n === 2 ? 'D' : 'T';
+  const by = t => rs.find(r => occTag(r.service) === t); const plain = rs.find(r => !occTag(r.service));
+  if (plain) { const perP = /person/i.test(plain.unit || ''); let v = perP ? plain.price * n : plain.price; if (!perP && n > 2) { const eb = (h.rooms || []).find(r => isSupp(r) && /extra (bed|adult|person)|third/i.test(r.service) && okOn(r, date)); v += (eb ? eb.price : plain.price * 0.35) * (n - 2); } return { v, tag: n >= 3 ? 'Triple' : n === 2 ? 'Double' : 'Single' }; }
+  const r = by(want) || (want === 'T' ? null : by('D')) || by('D');
+  if (want === 'T' && !by('T') && by('D')) { const eb = (h.rooms || []).find(x => isSupp(x) && /extra (bed|adult|person)|third|triple/i.test(x.service) && okOn(x, date)); return { v: by('D').price + (eb ? eb.price : by('D').price * 0.35), tag: 'Double + extra bed' }; }
+  return r ? { v: r.price, tag: { S: 'Single', D: 'Double', T: 'Triple' }[occTag(r.service)] || '' } : null;
+}
+const cheapestKey = (h, plan, date) => hotelCats(h).map(c => ({ c, v: plan.reduce((a, n) => a + ((roomNight(h, c.key, n, date) || {}).v ?? 1e9), 0) })).sort((a, b) => a.v - b.v)[0]?.c.key;
+const slTours = (k, area) => (k.tours || []).filter(t => (t.area || '').toLowerCase() === String(area).toLowerCase());
 export function slPrice(k, s) {
-  const nights = s.nights || [], st = stopsOf(nights), adults = Math.max(1, num(s.adults)), kids = num(s.children), pax = adults + kids, rooms = Math.max(1, Math.ceil(adults / 2));
-  const cur = k.currency || 'USD'; const lines = []; let total = 0; const add = (label, v, grp) => { v = Math.ceil(num(v) * 100) / 100; total += v; lines.push({ label, v, grp }); };
+  const nights = s.nights || [], st = stopsOf(nights), adults = Math.max(1, num(s.adults)), kids = num(s.children), pax = adults + kids, plan = roomPlan(s), rooms = plan.length;
+  const cur = k.currency || 'USD'; const lines = []; let total = 0; const add = (label, v, grp) => { v = Math.ceil(num(v) * 100) / 100; if (!v) return; total += v; lines.push({ label, v, grp }); };
   const ab = [];
   st.forEach((x, i) => {
     const date = addDays(s.start, x.first); const hs = slHotels(x.area).filter(h => !s.cats?.[i] || String(h.stars || '') === String(s.cats[i]));
-    const pickRoom = h => (h.rooms || []).filter(r => !date || ((!r.validFrom || r.validFrom <= date) && (!r.validTo || r.validTo >= date))).sort((a, b) => a.price - b.price)[0];
-    let h = hs.find(y => y.id === s.hotels?.[i]) || hs.filter(pickRoom).sort((a, b) => pickRoom(a).price - pickRoom(b).price)[0];
-    const r = h && (h.rooms || []).find((y, j) => j === s.room?.[i] && (!date || ((!y.validFrom || y.validFrom <= date) && (!y.validTo || y.validTo >= date)))) || (h && pickRoom(h));
-    if (h && r) { const perP = /person/i.test(r.unit || ''); add(`${x.area}: ${h.name}, ${r.service}${r.meal ? ' ' + r.meal : ''} × ${x.nights} night${x.nights > 1 ? 's' : ''}`, conv(r.price, h.currency, cur) * x.nights * (perP ? pax : rooms), 'Hotels'); if (!h.driverRoom) add(`Driver room at ${h.name}`, num(k.driverRoom) * x.nights, 'Transport'); }
+    const priced = h => cheapestKey(h, plan, date); let h = hs.find(y => y.id === s.hotels?.[i]) || hs.filter(priced).map(y => ({ y, v: plan.reduce((a, n) => a + ((roomNight(y, priced(y), n, date) || {}).v || 0), 0) })).sort((a, b) => a.v - b.v)[0]?.y;
+    let key = h && (s.room?.[i] && hotelCats(h).some(c => c.key === s.room[i]) ? s.room[i] : priced(h));
+    if (h && key) { let v = 0, ok = true, tags = new Set();
+      for (let n = 0; n < x.nights; n++) { const d = addDays(s.start, x.first + n); for (const occ of plan) { const rn = roomNight(h, key, occ, d) || roomNight(h, key, occ, date); if (!rn) { ok = false; break; } v += rn.v; tags.add(rn.tag); } if (!ok) break; }
+      if (ok) { const [cat, meal] = key.split('|'); add(`${x.area}: ${h.name}, ${cat}${meal ? ' (' + meal + ')' : ''}, ${rooms} room${rooms > 1 ? 's' : ''} ${[...tags].join('/').toLowerCase()} × ${x.nights} night${x.nights > 1 ? 's' : ''}`, conv(v, h.currency, cur), 'Hotels'); if (!h.driverRoom) add(`Chauffeur room at ${h.name} × ${x.nights}`, num(k.driverRoom) * x.nights, 'Transport'); }
+      else ab.push(x.area); }
     else ab.push(x.area);
-    x.hotel = h; x.room = r;
+    x.hotel = h; x.room = key ? { key, service: key.split('|')[0], meal: key.split('|')[1] } : null;
   });
   const legs = []; const ends = [k.startArea || 'Airport', ...st.map(x => x.area), k.endArea || k.startArea || 'Airport']; let exLegs = 0, nLegs = 0; const onWay = [];
   for (let i = 1; i < ends.length; i++) { const d = kmBetween(k, ends[i - 1], ends[i]); if (!d) continue; nLegs++; if (roadOf(k, ends[i - 1], ends[i]) === 'E') exLegs++; const ws = wayStopsOf(k, ends[i - 1], ends[i])[0]; legs.push(d + (ws ? ws.extraKm : 0)); if (ws) onWay.push(ws); }
   const leisure = st.reduce((a, x) => a + (x.nights - 1) * num(areaOf(k, x.area).minKm || k.minKm || 100), 0);
   const km = legs.reduce((a, b) => a + b, 0) + leisure;
   const veh = (k.vehicles || []).find(v => pax <= num(v.max)) || (k.vehicles || []).slice(-1)[0] || { name: 'Vehicle', perKm: 0 };
-  add(`${veh.name} with chauffeur, about ${km} km`, km * num(veh.perKm), 'Transport');
-  onWay.filter(w => w.fee).forEach(w => add(`On the way: ${w.stop}`, w.fee * pax, 'Activities'));
+  add(`${veh.name} with chauffeur guide, about ${km} km`, km * num(veh.perKm), 'Transport');
+  onWay.filter(w => w.fee).forEach(w => add(`Entrance on the way: ${w.stop} × ${pax}`, w.fee * pax, 'Tours & entrance'));
   const days = nights.length + 1;
-  (k.charges || []).forEach(c => { if (!c.amount) return; const n = /express/.test(c.how) ? exLegs : /leg/.test(c.how) ? nLegs : /day/.test(c.how) ? days : /person/.test(c.how) ? pax : 1; if (n) add(`${c.name}${n > 1 && !/tour/.test(c.how) ? ' × ' + n : ''}`, c.amount * n, 'Transport'); });
+  (k.charges || []).forEach(c => { if (!c.amount) return; const h = c.how || ''; const n = /express/.test(h) ? exLegs : /leg/.test(h) ? nLegs : /day/.test(h) ? days : /night/.test(h) ? nights.length : /person|pax/.test(h) ? pax : 1;
+    if (n) add(`${c.name}${n > 1 ? ' × ' + n : ''}`, c.amount * n, /garland|airport|ticket|sim|water|misc/i.test(c.name) ? 'Miscellaneous' : 'Transport'); });
   const needGuide = pax >= num(k.guideMin || 10) || s.guide;
-  if (needGuide) { add(`National guide${s.guideLang ? ' (' + s.guideLang + ')' : ''} × ${nights.length + 1} days`, num(k.guideDay) * (nights.length + 1), 'Guide'); add(`Guide accommodation × ${nights.length} nights`, num(k.guideRoom) * nights.length, 'Guide'); }
-  Object.entries(s.acts || {}).forEach(([key, on]) => { if (!on) return; const a = st.flatMap(x => slActs(x.area)).find(y => y.key === key); if (a) add(a.service, conv(a.price, a.currency, cur) * (/person/i.test(a.unit || '') ? pax : 1), 'Activities'); });
-  add('Service & handling', num(k.markupPP) * pax, 'Service');
-  return { total, perPerson: total / pax, pax, rooms, lines, cur, stops: st, km, vehicle: veh, needGuide, missing: ab };
+  if (needGuide) { add(`National guide${s.guideLang ? ' (' + s.guideLang + ')' : ''} × ${days} days`, num(k.guideDay) * days, 'Guide'); add(`Guide accommodation × ${nights.length} nights`, num(k.guideRoom) * nights.length, 'Guide'); }
+  Object.entries(s.tours || {}).forEach(([id, on]) => { if (!on) return; const t = (k.tours || []).find(y => y.id === id); if (t) add(`${t.title}${t.perGroup ? '' : ' × ' + pax}`, num(t.price) * (t.perGroup ? 1 : pax), 'Tours & entrance'); });
+  Object.entries(s.acts || {}).forEach(([key, on]) => { if (!on) return; const a = st.flatMap(x => slActs(x.area)).find(y => y.key === key); if (a) add(a.service, conv(a.price, a.currency, cur) * (/person/i.test(a.unit || '') ? pax : 1), 'Tours & entrance'); });
+  const pp0 = total / pax; const tier = (k.tiers || []).find(t => pp0 <= num(t.upTo)) || (k.tiers || []).slice(-1)[0];
+  add(`Service & handling × ${pax}`, (tier ? num(tier.add) : num(k.markupPP)) * pax, 'Service');
+  const groups = {}; lines.forEach(l => { groups[l.grp] = (groups[l.grp] || 0) + l.v; });
+  return { total, perPerson: total / pax, pax, rooms, plan, lines, groups, cur, stops: st, km, vehicle: veh, needGuide, missing: ab };
 }
 function slDays(k, s, res) {
   const st = res.stops, out = []; let day = 0;
@@ -243,41 +269,61 @@ function slDays(k, s, res) {
   return out;
 }
 const slState = () => UI.sl;
+const SL_STEPS = [['trip', 'Trip & route'], ['hotels', 'Hotels'], ['tours', 'Tours'], ['price', 'Price & quote']];
 P.slbuild = { title: 'Sri Lanka builder', render() {
   const k = kit(); if (!k) return '<div class="empty">The Sri Lanka package builder is being prepared. Please check back soon or send us a request.</div>';
   if (!UI.sl) return slPick(k);
-  const s = UI.sl, res = slPrice(k, s), checks = routeChecks(k, s.nights), st = res.stops;
-  const nightRows = s.nights.map((a, i) => { const firstOf = i === 0 || s.nights[i - 1] !== a; const swaps = String(areaOf(k, a).swaps || '').split(',').map(x => x.trim()).filter(Boolean);
-    return `<div class="nrow"><span class="nno">Night ${i + 1}</span><b>${esc(a)}</b>${firstOf ? '<span class="note">first night of this stop</span>' : `${swaps.length ? `<select data-act-change="slSwap" data-id="${i}"><option value="">Replace with…</option>${swaps.map(w => `<option>${esc(w)}</option>`).join('')}</select>` : ''}<button class="link" data-act="slDel" data-id="${i}">Remove night</button>`}<span class="sp"></span>${(i === s.nights.length - 1 || s.nights[i + 1] !== a) ? `<button class="link" data-act="slAdd" data-id="${i}">+ Add a night in ${esc(a)}</button>` : ''}</div>`; }).join('');
-  const stopCards = st.map((x, i) => { const hs = slHotels(x.area); const cats = [...new Set(hs.map(h => String(h.stars || '')).filter(Boolean))].sort().reverse(); const list = hs.filter(h => !s.cats?.[i] || String(h.stars || '') === String(s.cats[i]));
-    return `<div class="card"><div class="row"><h3 style="margin:0">${esc(x.area)} <span class="note">${x.nights} night${x.nights > 1 ? 's' : ''}${s.start ? ' · from ' + esc(addDays(s.start, x.first)) : ''}</span></h3><span class="sp"></span><select data-act-change="slCat" data-id="${i}"><option value="">Any category</option>${cats.map(c => `<option value="${c}" ${String(s.cats?.[i] || '') === c ? 'selected' : ''}>${c}★</option>`).join('')}</select></div>
-    ${list.length ? `<div class="hpick">${list.map(h => `<label class="hopt ${x.hotel?.id === h.id ? 'on' : ''}"><input type="radio" name="h${i}" data-act-change="slHotel" data-id="${i}" value="${esc(h.id)}" ${x.hotel?.id === h.id ? 'checked' : ''}>${photoTag((h.photos || [])[0])}<span><b>${esc(h.name)}</b> ${num(h.stars) ? '★'.repeat(num(h.stars)) : ''}<br><span class="note">${esc((h.rooms || [])[0]?.meal || '')}</span></span></label>`).join('')}</div>` : `<p class="note">No contracted hotels here yet.</p>`}
-    <button class="link" data-act="slOther" data-id="${esc(x.area)}">Want a hotel that is not listed? Ask us for a manual quote</button>
-    ${(() => { const A = areaOf(k, x.area); const acts = slActs(x.area); return (A.freeItems || acts.length) ? `<div class="acts"><b>Activities</b>${String(A.freeItems || '').split(';').map(t => t.trim()).filter(Boolean).map(t => `<label class="act fixed"><input type="checkbox" checked disabled> ${esc(t)} <span class="tag ok">Included</span></label>`).join('')}${acts.map(a => `<label class="act"><input type="checkbox" data-act-change="slAct" data-id="${esc(a.key)}" ${s.acts?.[a.key] ? 'checked' : ''}> ${esc(a.service)} <span class="note">${esc(money(a.price, a.currency))} ${esc(a.unit || '')}</span></label>`).join('')}</div>` : ''; })()}</div>`; }).join('');
-  const byGrp = res.lines.reduce((m, l) => { m[l.grp] = (m[l.grp] || 0) + l.v; return m; }, {});
-  return `<div class="pagehead"><div><p class="note"><a ${go('home')}>Home</a> / <a ${go('dest/Sri%20Lanka')}>Sri Lanka</a></p><h1>${esc(s.title)}</h1><p class="lead">${s.nights.length} nights · ${esc(stopsOf(s.nights).map(x => x.area).join(' → '))}</p></div><button class="btn" data-act="slReset">Choose another route</button></div>
-  <div class="pcols"><div>
-  <div class="card"><h2>Travel details</h2><div class="grid"><label>Arrival date<input type="date" data-act-change="slField" data-k="start" value="${esc(s.start || '')}"></label><label>Adults<input type="number" min="1" data-act-change="slField" data-k="adults" value="${esc(s.adults)}"></label><label>Children<input type="number" min="0" data-act-change="slField" data-k="children" value="${esc(s.children || 0)}"></label>
-  <label>National guide<select data-act-change="slField" data-k="guide"><option value="">${res.pax >= num(k.guideMin || 10) ? 'Included (10+ guests)' : 'No (chauffeur only)'}</option>${res.pax < num(k.guideMin || 10) ? `<option value="1" ${s.guide ? 'selected' : ''}>Yes, add a national guide (extra charge)</option>` : ''}</select></label>${res.needGuide ? `<label>Guide language<select data-act-change="slField" data-k="guideLang">${String(k.guideLangs || 'English').split(',').map(l => l.trim()).map(l => `<option ${s.guideLang === l ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select></label>` : ''}</div>
-  ${s.guide && res.pax < num(k.guideMin || 10) ? '<p class="warn" style="margin-top:10px">By Sri Lanka regulation a national guide applies for 10 or more guests. For smaller groups it is optional and charged extra. Languages are subject to availability.</p>' : ''}<p class="note" style="margin:8px 0 0">Vehicle: ${esc(res.vehicle.name)} for ${res.pax} guest${res.pax > 1 ? 's' : ''}.</p></div>
-  <div class="card"><h2>Your route <span class="sub">change from the second night of a stop onwards</span></h2>${nightRows}
-  ${checks.map(c => `<div class="${c.t === 'bad' ? 'errbox' : 'warn'}" style="margin-top:8px">${esc(c.m)}${c.fix ? ' <button class="btn s" data-act="slFix">Fix it for me</button>' : ''}</div>`).join('')}</div>
-  ${stopCards}</div>
-  <aside class="bbox"><div class="note">Total for ${res.pax} guest${res.pax > 1 ? 's' : ''}</div><div class="big">${esc(money(res.total, res.cur))}</div><div class="note">${esc(money(res.perPerson, res.cur))} per person</div>
-  <div class="bb-break">${Object.entries(byGrp).map(([g, v]) => `<div><span>${esc(g)}</span><span>${esc(money(v, res.cur))}</span></div>`).join('')}</div>
-  ${res.missing.length ? `<p class="warn">No hotel price yet for: ${esc(res.missing.join(', '))}. We will add it in our reply.</p>` : ''}
-  <label style="margin-top:10px">Name this quote<input data-act-change="slField" data-k="qname" value="${esc(s.qname || '')}" placeholder="e.g. Mr Ahmad family"></label>
+  const s = UI.sl; s.tours = s.tours || {}; s.room = s.room || {}; s.hotels = s.hotels || {}; s.cats = s.cats || {};
+  const res = slPrice(k, s), checks = routeChecks(k, s.nights), st = res.stops, step = UI.slStep || 'trip', si = SL_STEPS.findIndex(x => x[0] === step);
+  const m = v => money(v, res.cur);
+  const head = `<div class="slhead"><div><p class="note"><a ${go('home')}>Home</a> / <a ${go('packages')}>Full packages</a> / Sri Lanka</p><input class="sltitle" value="${esc(s.title)}" data-act-change="slField" data-k="title" aria-label="Package name"><p class="lead">${s.nights.length} nights · ${esc(st.map(x => x.area).join(' → ') || 'add your first stop')}</p></div><button class="btn" data-act="slReset">Start again</button></div>
+  <div class="slsteps">${SL_STEPS.map(([key, l], i) => `<button class="${key === step ? 'on' : i < si ? 'done' : ''}" data-act="slStep" data-id="${key}"><em>${i < si ? '✓' : i + 1}</em>${l}</button>`).join('')}</div>`;
+  const plan = res.plan; const planTxt = plan.map(n => n === 1 ? 'single' : n === 2 ? 'double' : n === 3 ? 'triple' : n + ' adults').join(' + ');
+  const areas = (k.areas || []).map(a => a.name).filter(n => n !== (k.startArea || 'Airport'));
+  let body = '';
+  if (step === 'trip') body = `<div class="card"><h2>Travellers</h2><div class="slgrid"><label>Arrival date<input type="date" min="${today()}" data-act-change="slField" data-k="start" value="${esc(s.start || '')}"></label>
+    <label>Adults${stepper('adults', num(s.adults) || 2, 1)}</label><label>Children (2–11)${stepper('children', num(s.children), 0)}</label><label>Rooms${stepper('rooms', res.rooms, 1)}<span class="note">${esc(planTxt)}</span></label>
+    <label>National guide<select data-act-change="slField" data-k="guide"><option value="">${res.pax >= num(k.guideMin || 10) ? 'Included (10+ guests)' : 'No, chauffeur guide only'}</option>${res.pax < num(k.guideMin || 10) ? `<option value="1" ${s.guide ? 'selected' : ''}>Yes, add a national guide</option>` : ''}</select></label>${res.needGuide ? `<label>Guide language<select data-act-change="slField" data-k="guideLang">${String(k.guideLangs || 'English').split(',').map(l => l.trim()).map(l => `<option ${s.guideLang === l ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select></label>` : ''}</div>
+    <p class="note" style="margin:10px 0 0">Vehicle: <b>${esc(res.vehicle.name)}</b> with chauffeur guide for ${res.pax} guest${res.pax > 1 ? 's' : ''}.</p></div>
+    <div class="card"><h2>Route <span class="sub">nights in each place, in travel order</span></h2>
+    <div class="slroute">${st.map((x, i) => `<div class="slstop"><span class="sln">${i + 1}</span><b>${esc(x.area)}</b><span class="note">${s.start ? esc(niceD(addDays(s.start, x.first))) + ' – ' + esc(niceD(addDays(s.start, x.first + x.nights))) : ''}</span><span class="sp"></span>
+      <div class="stepper"><button data-act="slNights" data-id="${i}" data-k="-1" aria-label="One night less">−</button><b>${x.nights}</b><span>night${x.nights > 1 ? 's' : ''}</span><button data-act="slNights" data-id="${i}" data-k="1" aria-label="One night more">+</button></div>
+      <button class="icon" data-act="slMove" data-id="${i}" data-k="-1" ${i ? '' : 'disabled'} aria-label="Move up">↑</button><button class="icon" data-act="slMove" data-id="${i}" data-k="1" ${i < st.length - 1 ? '' : 'disabled'} aria-label="Move down">↓</button><button class="icon d" data-act="slStopDel" data-id="${i}" aria-label="Remove stop">✕</button></div>`).join('') || '<div class="empty">No stops yet. Add the first place below.</div>'}</div>
+    <div class="sladd"><span class="note">Add a stop:</span>${areas.map(a => `<button class="chip" data-act="slStopAdd" data-id="${esc(a)}">+ ${esc(a)}</button>`).join('')}</div>
+    ${checks.map(c => `<div class="${c.t === 'bad' ? 'errbox' : 'warn'}" style="margin-top:8px">${esc(c.m)}${c.fix ? ' <button class="btn s" data-act="slFix">Fix it for me</button>' : ''}</div>`).join('')}</div>`;
+  if (step === 'hotels') body = st.map((x, i) => { const date = addDays(s.start, x.first); const hs = slHotels(x.area); const cats = [...new Set(hs.map(h => String(h.stars || '')).filter(Boolean))].sort().reverse(); const list = hs.filter(h => !s.cats?.[i] || String(h.stars || '') === String(s.cats[i]));
+    return `<div class="card"><div class="row"><h2 style="margin:0">${i + 1}. ${esc(x.area)} <span class="sub">${x.nights} night${x.nights > 1 ? 's' : ''}${s.start ? ' · ' + esc(niceD(date)) : ''} · ${esc(planTxt)}</span></h2><span class="sp"></span>${cats.length > 1 ? `<select data-act-change="slCat" data-id="${i}"><option value="">All categories</option>${cats.map(c => `<option value="${c}" ${String(s.cats?.[i] || '') === c ? 'selected' : ''}>${c}★</option>`).join('')}</select>` : ''}</div>
+    ${list.length ? `<div class="slhotels">${list.map(h => { const on = x.hotel?.id === h.id; const cs = hotelCats(h).map(c => ({ c, v: plan.reduce((a, n) => a + ((roomNight(h, c.key, n, date) || {}).v ?? NaN), 0) })).filter(o => !isNaN(o.v)).sort((p, q) => p.v - q.v); const key = on ? x.room?.key : cs[0]?.c.key;
+      return `<div class="slhotel ${on ? 'on' : ''}"><div class="slh-ph">${photoTag((h.photos || [])[0], 'width:100%;height:100%;object-fit:cover')}</div><div class="slh-bd"><b>${esc(h.name)}</b> <span class="rh-stars">${num(h.stars) ? '★'.repeat(num(h.stars)) : ''}</span>
+      ${cs.length ? `<select data-act-change="slRoom" data-id="${i}" data-k="${esc(h.id)}" aria-label="Room category">${cs.map(o => `<option value="${esc(o.c.key)}" ${o.c.key === key ? 'selected' : ''}>${esc(o.c.cat)}${o.c.meal ? ' · ' + esc(o.c.meal) : ''} — ${esc(m(conv(o.v, h.currency, res.cur)))} / night</option>`).join('')}</select>` : '<span class="note">No rate on these dates</span>'}</div>
+      <button class="btn ${on ? 'p' : ''}" data-act="slPickH" data-id="${i}" data-k="${esc(h.id)}" ${cs.length ? '' : 'disabled'}>${on ? '✓ Selected' : 'Select'}</button></div>`; }).join('')}</div>` : `<p class="note">No contracted hotels in ${esc(x.area)} yet.</p>`}
+    <button class="link" data-act="slOther" data-id="${esc(x.area)}">Need a hotel that is not listed? Ask us</button></div>`; }).join('') || '<div class="empty">Add your route first.</div>';
+  if (step === 'tours') body = st.map(x => { const ts = slTours(k, x.area), acts = slActs(x.area), A = areaOf(k, x.area), free = String(A.freeItems || '').split(';').map(t => t.trim()).filter(Boolean);
+    if (!ts.length && !acts.length && !free.length) return '';
+    return `<div class="card"><h2>${esc(x.area)}</h2>${free.length ? `<p class="note">Included: ${free.map(esc).join(' · ')}</p>` : ''}<div class="sltours">${ts.map(t => { const on = !!s.tours[t.id]; return `<div class="sltour ${on ? 'on' : ''}">${t.photo ? `<div class="slt-ph">${photoTag(t.photo, 'width:100%;height:100%;object-fit:cover')}</div>` : ''}<div class="slt-bd"><b>${esc(t.title)}</b>${t.incl ? `<ul>${t.incl.split(/[,;]\s*/).filter(Boolean).map(i => `<li>${esc(i)}</li>`).join('')}</ul>` : ''}</div><div class="slt-ft"><span><b>${esc(m(t.price))}</b> <span class="note">${t.perGroup ? 'per group' : 'per person'}</span></span><button class="btn s ${on ? 'p' : ''}" data-act="slTour" data-id="${esc(t.id)}">${on ? '✓ Added' : '+ Add'}</button></div></div>`; }).join('')}
+    ${acts.map(a => { const on = !!s.acts?.[a.key]; return `<div class="sltour ${on ? 'on' : ''}"><div class="slt-bd"><b>${esc(a.service)}</b>${a.notes ? `<p class="note">${esc(a.notes)}</p>` : ''}</div><div class="slt-ft"><span><b>${esc(money(a.price, a.currency))}</b> <span class="note">${esc(a.unit || '')}</span></span><button class="btn s ${on ? 'p' : ''}" data-act="slActT" data-id="${esc(a.key)}">${on ? '✓ Added' : '+ Add'}</button></div></div>`; }).join('')}</div></div>`; }).join('') || '<div class="empty">No tours listed for these places yet. Ask us and we add them to your quote.</div>';
+  if (step === 'price') { const per = g => (res.groups[g] || 0) / res.pax; const order = ['Hotels', 'Transport', 'Guide', 'Tours & entrance', 'Miscellaneous', 'Service'];
+    body = `<div class="card"><h2>Price per person <span class="sub">${res.pax} guest${res.pax > 1 ? 's' : ''} · ${esc(planTxt)}</span></h2><div class="slpp">${order.filter(g => res.groups[g]).map(g => `<div><span>${esc(g === 'Service' ? 'Service & handling' : g)}</span><b>${esc(m(per(g)))}</b></div>`).join('')}<div class="tot"><span>Total per person</span><b>${esc(m(res.perPerson))}</b></div><div class="tot2"><span>Total for ${res.pax} guests</span><b>${esc(m(res.total))}</b></div></div></div>
+    <div class="card"><h2>What is in the price</h2>${order.filter(g => res.groups[g]).map(g => `<h3 class="slg">${esc(g)}</h3>${res.lines.filter(l => l.grp === g).map(l => `<div class="kvrow"><span>${esc(l.label)}</span><b>${esc(m(l.v))}</b></div>`).join('')}`).join('')}</div>
+    <div class="card"><h2>Day by day</h2>${slDays(k, s, res).map((d, n) => `<div class="slday"><span class="dno">Day ${n + 1}</span><div><b>${esc(d.title)}</b><div class="note" style="white-space:pre-line">${esc(d.description)}</div>${d.overnight ? `<div class="note">Overnight: ${esc(d.overnight)}</div>` : ''}</div></div>`).join('')}</div>`; }
+  const nav = `<div class="slnav">${si > 0 ? `<button class="btn" data-act="slStep" data-id="${SL_STEPS[si - 1][0]}">← ${SL_STEPS[si - 1][1]}</button>` : '<span></span>'}${si < SL_STEPS.length - 1 ? `<button class="btn p" data-act="slStep" data-id="${SL_STEPS[si + 1][0]}">Next: ${SL_STEPS[si + 1][1]} →</button>` : ''}</div>`;
+  const box = `<aside class="bbox slbox"><div class="note">Per person</div><div class="big">${esc(m(res.perPerson))}</div><div class="note">${esc(m(res.total))} total · ${res.pax} guest${res.pax > 1 ? 's' : ''} · ${s.nights.length} nights</div>
+  <div class="bb-break">${['Hotels', 'Transport', 'Guide', 'Tours & entrance', 'Miscellaneous', 'Service'].filter(g => res.groups[g]).map(g => `<div><span>${esc(g === 'Service' ? 'Service' : g)}</span><span>${esc(m(res.groups[g] / res.pax))}</span></div>`).join('')}</div>
+  ${res.missing.length ? `<p class="warn">No rate yet for: ${esc(res.missing.join(', '))}. We add it in our reply.</p>` : ''}
+  <label style="margin-top:10px">Quote name<input data-act-change="slField" data-k="qname" value="${esc(s.qname || '')}" placeholder="e.g. Mr Ahmad family"></label>
   <button class="btn p big" style="width:100%;margin-top:10px" data-act="slSave">Save quotation${s.qid ? ' (new version)' : ''}</button>
   <button class="btn" style="width:100%;margin-top:8px" data-act="slSend">Check availability with us</button>
-  <div class="bb-links"><button class="link" data-act="slPdf" data-k="client">⬇ Client PDF with your logo & profit</button><button class="link" data-act="slPdf" data-k="net">⬇ Net quote (your price)</button></div>
-  <p class="note" style="margin-top:10px">Hotels are subject to availability. Please check with us before confirming to your client.</p></aside></div>`;
+  <div class="bb-links"><button class="link" data-act="slPdf" data-k="client">⬇ Client PDF with your logo & profit</button><button class="link" data-act="slPdf" data-k="net">⬇ Net quote (your price)</button></div></aside>`;
+  return `${head}<div class="pcols"><div>${body}${nav}</div>${box}</div>`;
 } };
+const niceD = d => d ? new Date(d + 'T12:00:00').toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }) : '';
+const stepper = (key, v, min) => `<div class="stepper"><button type="button" data-act="slInc" data-id="${key}" data-k="-1" ${v <= min ? 'disabled' : ''} aria-label="Less">−</button><b>${v}</b><button type="button" data-act="slInc" data-id="${key}" data-k="1" aria-label="More">+</button></div>`;
 function slPick(k) {
   const routes = (k.routes || []).filter(r => (r.stops || []).length);
   const styles = [...new Set(routes.map(r => r.style).filter(Boolean))]; const f = UI.slStyle || '';
   return `<div class="pagehead"><div><p class="note"><a ${go('home')}>Home</a> / Sri Lanka</p><h1>Build a Sri Lanka package</h1><p class="lead">Choose a ready route. You can then change nights, hotels and activities, and the price updates straight away.</p></div></div>
   <div class="chips"><button class="chip ${!f ? 'on' : ''}" data-act="slStyle" data-id="">All routes</button>${styles.map(x => `<button class="chip ${f === x ? 'on' : ''}" data-act="slStyle" data-id="${esc(x)}">${esc(x)}</button>`).join('')}</div>
-  <div class="tgrid">${routes.filter(r => !f || r.style === f).map(r => { const n = r.stops.reduce((a, x) => a + num(x.nights), 0); return `<button class="tcard" data-act="slStart" data-id="${esc(r.id)}" style="text-align:left"><div class="tc-ph">${photoTag(r.photo)}${r.style ? `<em class="tc-badge">${esc(r.style)}</em>` : ''}</div><div class="tc-bd"><b>${esc(r.title)}</b><div class="note">${n} nights · ${esc(r.stops.map(x => `${x.nights}N ${x.area}`).join(' · '))}</div>${r.summary ? `<div class="note" style="margin-top:4px">${esc(r.summary)}</div>` : ''}</div></button>`; }).join('') || '<div class="empty">No routes published yet.</div>'}</div>`;
+  <div class="tgrid"><button class="tcard slscratch" data-act="slScratch" style="text-align:left"><div class="tc-ph"><span>＋</span></div><div class="tc-bd"><b>Build from scratch</b><div class="note">Choose the places and nights yourself, then hotels and tours.</div></div></button>${routes.filter(r => !f || r.style === f).map(r => { const n = r.stops.reduce((a, x) => a + num(x.nights), 0); return `<button class="tcard" data-act="slStart" data-id="${esc(r.id)}" style="text-align:left"><div class="tc-ph">${photoTag(r.photo)}${r.style ? `<em class="tc-badge">${esc(r.style)}</em>` : ''}</div><div class="tc-bd"><b>${esc(r.title)}</b><div class="note">${n} nights · ${esc(r.stops.map(x => `${x.nights}N ${x.area}`).join(' · '))}</div>${r.summary ? `<div class="note" style="margin-top:4px">${esc(r.summary)}</div>` : ''}</div></button>`; }).join('') || '<div class="empty">No routes published yet.</div>'}</div>`;
 }
 
 /* ---------- my quotations with versions ---------- */
@@ -337,14 +383,25 @@ export const AGENT_A = {
       const d = { logo, name: $('#br_name').value.trim(), phone: $('#br_phone').value.trim(), email: $('#br_email').value.trim(), web: $('#br_web').value.trim(), address: $('#br_addr').value.trim(), markupPct: num($('#br_mk').value), agentId: aid, updatedAt: new Date().toISOString() };
       await setDoc(doc(db, 'agentProfiles', aid), d); UI.prof = d; toast('Branding saved'); redraw(); } catch (e) { toast('Could not save: ' + (e.code || e.message)); } },
   slStyle(id) { UI.slStyle = id; redraw(); },
-  slStart(id) { const k = kit(); const r = (k?.routes || []).find(x => x.id === id); if (!r) return; UI.sl = { routeId: r.id, title: r.title, nights: nightsFromRoute(r), adults: 2, children: 0, cats: {}, hotels: {}, room: {}, acts: {}, start: '' }; redraw(); },
-  slReset() { UI.sl = null; redraw(); },
+  slStart(id) { const k = kit(); const r = (k?.routes || []).find(x => x.id === id); if (!r) return; UI.sl = { routeId: r.id, title: r.title, nights: nightsFromRoute(r), adults: 2, children: 0, cats: {}, hotels: {}, room: {}, acts: {}, tours: {}, start: '' }; UI.slStep = 'trip'; redraw(); },
+  slReset() { UI.sl = null; UI.slStep = 'trip'; redraw(); },
+  slScratch() { UI.sl = { title: 'My Sri Lanka trip', nights: [], adults: 2, children: 0, cats: {}, hotels: {}, room: {}, acts: {}, tours: {}, start: '' }; UI.slStep = 'trip'; redraw(); },
+  slStep(id) { UI.slStep = id; redraw(); scrollTo(0, 0); },
+  slInc(key, el) { const s = slState(); const min = key === 'children' ? 0 : 1; let v = num(key === 'rooms' ? roomPlan(s).length : s[key]) + num(el.dataset.k); v = Math.max(min, v); if (key === 'rooms') v = Math.min(v, Math.max(1, num(s.adults))); s[key] = v; if (key === 'adults' && num(s.rooms) > v) s.rooms = v; redraw(); },
+  slNights(i, el) { const s = slState(); const st = stopsOf(s.nights); const x = st[+i]; if (!x) return; x.nights = Math.max(1, x.nights + num(el.dataset.k)); s.nights = st.flatMap(y => Array(y.nights).fill(y.area)); redraw(); },
+  slMove(i, el) { const s = slState(); const st = stopsOf(s.nights); const j = +i + num(el.dataset.k); if (j < 0 || j >= st.length) return; [st[+i], st[j]] = [st[j], st[+i]]; s.nights = st.flatMap(y => Array(y.nights).fill(y.area)); const sw = o => { const a = o[+i]; o[+i] = o[j]; o[j] = a; }; [s.hotels, s.room, s.cats].forEach(o => o && sw(o)); redraw(); },
+  slStopDel(i) { const s = slState(); const st = stopsOf(s.nights); st.splice(+i, 1); s.nights = st.flatMap(y => Array(y.nights).fill(y.area)); s.hotels = {}; s.room = {}; s.cats = {}; redraw(); },
+  slStopAdd(area) { const s = slState(); s.nights.push(area, area); redraw(); },
+  slPickH(i, el) { const s = slState(); s.hotels[i] = el.dataset.k; const sel = document.querySelector(`select[data-act-change="slRoom"][data-id="${i}"][data-k="${el.dataset.k}"]`); if (sel) s.room[i] = sel.value; redraw(); },
+  slRoom(i, el) { const s = slState(); s.hotels[i] = el.dataset.k; s.room[i] = el.value; redraw(); },
+  slTour(id) { const s = slState(); s.tours = s.tours || {}; s.tours[id] = !s.tours[id]; redraw(); },
+  slActT(key) { const s = slState(); s.acts = s.acts || {}; s.acts[key] = !s.acts[key]; redraw(); },
   slSwap(i, el) { const s = slState(); if (!el.value) return; s.nights[+i] = el.value; redraw(); },
   slDel(i) { const s = slState(); s.nights.splice(+i, 1); redraw(); },
   slAdd(i) { const s = slState(); s.nights.splice(+i + 1, 0, s.nights[+i]); redraw(); },
   slFix() { const s = slState(), k = kit(); const st = stopsOf(s.nights); const merged = []; st.forEach(x => { const m = merged.find(y => y.area === x.area); if (m) m.nights += x.nights; else merged.push({ ...x }); }); merged.sort((a, b) => num(areaOf(k, a.area).order) - num(areaOf(k, b.area).order)); s.nights = merged.flatMap(x => Array(x.nights).fill(x.area)); s.hotels = {}; s.cats = {}; redraw(); },
   slField(_, el) { const s = slState(); const k = el.dataset.k; s[k] = el.type === 'number' ? num(el.value) : el.value; if (k === 'guide') s.guide = !!el.value; redraw(); },
-  slCat(i, el) { const s = slState(); s.cats[i] = el.value; delete s.hotels[i]; redraw(); },
+  slCat(i, el) { const s = slState(); s.cats[i] = el.value; delete s.hotels[i]; delete s.room[i]; redraw(); },
   slHotel(i, el) { slState().hotels[i] = el.value; redraw(); },
   slAct(key, el) { slState().acts[key] = el.checked; redraw(); },
   slOther(area) { const s = slState(); req(`Hotel in ${area}`, `Hello, please quote a hotel in ${area} that is not in the portal:\n\nHotel name: \nRoom type: \nMeal plan: \nDates: ${s.start || '…'}\nGuests: ${num(s.adults)} adults${num(s.children) ? ', ' + num(s.children) + ' children' : ''}\nPackage: ${s.title}\n\nAgent: ${me().name || ''} · ${S.me?.name || ''}`, { destination: 'Sri Lanka' }); },
@@ -361,7 +418,7 @@ export const AGENT_A = {
   slSend() { const s = slState(), k = kit(); const res = slPrice(k, s); req(s.title, slText(k, s, res), { arrival: s.start || '', destination: 'Sri Lanka' }); if (s.qid) updateDoc(doc(db, 'agentQuotes', s.qid), { status: 'Sent to us', sentAt: new Date().toISOString() }).catch(() => { }); },
   async slPdf(_, el) { await loadProfile(); const s = slState(), k = kit(); const res = slPrice(k, s); const client = el.dataset.k === 'client'; const to = agentCur();
     const tot = conv(res.total, res.cur, to) * (client ? 1 + num(prof().markupPct ?? 10) / 100 : 1);
-    printHtml(clientDoc({ title: s.qname ? `${s.title} · ${s.qname}` : s.title, sub: `Sri Lanka · ${s.nights.length} nights · ${res.pax} guests${s.start ? ' · arrival ' + s.start : ''}`, lines: [['Route', res.stops.map(x => `${x.nights}N ${x.area}`).join(' → ')], ['Hotels', res.stops.map(x => x.hotel ? `${x.area}: ${x.hotel.name}${x.room ? ' · ' + x.room.service + (x.room.meal ? ' ' + x.room.meal : '') : ''}` : `${x.area}: to be confirmed`).join('\n')], ['Transport', `${res.vehicle.name} with English-speaking chauffeur${res.needGuide ? `, national guide${s.guideLang ? ' (' + s.guideLang + ')' : ''}` : ''}`]], dayList: slDays(k, s, res), priceLines: [['Total package price', fmt(Math.ceil(tot), to)], ['Per person', fmt(Math.ceil(tot / res.pax), to)]], notes: 'Hotels are subject to availability at the time of booking. Prices may change with dates and availability.' }), s.title); },
+    printHtml(clientDoc({ title: s.qname ? `${s.title} · ${s.qname}` : s.title, sub: `Sri Lanka · ${s.nights.length} nights · ${res.pax} guests${s.start ? ' · arrival ' + s.start : ''}`, lines: [['Route', res.stops.map(x => `${x.nights}N ${x.area}`).join(' → ')], ['Hotels', res.stops.map(x => x.hotel ? `${x.area}: ${x.hotel.name}${x.room ? ' · ' + x.room.service + (x.room.meal ? ' ' + x.room.meal : '') : ''}` : `${x.area}: to be confirmed`).join('\n')], ['Rooms', res.plan.map(n => n === 1 ? 'Single' : n === 2 ? 'Double' : n === 3 ? 'Triple' : n + ' adults').join(' + ')], ['Transport', `${res.vehicle.name} with English-speaking chauffeur guide${res.needGuide ? `, national guide${s.guideLang ? ' (' + s.guideLang + ')' : ''}` : ''}`], ...(res.lines.some(l => l.grp === 'Tours & entrance') ? [['Tours & entrance', res.lines.filter(l => l.grp === 'Tours & entrance').map(l => l.label.replace(/ × \d+$/, '')).join('\n')]] : [])], dayList: slDays(k, s, res), priceLines: [['Total package price', fmt(Math.ceil(tot), to)], ['Per person', fmt(Math.ceil(tot / res.pax), to)]], notes: 'Hotels are subject to availability at the time of booking. Prices may change with dates and availability.' }), s.title); },
   visaC(id) { UI.visaC = id; redraw(); },
   async visaSend(country, btn) {
     const { out, miss } = readVisaForm(); if (miss.length) { toast('Please fill the passport details, date of birth, nationality and arrival date / يُرجى تعبئة بيانات الجواز وتاريخ الميلاد والجنسية وتاريخ الوصول'); return; } if (out._warn) { toast(out._warn); return; } const name = (out.given + ' ' + out.surname).trim();
