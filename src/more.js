@@ -3,6 +3,7 @@ let parseKitFn = t => t; export const setKitParser = f => { parseKitFn = f; };
 import { S, UI, $, esc, num, fmt, today, cfg, coById, toast, openModal, closeModal, save, tagFor, table, field, inp, sel, CURS, photoTag, isAdmin, APPROVAL_COLS, flatLines, confirmBtn, userName } from './core.js';
 import { V, EDIT } from './staff.js';
 import { P } from './portal.js';
+import { mediaFor } from './media.js';
 
 let rerender = () => { };
 export const setRender = f => { rerender = f; UI.redraw = () => redraw(); };
@@ -72,7 +73,7 @@ export function buildPortal(kitT) {
   const supOf = x => S.suppliers.find(s => s.id === x.supplierId) || S.suppliers.find(s => (s.name || '').toLowerCase() === (x.supplier || '').toLowerCase()) || {};
   for (const x of rates) {
     if (isNaN(conv(1, x.currency))) { skipped++; continue; }
-    if (x.type === 'Hotel') { const k = `${x.destination}|${x.supplier}`; const s = supOf(x); (hotels[k] = hotels[k] || { kind: 'hotel', name: x.supplier || s.name || '', destination: x.destination || s.destination || '', city: x.city || s.city || '', area: s.area || '', stars: s.stars || '', description: s.description || '', photos: (s.photos || []).slice(0, 5), amenities: String(s.amenities || '').split(',').map(x => x.trim()).filter(Boolean), mapQ: s.mapQ || '', website: s.website || '', address: s.address || '', bkScore: s.bkScore || '', bkReviews: s.bkReviews || '', taScore: s.taScore || '', taReviews: s.taReviews || '', cancelDef: s.cancel || '', freeDaysDef: s.freeDays || '', company: x.company || s.company || '', driverRoom: s.driverRoom === 'Yes', rates: [] }).rates.push(x); }
+    if (x.type === 'Hotel') { const k = `${x.destination}|${x.supplier}`; const s = supOf(x); (hotels[k] = hotels[k] || { kind: 'hotel', name: x.supplier || s.name || '', destination: x.destination || s.destination || '', city: x.city || s.city || '', area: s.area || '', stars: s.stars || '', description: s.description || mediaFor(x.supplier || s.name)?.about || '', photos: ((s.photos || []).length ? s.photos : mediaFor(x.supplier || s.name)?.photos || []).slice(0, 5), amenities: String(s.amenities || '').split(',').map(x => x.trim()).filter(Boolean), mapQ: s.mapQ || '', website: s.website || '', address: s.address || '', bkScore: s.bkScore || '', bkReviews: s.bkReviews || '', taScore: s.taScore || '', taReviews: s.taReviews || '', cancelDef: s.cancel || '', freeDaysDef: s.freeDays || '', company: x.company || s.company || '', driverRoom: s.driverRoom === 'Yes', rates: [] }).rates.push(x); }
     else if (x.type !== 'Guide') { const k = x.destination || 'Other'; (tours[k] = tours[k] || { kind: 'tour', name: k, destination: x.destination || '', rates: [] }).rates.push(x); }
   }
   const out = {};

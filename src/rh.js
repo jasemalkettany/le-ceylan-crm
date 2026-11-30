@@ -2,6 +2,7 @@
 // home with a search band and an account dashboard, hotel results with filters and a map, and a hotel page with a rooms table.
 import { S, UI, $, esc, num, fmt, today, cfg, toast, photoTag, isCurative, CV_DEST } from './core.js';
 import { P } from './portal.js';
+import { withMedia } from './media.js';
 import { redraw } from './more.js';
 import { money, agentCur, conv, AREAS, liveOffers, liveItins } from './agentx.js';
 
@@ -14,7 +15,7 @@ const nice = d => d ? new Date(d + 'T12:00:00').toLocaleDateString('en-GB', { da
 export const rateBadges = h => [num(h.bkScore) ? `<span class="rh-rate bk" title="Booking.com guest score"><b>${num(h.bkScore).toFixed(1)}</b> Booking.com${num(h.bkReviews) ? ` · ${num(h.bkReviews).toLocaleString()} reviews` : ''}</span>` : '', num(h.taScore) ? `<span class="rh-rate ta" title="Tripadvisor rating"><b>${num(h.taScore).toFixed(1)}</b>/5 Tripadvisor${num(h.taReviews) ? ` · ${num(h.taReviews).toLocaleString()} reviews` : ''}</span>` : ''].filter(Boolean).join('');
 const starsH = n => num(n) ? `<span class="rh-stars" aria-label="${num(n)} stars">${'★'.repeat(num(n))}</span>` : '';
 const hs = () => { const s = (UI.hs = UI.hs || { dest: '', city: '', cin: '', cout: '', rooms: 1, name: '', stars: '', max: '', sort: 'price', open: {} }); s.meals = s.meals || []; s.starSet = s.starSet || []; s.guests = s.guests || 2; return s; };
-const hotels = () => (S.portal || []).filter(d => d.kind === 'hotel' && (!isCurative(me().company) || CV_DEST.includes(d.destination)));
+const hotels = () => (S.portal || []).filter(d => d.kind === 'hotel' && (!isCurative(me().company) || CV_DEST.includes(d.destination))).map(withMedia);
 const roomOk = (r, cin) => !cin || ((!r.validFrom || r.validFrom <= cin) && (!r.validTo || r.validTo >= cin));
 const perNight = u => /night/i.test(u || '');
 const mapSrc = q => `https://maps.google.com/maps?q=${encodeURIComponent(q)}&z=14&output=embed`;
