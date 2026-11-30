@@ -49,7 +49,7 @@ Object.assign(MORE_A, AGENT_A, STUDIO_A, RH_A, CT_A, VISA_A, BOOKS_A, COST_A, {
   exitPreview() { if (!S.realMe) return; S.me = S.realMe; S.realMe = null; S.myAgent = null; UI.prof = null; shell(); startData(onData); startChat(onChat); location.hash = '#/dashboard'; route(); },
 });
 import { ROLES, roleName } from './core.js';
-import { buildDoc, statement, showDoc, printDoc } from './docs.js';
+import { buildDoc, statement, showDoc, printDoc, receiptDoc, creditNoteDoc, salarySlip } from './docs.js';
 import { myEmployee, leaveDays } from './hr.js';
 import { startChat, stopChat, chatView, openThread, closeThread, send, newChannel, newDM, unreadCount, chatState, drawMessages, uploadFile, downloadFile } from './chat.js';
 import { taskForm, myOpenTasks } from './tasks.js';
@@ -414,10 +414,16 @@ Object.assign(A, {
   filter(id, el) { UI.filter[el.dataset.k] = id; render(); },
   tab(id, el) { UI.tab[el.dataset.k] = id; render(); },
   doc(kind) { showDoc(buildDoc(kind, UI.edit.rec)); },
+  receiptDoc(i) { const d = receiptDoc(UI.edit.rec, +i); if (!d) return; if (!UI.edit.rec.payments[+i].receiptNo) { UI.edit.rec.payments[+i].receiptNo = d.fn; markDirty(); } showDoc(d); },
+  creditDoc(i) { const d = creditNoteDoc(UI.edit.rec, +i); if (!d) return; if (!UI.edit.rec.credits[+i].no) { UI.edit.rec.credits[+i].no = d.fn; markDirty(); } showDoc(d); },
+  payslip() { const e = UI.edit.rec; if (!e?.id) { toast('Save the employee first'); return; } const m = new Date(); m.setUTCDate(0); const mm = m.toISOString().slice(0, 7);
+    openModal('Salary slip — ' + (e.name || ''), `<div class="grid"><label>Month<input id="psMonth" type="month" value="${mm}"></label><label>Paid from <span class="note">empty = 1st of month</span><input id="psFrom" type="date"></label><label>Paid to <span class="note">empty = month end</span><input id="psTo" type="date"></label><label>Unpaid leave days<input id="psUnpaid" type="number" step="any" value="0"></label><label>Unpaid leave note<input id="psUnpaidNote" placeholder="29–31 October"></label><label>Additions (commission, bonus)<input id="psAdd" type="number" step="any" value="0"></label><label>Additions note<input id="psAddNote"></label><label>Deductions (advance, fines)<input id="psDed" type="number" step="any" value="0"></label><label>Deductions note<input id="psDedNote"></label></div><label style="margin-top:8px">Note on the slip<input id="psNote"></label>${(e.payslips || []).length ? `<p class="note" style="margin-top:10px">Issued before: ${(e.payslips || []).map(x => esc(x.month) + ' (' + esc(fmt(x.net, e.salaryCur || '')) + ')').join(' · ')}</p>` : ''}`, `<button class="btn p" data-act="payslipGo">Make salary slip</button>`); },
+  async payslipGo() { const e = UI.edit.rec; const v = id => $('#' + id)?.value || ''; const p = { month: v('psMonth'), from: v('psFrom'), to: v('psTo'), unpaid: v('psUnpaid'), unpaidNote: v('psUnpaidNote'), additions: v('psAdd'), addNote: v('psAddNote'), deductions: v('psDed'), dedNote: v('psDedNote'), note: v('psNote') };
+    const d = salarySlip(e, p); e.payslips = [...(e.payslips || []).filter(x => x.month !== p.month), { ...p, net: d.net, date: today() }]; await save('employees', e, { silent: true }); showDoc(d); },
   agentItin(id) { const i = S.itineraries.find(x => x.id === id); if (i) showDoc(buildDoc('itinPlain', { ...i, program: i.program || [] })); },
   myStatement() { showDoc(statement(S.me.agentId)); },
   agentDoc(id, el) { const b = S.bookings.find(x => x.id === id); if (b) showDoc(buildDoc(el.dataset.k, b)); },
-  stmt() { const a = $('#stmtAgent').value; if (!a) { toast('Choose an agent'); return; } showDoc(statement(a)); },
+  stmt() { const a = $('#stmtAgent').value; if (!a) { toast('Choose an agent'); return; } showDoc(statement(a, $('#stmtFrom')?.value || '', $('#stmtTo')?.value || '')); },
   qb(kind) { qbExport(kind); },
   step(i, el) { const q = UI.edit?.rec; const to = +i;
     if (q && Array.isArray(q.route)) { if (to === 2 && (!q.hotels?.length || q.hotels.length !== new Set((q.hotels || []).map(h => h.checkIn)).size || !q.hotels.some(h => h.supplierId || h.name))) syncHotels(q); if (to === 4 && !(q.program || []).length) q.program = daysFromRoute(q); }
@@ -445,7 +451,7 @@ Object.assign(A, {
   toggleDest(d) { const q = UI.edit.rec; q.destinations = q.destinations || []; const i = q.destinations.indexOf(d); if (i >= 0) q.destinations.splice(i, 1); else q.destinations.push(d); markDirty(); render(); },
   setIncl(v, el) { UI.edit.rec[el.dataset.k] = v === '1'; markDirty(); render(); },
   addItem(_, el) { const q = UI.edit.rec; const k = el.dataset.k; const cur = q.currency || 'AED'; const pax = num(q.adults) + num(q.children);
-    const item = { hotels: { name: '', category: 'Standard', meal: 'BB', checkIn: q.arrival || '', checkOut: q.departure || '', currency: 'USD', dest: (q.destinations || [])[0] || 'Sri Lanka', rooms: {} }, activities: { date: q.arrival || '', name: '', per: 'person', pax: pax || 1, price: '', currency: 'USD' }, misc: { date: '', desc: '', qty: 1, price: '', currency: cur }, payments: { date: today(), amount: '', method: 'Bank transfer', ref: '' } }[k];
+    const item = { hotels: { name: '', category: 'Standard', meal: 'BB', checkIn: q.arrival || '', checkOut: q.departure || '', currency: 'USD', dest: (q.destinations || [])[0] || 'Sri Lanka', rooms: {} }, activities: { date: q.arrival || '', name: '', per: 'person', pax: pax || 1, price: '', currency: 'USD' }, misc: { date: '', desc: '', qty: 1, price: '', currency: cur }, payments: { date: today(), amount: '', method: 'Bank transfer', ref: '' }, credits: { date: today(), amount: '', reason: '', refund: '' } }[k];
     (q[k] = q[k] || []).push(item); markDirty(); render(); },
   rmItem(i, el) { UI.edit.rec[el.dataset.k].splice(+i, 1); markDirty(); render(); },
   addTransport(dest) { const q = UI.edit.rec; const saved = S.rates.filter(x => x.approved !== false && ['Transfer', 'Tour'].includes(x.type) && (!x.destination || x.destination === dest));

@@ -36,7 +36,7 @@ EDIT.employee = r => { const mine = S.leaves.filter(l => l.employeeId === r.id).
   <label style="margin-top:10px">Links to documents (Google Drive)<textarea data-f="docLinks" placeholder="One link per line">${esc(r.docLinks)}</textarea></label></div>
   <div class="card"><h2>Emergency contact and notes</h2><div class="grid">${field('Emergency contact', inp('emergency', r.emergency))}${field('Bank / IBAN for salary', inp('bank', r.bank))}</div><label style="margin-top:10px">Notes${area('notes', r.notes)}</label></div>
   ${r.id ? `<div class="card"><h2>Leave <span class="sub">${num(r.annualLeave || 30) - leaveTaken(r.id)} annual days left this year</span></h2>${table(['Type', 'From', 'To', 'Days', 'Status'], mine.map(l => `<tr><td>${esc(l.type)}</td><td>${esc(l.from)}</td><td>${esc(l.to)}</td><td>${leaveDays(l)}</td><td>${tagFor(l.status || 'Pending')}</td></tr>`), 'No leave yet.')}</div>` : ''}
-  <div class="row"><button class="btn p" data-act="saveEmployee">Save</button><span class="sp"></span>${r.id ? `<button class="btn d s" data-act="delRec" data-id="employees">Delete</button>` : ''}</div>`; };
+  <div class="row"><button class="btn p" data-act="saveEmployee">Save</button>${r.id ? `<button class="btn" data-act="payslip">Salary slip</button>` : ''}<span class="sp"></span>${r.id ? `<button class="btn d s" data-act="delRec" data-id="employees">Delete</button>` : ''}</div>`; };
 
 V.leave = { title: 'Leave', render() {
   const me = myEmployee(); const st = UI.filter.lst || 'Pending';
