@@ -243,7 +243,7 @@ function setPath(obj, path, val) { const ks = path.split('.'); let o = obj; for 
 function store(el) { const r = UI.edit?.rec; if (!r) return;
   if (el.dataset.path) setPath(r, el.dataset.path, NUMERIC.test(el.dataset.path) && el.value !== '' ? num(el.value) : el.value);
   else if (el.dataset.f) { r[el.dataset.f] = el.value;
-    if ((el.dataset.f === 'terms' || el.dataset.f === 'invoiceDate') && r.terms) { const n = r.terms === 'Due on receipt' ? 0 : num(String(r.terms).replace(/\D/g, '')); r.dueDate = addDays(r.invoiceDate || today(), n); const d = document.querySelector('[data-f="dueDate"]'); if (d) d.value = r.dueDate; } } }
+    if ((el.dataset.f === 'invTerms' || el.dataset.f === 'invoiceDate') && r.invTerms) { const n = r.invTerms === 'Due on receipt' ? 0 : num(String(r.invTerms).replace(/\D/g, '')); r.dueDate = addDays(r.invoiceDate || today(), n); const d = document.querySelector('[data-f="dueDate"]'); if (d) d.value = r.dueDate; } } }
 function refreshCalcs() { const q = UI.edit?.rec; if (!q) return; if (UI.edit.kind === 'quote' && Array.isArray(q.route)) syncCost(q);
   document.querySelectorAll('[data-calc]').forEach(el => { const k = el.dataset.calc; if (k.startsWith('room:')) { const [, ref, part] = k.split(':'); el.textContent = calcText('room:' + ref, q)[part]; } else el.innerHTML = calcText(k, q); }); }
 document.addEventListener('input', e => { if (e.target.id === 'agentQ') { UI.agentQ = e.target.value; const pos = e.target.selectionStart; render(); const n = $('#agentQ'); n.focus(); n.setSelectionRange(pos, pos); return; } if (!UI.edit || !e.target.closest('#main')) return; store(e.target); refreshCalcs(); markDirty(); });
