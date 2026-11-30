@@ -1,0 +1,48 @@
+/* Company details, like QuickBooks "Account and settings": one page per company with its name, contact, tax numbers,
+   bank, invoice template and numbering, and a live preview of the invoice. Saved in settings/main.companies. */
+import { S, UI, $, esc, cfg, toast, isAdmin, CURS, today, addDays } from './core.js';
+import { db, doc, setDoc } from './fb.js';
+import { V } from './staff.js';
+import { buildDoc } from './docs.js';
+
+const TABS = [['company', 'Company'], ['contact', 'Contact info'], ['tax', 'Tax'], ['bank', 'Bank details'], ['forms', 'Invoice & documents'], ['numbers', 'Numbering']];
+const F = {
+  company: [['name', 'Company name (short, shown in the CRM)'], ['legalName', 'Legal name (on invoices)'], ['companyType', 'Company type, e.g. LLC, (PVT) LTD, PT'], ['country', 'Country'], ['licenceNo', 'Trade licence no.'], ['regNo', 'Registration no.'], ['group', 'Group (Le Ceylan or Curative)'], ['currency', 'Base currency', 'cur'], ['logo', 'Logo image link (leave empty for the standard logo)'], ['color', 'Brand colour', 'color']],
+  contact: [['email', 'Company email'], ['phone', 'Phone'], ['whatsapp', 'WhatsApp for agents'], ['web', 'Website'], ['emergency', 'Emergency numbers (vouchers)'], ['address', 'Address', 'area']],
+  tax: [['taxLabel', 'Tax number name', ['TRN', 'VAT No.', 'TIN', 'NPWP', 'Tax ID']], ['trn', 'Tax / VAT registration number'], ['vat', 'VAT %', 'number'], ['vatFrom', 'VAT registered since', 'date']],
+  bank: [['bankName', 'Bank name'], ['accName', 'Account name'], ['accNo', 'Account number'], ['iban', 'IBAN'], ['swift', 'SWIFT / BIC'], ['bankBranch', 'Branch'], ['bankCur', 'Account currency'], ['bank', 'Other bank accounts (free text)', 'area']],
+  forms: [['invoiceTitle', 'Invoice title', ['Tax Invoice', 'Invoice', 'Commercial Invoice']], ['payTerms', 'Default payment terms, e.g. Due on receipt'], ['invoiceNotes', 'Notes printed under every invoice', 'area'], ['hideTourNo', 'Hide the tour number on invoices', 'check'], ['hideAgentRef', 'Hide the agent reference on invoices', 'check'], ['hideVatSummary', 'Hide the VAT summary', 'check']],
+  numbers: [['short', 'Tour and invoice number prefix, e.g. LCD/{YY}/ ({YY} = year)']],
+};
+const coList = () => cfg().companies || [];
+const sample = co => ({ company: co.id, agent: (S.agents || [])[0]?.id || '', no: (co.short || 'LCD/{YY}/').replace('{YY}', today().slice(2, 4)) + '002624', invoiceNo: (co.short || 'LCD/{YY}/').replace('{YY}', today().slice(2, 4)) + '002624', invoiceDate: today(), dueDate: addDays(today(), 7), invTerms: co.payTerms || 'Due on receipt', currency: co.currency || 'USD', arrival: addDays(today(), 20), departure: addDays(today(), 25), adults: 2, lead: 'Mr. Sample Guest', destinations: ['Sri Lanka'], agentRef: 'REF-01', hotels: [{ name: 'Sample Hotel', checkIn: addDays(today(), 20), checkOut: addDays(today(), 25), category: 'Deluxe Room', meal: 'BB', currency: co.currency || 'USD', rooms: { DBL: { n: 1, rate: 300 } } }], transport: [], activities: [], misc: [], payments: [], credits: [] });
+const field = (co, [k, l, t]) => { const v = co[k] ?? '', a = `data-cf="${k}"`;
+  if (t === 'area') return `<label class="full">${l}<textarea ${a} rows="3">${esc(v)}</textarea></label>`;
+  if (t === 'check') return `<label class="rh-chk full"><input type="checkbox" ${a} ${v ? 'checked' : ''}> ${l}</label>`;
+  if (t === 'cur') return `<label>${l}<select ${a}>${CURS.map(x => `<option ${x === v ? 'selected' : ''}>${x}</option>`).join('')}</select></label>`;
+  if (Array.isArray(t)) return `<label>${l}<input ${a} list="cf_${k}" value="${esc(v)}"><datalist id="cf_${k}">${t.map(x => `<option value="${esc(x)}">`).join('')}</datalist></label>`;
+  if (t === 'color') return `<label>${l}<input ${a} type="color" value="${esc(v || '#3F7BAB')}" style="height:38px;padding:2px"></label>`;
+  return `<label>${l}<input ${a} type="${t || 'text'}" value="${esc(v)}"></label>`; };
+
+V.company = { title: 'Company details', render(id) {
+  if (!isAdmin()) return `<div class="pagehead"><div><h1>No access</h1><p class="lead">Only the admin can change company details.</p></div></div>`;
+  const cos = coList(); if (!cos.length) return `<div class="empty">No companies yet. <a href="#/settings">Add them in Settings</a>.</div>`;
+  const ci = Math.max(0, cos.findIndex(c => c.id === (UI.cfCo || cos[0].id))); const co = cos[ci]; const tab = UI.cfTab || 'company';
+  let prev = ''; try { const d = buildDoc('tax', sample(co)); prev = d?.html || ''; } catch (e) { prev = '<p class="note">Preview not available.</p>'; }
+  return `<div class="pagehead"><div><h1>Company details</h1><p class="lead">Names, contacts, tax numbers, bank and invoice layout for each company. Everything here prints on its invoices, vouchers and itineraries.</p></div></div>
+  <div class="segm" style="margin-bottom:12px;flex-wrap:wrap">${cos.map(c => `<button class="${c.id === co.id ? 'on' : ''}" data-act="cfCo" data-id="${esc(c.id)}">${esc(c.name || 'New company')}</button>`).join('')}</div>
+  <div class="cfwrap"><div class="card"><div class="tabs" style="margin-bottom:12px">${TABS.map(([k, l]) => `<button class="${k === tab ? 'on' : ''}" data-act="cfTab" data-id="${k}">${l}</button>`).join('')}</div>
+  <div class="grid" id="cfForm">${F[tab].map(f => field(co, f)).join('')}</div>
+  ${tab === 'company' && co.logo ? `<div style="margin-top:10px"><img src="${esc(co.logo)}" alt="" style="max-height:60px"></div>` : ''}
+  <div class="row" style="margin-top:14px"><span class="sp"></span><button class="btn p" data-act="cfSave" data-id="${esc(co.id)}">Save ${esc(co.name || 'company')}</button></div></div>
+  <div class="card cfprev"><h2>Invoice preview <span class="sub">sample, updates when you save</span></h2><div class="cfpaper">${prev}</div></div></div>`;
+} };
+
+export const CO_A = {
+  cfCo(id) { UI.cfCo = id; location.hash = '#/company'; window.LC?.render?.(); },
+  cfTab(id) { UI.cfTab = id; window.LC?.render?.(); },
+  async cfSave(id, btn) { const cos = JSON.parse(JSON.stringify(coList())); const co = cos.find(c => c.id === id); if (!co) return;
+    document.querySelectorAll('#cfForm [data-cf]').forEach(el => { const k = el.dataset.cf; co[k] = el.type === 'checkbox' ? el.checked : el.type === 'number' ? (el.value === '' ? '' : Number(el.value)) : el.value.trim(); });
+    if (!co.name) { toast('Add the company name'); return; }
+    btn.disabled = true; try { await setDoc(doc(db, 'settings', 'main'), { companies: cos }, { merge: true }); S.settings.companies = cos; toast('Company details saved'); window.LC?.render?.(); } catch (e) { btn.disabled = false; toast('Could not save: ' + (e.code || e.message)); } },
+};
