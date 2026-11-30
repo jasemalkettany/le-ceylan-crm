@@ -478,3 +478,17 @@ h1.rot{display:grid}h1.rot span{grid-area:1/1;opacity:0;animation:rotT 20s infin
 .rtmap{width:100%;border-radius:12px;overflow:hidden;border:1px solid var(--line,#E2E6E9);background:#EEF3F8}
 .rtpin span{display:flex;align-items:center;justify-content:center;width:26px;height:26px;border-radius:50%;background:#3C79A9;color:#fff;font:700 12px Poppins,Arial;border:2px solid #fff;box-shadow:0 2px 6px rgba(0,0,0,.3)}
 .gmap{width:100%;border:0;border-radius:10px;margin:8px 0 4px}details.gm{margin:8px 0}
+.ofper{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 10px}
+.ofper .chip{white-space:nowrap}
+.oftbl td,.oftbl th{white-space:nowrap}
+.oftbl td:first-child{white-space:normal;min-width:180px}
+.oftbl{width:100%}
+.rc-lines{margin-top:6px;border-top:1px dashed var(--line,#DDE4EC);padding-top:6px;font-size:12.5px}
+.rc-lines .kvrow{display:flex;justify-content:space-between;gap:12px;white-space:nowrap}
+.rc-lines .kvrow span{white-space:normal}
+.rs-wrap .scroll{max-height:70vh;overflow:auto}
+table.rs{border-collapse:collapse;font-size:12px}
+table.rs th{position:sticky;top:0;background:var(--sand,#F4F1EA);z-index:1;text-align:left;padding:6px 4px;white-space:nowrap;font-size:11px}
+table.rs td{padding:2px 3px;border-bottom:1px solid #EEE;white-space:nowrap}
+table.rs input,table.rs select{padding:4px 5px;font-size:12px;min-height:0;height:28px}
+table.rs tr.dirty td{background:#FFF8E1}

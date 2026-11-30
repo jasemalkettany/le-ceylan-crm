@@ -78,7 +78,7 @@ export function buildPortal(kitT) {
   }
   const out = {};
   for (const t of tiers()) {
-    const price = x => Math.ceil(num(x.markup) ? conv(num(x.cost) + num(x.markup), x.currency) : applyMk(t, x.type, conv(num(x.cost), x.currency)));
+    const price = x => Math.ceil(num(x.markupPct) ? conv(num(x.cost) * (1 + num(x.markupPct) / 100), x.currency) : num(x.markup) ? conv(num(x.cost) + num(x.markup), x.currency) : applyMk(t, x.type, conv(num(x.cost), x.currency)));
     for (const [k, h] of Object.entries(hotels)) { const { rates: rs, ...rest } = h; out[`${t.id}_h_${slug(k)}`] = { ...rest, tier: t.id, currency: pc, rooms: rs.map(x => ({ cancel: x.cancel || rest.cancelDef || '', freeDays: num(x.freeDays) || num(rest.freeDaysDef) || 0, service: x.service || '', meal: x.meal || '', validFrom: x.validFrom || '', validTo: x.validTo || '', price: price(x), unit: x.unit || '', notes: x.agentNote || '', extra: !!x.supplement || SUPP.test(x.service || ''), kind: x.suppKind || '' })).sort((a, b) => (a.extra - b.extra) || a.price - b.price) }; }
     for (const [k, g] of Object.entries(tours)) { const { rates: rs, ...rest } = g; out[`${t.id}_t_${slug(k)}`] = { ...rest, tier: t.id, currency: pc, items: rs.map(x => ({ service: x.service || '', type: x.type || '', kind: x.kind || x.type || '', city: x.city || '', from: x.from || '', to: x.to || '', vehicle: x.vehicle || '', pax: num(x.pax) || '', bags: num(x.bags) || '', validFrom: x.validFrom || '', validTo: x.validTo || '', price: price(x), unit: x.unit || '', notes: x.agentNote || '' })).sort((a, b) => a.service.localeCompare(b.service)) }; }
   }

@@ -142,8 +142,29 @@ const withMk = v => { const m = amk(); return m.t === 'amt' ? v + num(m.v) : v *
 function offerTable(o, mk, html) {
   const t = o.table; if (!t || !(t.rows || []).length) return '';
   const cell = v => v == null || v === '' ? '–' : money(Math.ceil(mk ? withMk(conv(v, 'USD')) : conv(v, 'USD')), agentCur());
-  if (html) return `<div style="margin-top:14px"><b style="color:#3C79A9">${esc(t.title)}</b><table style="width:100%;border-collapse:collapse;font-size:12px;margin-top:6px"><tr><th style="text-align:left;padding:5px;border-bottom:2px solid #3C79A9">Room</th>${t.cols.map(c => `<th style="text-align:right;padding:5px;border-bottom:2px solid #3C79A9">${esc(c)}</th>`).join('')}</tr>${t.rows.map(r => `<tr><td style="padding:5px;border-bottom:1px solid #E1E9F1">${esc(r.name)}</td>${r.prices.map(v => `<td style="text-align:right;padding:5px;border-bottom:1px solid #E1E9F1">${esc(cell(v))}</td>`).join('')}</tr>`).join('')}</table><div style="color:#6C7C8E;font-size:12px;margin-top:4px">${esc(t.extra || '')}</div></div>`;
-  return `<div class="card"><h2>${esc(t.title)} <span class="sub">${mk ? 'your selling price, with your markup' : 'your net price'}</span></h2><div class="scroll"><table class="tbl"><thead><tr><th>Room</th>${t.cols.map(c => `<th class="num">${esc(c)}</th>`).join('')}</tr></thead><tbody>${t.rows.map(r => `<tr><td><b>${esc(r.name)}</b></td>${r.prices.map(v => `<td class="num">${esc(cell(v))}</td>`).join('')}</tr>`).join('')}</tbody></table></div>${t.extra ? `<p class="note">${esc(t.extra)}</p>` : ''}</div>`;
+  const split = n => { const m = String(n).match(/^(\d+)\s*nights?\s*·\s*(.+)$/i); return m ? [m[2], m[1] + ' nights'] : [n, '']; };
+  const pkg = t.rows.some(r => split(r.name)[1]);
+  // supplements of the same resort (extra adult, child, meal plans, transfers), from the published hotel rates
+  const hn = String(o.title || '').split(/\s[–-]\s/)[0].toLowerCase().replace(/^sun\s+/, '');
+  const ho = (S.portal || []).find(d => d.kind === 'hotel' && hn && d.name.toLowerCase().replace(/^sun\s+/, '').includes(hn));
+  const sups = (ho?.rooms || []).filter(r => r.extra || r.kind || /extra|child|supplement|seaplane|speedboat|transfer|board|inclusive/i.test(r.service)).filter(r => !/extra night/i.test(r.service));
+  const seen = new Set(); const supRows = sups.filter(r => { const k = r.service.replace(/·.*$/, '').trim() + '|' + r.price + '|' + r.unit; if (seen.has(k)) return false; seen.add(k); return true; });
+  const supPrice = r => num(r.price) ? money(mk ? withMk(num(r.price)) : num(r.price), ho.currency) : 'Free';
+  const unitTxt = String(t.unit || '').replace(/^USD\s*/i, '');
+  const meal = o.meal || (/full board/i.test(o.title + t.title) ? 'Full board' : /half board/i.test(o.title + t.title) ? 'Half board' : /all inclusive/i.test(o.title + t.title) ? 'All inclusive' : 'Bed & breakfast');
+  if (html) {
+    const C = '#3C79A9', td = 'padding:6px 10px;border-bottom:1px solid #E1E9F1;white-space:nowrap';
+    return `<div style="margin-top:14px"><div style="font-weight:700;color:${C};font-size:15px">${esc(t.title)}</div><div style="color:#6C7C8E;font-size:12px;margin-bottom:8px">Prices ${esc(unitTxt)} · ${esc(meal)} · in ${esc(agentCur())}</div>
+    ${t.cols.map((c, ci) => `<div style="page-break-inside:avoid;margin-bottom:12px"><div style="background:${C};color:#fff;padding:6px 10px;font-weight:600;font-size:13px">${esc(c)}</div><table style="width:100%;border-collapse:collapse;font-size:12.5px">${t.rows.map(r => { const [room, nts] = split(r.name); return `<tr><td style="${td};white-space:normal">${esc(room)}</td>${pkg ? `<td style="${td};color:#6C7C8E">${esc(nts)}</td>` : ''}<td style="${td};text-align:right;font-weight:700">${esc(cell(r.prices[ci]))}</td></tr>`; }).join('')}</table></div>`).join('')}
+    ${supRows.length ? `<div style="page-break-inside:avoid"><div style="background:#EDF3F8;color:${C};padding:6px 10px;font-weight:600;font-size:13px">Supplements</div><table style="width:100%;border-collapse:collapse;font-size:12.5px">${supRows.map(r => `<tr><td style="${td};white-space:normal">${esc(r.service)}</td><td style="${td};color:#6C7C8E">${esc(r.unit || '')}</td><td style="${td};text-align:right;font-weight:700">${esc(supPrice(r))}</td></tr>`).join('')}</table></div>` : ''}
+    ${t.extra ? `<div style="color:#6C7C8E;font-size:12px;margin-top:6px">${esc(t.extra)}</div>` : ''}</div>`;
+  }
+  const pi = Math.min(num(UI.ofPer?.[o.id]), t.cols.length - 1);
+  return `<div class="card"><h2>${esc(t.title)} <span class="sub">${mk ? 'your selling price, with your markup' : 'your net price'} · ${esc(unitTxt)} · ${esc(meal)}</span></h2>
+  <div class="ofper">${t.cols.map((c, i) => `<button class="chip ${i === pi ? 'on' : ''}" data-act="ofPer" data-id="${esc(o.id)}" data-k="${i}">${esc(c)}</button>`).join('')}</div>
+  <table class="tbl oftbl"><thead><tr><th>Room</th>${pkg ? '<th>Stay</th>' : ''}<th class="num">${esc(t.cols[pi])}</th></tr></thead><tbody>${t.rows.map(r => { const [room, nts] = split(r.name); return `<tr><td><b>${esc(room)}</b></td>${pkg ? `<td>${esc(nts)}</td>` : ''}<td class="num">${esc(cell(r.prices[pi]))}</td></tr>`; }).join('')}</tbody></table>
+  ${supRows.length ? `<h2 style="margin-top:16px">Supplements <span class="sub">added on top of the room price</span></h2><table class="tbl oftbl"><thead><tr><th>Supplement</th><th>Charged</th><th class="num">Price</th></tr></thead><tbody>${supRows.map(r => `<tr><td>${esc(r.service)}</td><td>${esc(r.unit || '')}</td><td class="num">${esc(supPrice(r))}</td></tr>`).join('')}</tbody></table>` : ''}
+  ${t.extra ? `<p class="note">${esc(t.extra)}</p>` : ''}</div>`;
 }
 
 /* ---------- Sri Lanka route builder ---------- */
@@ -282,6 +303,7 @@ const req = (title, text, extra = {}) => { UI.hsReq = { title, text, ...extra };
   openModal('Check availability', `<p class="note">Choose how to send it. We reply with availability and confirmation.</p><textarea id="hsText" style="min-height:200px">${esc(text)}</textarea><div class="row" style="margin-top:12px"><button class="btn p" data-act="hsSend" data-k="wa" ${wa ? '' : 'disabled'}>Send on WhatsApp</button><button class="btn" data-act="hsSend" data-k="mail" ${em ? '' : 'disabled'}>Send by email</button></div>`); };
 function slText(k, s, res) { return `Sri Lanka package: ${s.title}${s.qname ? ' (' + s.qname + ')' : ''}\nArrival: ${s.start || '…'} · ${s.nights.length} nights · ${res.pax} guests (${num(s.adults)} adults${num(s.children) ? ', ' + num(s.children) + ' children' : ''})\nRoute: ${res.stops.map(x => `${x.nights}N ${x.area}${x.hotel ? ' (' + x.hotel.name + ')' : ''}`).join(' → ')}\nVehicle: ${res.vehicle.name}${res.needGuide ? ` · national guide ${s.guideLang || ''}` : ''}\nTotal: ${money(res.total, res.cur)} (${money(res.perPerson, res.cur)} per person)${s.no ? '\nQuote ref: ' + s.no : ''}\n\nAgent: ${me().name || ''} · ${S.me?.name || ''}`; }
 export const AGENT_A = {
+  ofPer(id, el) { UI.ofPer = { ...(UI.ofPer || {}), [id]: num(el.dataset.k) }; redraw(); },
   amkSet() { UI.amk = { v: num($('#amkV').value), t: $('#amkT').value }; UI.amkShow = true; redraw(); toast('Markup applied. Download the PDF to send it to your client.'); },
   amkShow(_, el) { UI.amkShow = el.checked; redraw(); },
   dArea(a) { UI.dArea = a; redraw(); },
