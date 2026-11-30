@@ -276,7 +276,7 @@ export const COST_A = {
       q.status = 'Sent'; await UI.saveQuote(); toast('Shown in the agent portal'); } catch (e) { toast('Could not send: ' + (e.code || e.message)); } },
   qtBook() { const q = UI.edit.rec; if (!q.agent) { toast('Choose the agent first'); return; }
     const cos = cfg().companies || []; const d = (q.destinations || []).join(' '); const sl = /sri lanka|maldives/i.test(d) || !d;
-    const local = cos.filter(c => sl ? /sri lanka/i.test(c.country || c.name) : /bali|indonesia/i.test((c.country || '') + c.name));
+    const local = cos.filter(c => sl ? /sri lanka|\(pvt\)/i.test((c.country || '') + ' ' + c.name) : /bali|indonesia/i.test((c.country || '') + c.name));
     const uae = cos.find(c => /uae|llc/i.test((c.country || '') + ' ' + c.name)) || cos[0];
     openModal('Book this quotation', `<p class="note">Choose the company that books the services. Hotel vouchers go out under this company with its own logo and address. The agent always receives the invoice and the client voucher from ${esc(uae?.name || 'Le Ceylan LLC')}. A local company invoices ${esc(uae?.name || 'Le Ceylan LLC')} internally at net cost plus USD 10.</p><label>Book through<select id="bkCo">${(local.length ? local : cos.filter(c => c !== uae)).map(c => `<option value="${esc(c.id)}">${esc(c.name)}</option>`).join('')}<option value="none">${esc(uae?.name || 'Le Ceylan LLC')} directly (no local company)</option></select></label><div class="row" style="margin-top:12px"><button class="btn p" data-act="qtBookGo">Create booking</button></div>`); },
   async qtBookGo() { const q = UI.edit.rec; const cos = cfg().companies || []; const uae = cos.find(c => /uae|llc/i.test((c.country || '') + ' ' + c.name)) || cos[0];

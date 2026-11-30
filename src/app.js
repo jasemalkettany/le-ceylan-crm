@@ -241,7 +241,8 @@ function getPath(obj, path) { return path.split('.').reduce((o, k) => (o == null
 function setPath(obj, path, val) { const ks = path.split('.'); let o = obj; for (let i = 0; i < ks.length - 1; i++) { const k = ks[i]; if (o[k] == null) o[k] = /^\d+$/.test(ks[i + 1]) ? [] : {}; o = o[k]; } o[ks[ks.length - 1]] = val; }
 function store(el) { const r = UI.edit?.rec; if (!r) return;
   if (el.dataset.path) setPath(r, el.dataset.path, NUMERIC.test(el.dataset.path) && el.value !== '' ? num(el.value) : el.value);
-  else if (el.dataset.f) r[el.dataset.f] = el.value; }
+  else if (el.dataset.f) { r[el.dataset.f] = el.value;
+    if ((el.dataset.f === 'terms' || el.dataset.f === 'invoiceDate') && r.terms) { const n = r.terms === 'Due on receipt' ? 0 : num(String(r.terms).replace(/\D/g, '')); r.dueDate = addDays(r.invoiceDate || today(), n); const d = document.querySelector('[data-f="dueDate"]'); if (d) d.value = r.dueDate; } } }
 function refreshCalcs() { const q = UI.edit?.rec; if (!q) return; if (UI.edit.kind === 'quote' && Array.isArray(q.route)) syncCost(q);
   document.querySelectorAll('[data-calc]').forEach(el => { const k = el.dataset.calc; if (k.startsWith('room:')) { const [, ref, part] = k.split(':'); el.textContent = calcText('room:' + ref, q)[part]; } else el.innerHTML = calcText(k, q); }); }
 document.addEventListener('input', e => { if (e.target.id === 'agentQ') { UI.agentQ = e.target.value; const pos = e.target.selectionStart; render(); const n = $('#agentQ'); n.focus(); n.setSelectionRange(pos, pos); return; } if (!UI.edit || !e.target.closest('#main')) return; store(e.target); refreshCalcs(); markDirty(); });
@@ -497,9 +498,11 @@ Object.assign(A, {
     const st = S.settings || {}; const fx = { ...(st.fx || {}) }, lock = { ...(st.fxLock || {}) }, fard = { ...(st.fxFardan || {}) };
     for (const [c, r] of Object.entries(found)) { fx[c] = +(1 / r).toPrecision(6); fard[c] = today(); }
     try { await setDoc(doc(db, 'settings', 'main'), { fx, fxFardan: fard, fxLock: lock }, { merge: true }); toast('Al Fardan rates saved: ' + Object.entries(found).map(([c, r]) => c + ' ' + r).join(', ')); render(); } catch (e) { toast('Could not save: ' + (e.code || e.message)); } },
+  finCo(id) { try { localStorage.setItem('lc_co', id || ''); } catch (x) { } const cs = $('#coSel'); if (cs) cs.value = id || ''; render(); },
+  async icPaid() { const r = UI.edit.rec; if (!r.ic?.no) return; const amt = r.ic.amount != null ? num(r.ic.amount) : icAmount(r); if (num(r.ic.paid) >= amt - .5) { r.ic.paid = 0; r.ic.paidDate = ''; } else { r.ic.paid = amt; r.ic.paidDate = today(); } const id = await save('bookings', r); if (id) { toast(r.ic.paid ? 'Intercompany invoice marked paid' : 'Marked unpaid'); render(); } },
   async icIssue() { const r = UI.edit.rec; const op = r.opCompany ?? opCompanyFor(r); if (!op) { toast('Choose the local company first'); return; }
     r.opCompany = op; const c = coById(op); const pre = (/curative/i.test(c.name) ? 'CV' : /bali/i.test(c.name) ? 'LCB' : 'LCSL') + '/IC/' + today().slice(2, 4) + '/';
-    r.ic = { no: pre + String(await nextNo('ic_' + op, '', 0)).padStart(4, '0'), date: today(), amount: icAmount(r), currency: r.currency, from: op, to: r.company };
+    r.ic = { no: pre + String(await nextNo('ic_' + op, '', 0)).padStart(4, '0'), date: today(), due: addDays(today(), 30), amount: icAmount(r), currency: r.currency, from: op, to: r.company };
     const id = await save('bookings', r); if (id) { toast('Intercompany invoice ' + r.ic.no + ' issued'); render(); } },
   bkCancelAsk() { openModal('Cancel booking ' + (UI.edit.rec.no || ''), `<p>Write why this booking is cancelled. ${isAdmin() ? 'As admin or manager you can confirm it on the next screen.' : 'The admin or a manager confirms it before it is cancelled.'}</p><label>Reason<textarea id="cxReason" rows="4" placeholder="Guest cancelled, agent request, visa refused…"></textarea></label>`, `<button class="btn" data-act="closeModal">Back</button><button class="btn d" data-act="bkCancelSend">Ask to cancel</button>`); },
   async bkCancelSend() { const reason = ($('#cxReason')?.value || '').trim(); if (reason.length < 4) { toast('Write the reason for cancelling'); return; }

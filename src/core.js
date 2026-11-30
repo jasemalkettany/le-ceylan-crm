@@ -211,13 +211,13 @@ export async function remove(col, id) { try { await deleteDoc(doc(db, col, id));
 
 // tour numbers run per company: the prefix comes from the company (Tour number prefix, {YY} = year), 6 digits,
 // and the agent invoice carries the same number as the tour, as in QuickBooks (LCD/26/002622)
-export const DEFAULT_PREFIX = n => /curative/i.test(n) ? 'CV{YY}-' : /bali|indonesia/i.test(n) ? 'LCB/{YY}/' : /sri lanka/i.test(n) ? 'LCSL/{YY}/' : 'LCD/{YY}/';
+export const DEFAULT_PREFIX = n => /curative/i.test(n) ? 'CV{YY}-' : /bali|indonesia/i.test(n) ? 'LCB/{YY}/' : /sri lanka|destinations \(pvt\)|\(pvt\) ltd/i.test(n) ? 'LCSL/{YY}/' : 'LCD/{YY}/';
 export async function tourNo(coId) { const c = coById(coId); const pre = (c.short && /[/\-]$/.test(c.short) ? c.short : DEFAULT_PREFIX(c.name || '')).replace('{YY}', today().slice(2, 4));
   const n = await nextNo('tour_' + (coId || 'x'), '', 0); return pre + String(num(n)).padStart(6, '0'); }
 // the local company that runs the tour on the ground: Sri Lanka by Le Ceylan Sri Lanka (Curative for Curative agents), Bali and Indonesia by Le Ceylan Bali
 export function opCompanyFor(b) { const cos = cfg().companies || []; const d = (b.destinations || []).join(' ');
   const find = re => (cos.find(c => re.test(c.name || '')) || {}).id || '';
-  if (/sri lanka/i.test(d)) { const ag = (S.agents || []).find(a => a.id === b.agent); return (ag && /curative/i.test(coById(ag.company).name || '')) || /curative/i.test(coById(b.company).name || '') ? find(/curative/i) : find(/le ceylan sri lanka/i); }
+  if (/sri lanka/i.test(d)) { const ag = (S.agents || []).find(a => a.id === b.agent); return (ag && /curative/i.test(coById(ag.company).name || '')) || /curative/i.test(coById(b.company).name || '') ? find(/curative/i) : find(/le ceylan (sri lanka|destinations)/i); }
   if (/bali|indonesia/i.test(d)) return find(/bali/i);
   return ''; }
 // what the local company charges Le Ceylan LLC: the agent invoice less USD 10 (for now)
