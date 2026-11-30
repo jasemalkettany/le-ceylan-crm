@@ -245,7 +245,7 @@ export function daysFromRoute(q) {
   const n = (q.route || []).length;
   return (q.route || []).map((r, i) => { const acts = (r.acts || []).filter(a => a.name).map(a => a.name);
     const title = i === 0 ? `Arrival – ${r.from === 'Airport' ? 'airport' : r.from || ''} to ${r.to || ''}`.replace(/ to $/, '') : i === n - 1 && /airport/i.test(r.to || '') ? `${r.from} to the airport – departure` : r.from === r.to || !r.to ? `${r.from} – full day` : `${r.from} to ${r.to}`;
-    const ms = (q.misc || []).filter(m => m.date === addDays(q.arrival, i) && (m.desc || m.item)).map(m => `${m.item && m.item !== 'Other' ? m.item + ': ' : ''}${m.desc || ''}`.trim());
+    const ms = (q.misc || []).filter(m => m.date === addDays(q.arrival, i) && (m.desc || m.item)).map(m => (m.desc ? `${m.item && m.item !== 'Other' ? m.item + ': ' : ''}${m.desc}` : (m.item !== 'Other' ? m.item : '')).trim()).filter(Boolean);
     const desc = [i === 0 ? (isBali(q) ? 'Welcome to Bali! Meet our driver at the airport.' : 'Welcome to Sri Lanka! Meet our chauffeur guide at the airport.') : '', isBali(q) && r.svc ? (baliRates().find(x => x.id === r.svc)?.name || '').replace(/\s*·[^·]*$/, '') + '.' : '', acts.length ? 'Today: ' + acts.join(', ') + '.' : '', txt(r.to) || txt(r.from), ms.length ? ms.join('. ') + '.' : '', i === n - 1 && /airport/i.test(r.to || '') ? 'Transfer to the airport for your flight home.' : ''].filter(Boolean).join(' ');
     return { title, description: desc, overnight: i < n - 1 ? (r.to || r.from || '') : '', meals: '', photos: [] }; });
 }
