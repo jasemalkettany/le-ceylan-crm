@@ -28,7 +28,7 @@ async function draw(el) {
   m.fitBounds(L.latLngBounds(line).pad(0.25), { maxZoom: 10 });
 }
 const scan = () => document.querySelectorAll('.rtmap:not([data-done])').forEach(el => draw(el));
-new MutationObserver(() => scan()).observe(document.documentElement, { childList: true, subtree: true });
+if (typeof document !== "undefined" && typeof MutationObserver !== "undefined") new MutationObserver(() => scan()).observe(document.documentElement, { childList: true, subtree: true });
 
 /* ---------- printable route map: island outline, the route in order, numbered stops (pure SVG, prints in any PDF) ---------- */
 const OUT_SL = [[9.83, 80.21], [9.66, 80.02], [9.36, 79.92], [9.0, 79.9], [8.55, 79.86], [8.03, 79.83], [7.57, 79.79], [7.2, 79.83], [6.93, 79.84], [6.58, 79.95], [6.42, 79.99], [6.12, 80.1], [6.03, 80.21], [5.95, 80.45], [5.92, 80.59], [6.02, 80.79], [6.12, 81.12], [6.37, 81.52], [6.6, 81.7], [6.87, 81.84], [7.41, 81.83], [7.72, 81.7], [7.93, 81.57], [8.25, 81.4], [8.58, 81.23], [8.7, 81.2], [9.0, 81.0], [9.27, 80.82], [9.55, 80.5], [9.83, 80.21]];
