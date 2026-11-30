@@ -559,3 +559,5 @@ table.rs tr.dirty td{background:#FFF8E1}
 .of-sec.ok li:before{content:'✓';color:#2E7D32}.of-sec.x li:before{content:'✗';color:#B3261E}.of-sec.i li:before{content:'•';color:#3C79A9;font-size:18px;line-height:1.1}
 .of-tail{margin:12px 0 0}
 @media(max-width:640px){.ofblk-h,.ofrow{grid-template-columns:1fr auto;padding:9px 10px}.ofblk-h span:nth-child(2),.ofrow .s{display:none}.ofrow .r{white-space:normal}}
+.ofblk.nostay .ofblk-h,.ofblk.nostay .ofrow{grid-template-columns:minmax(0,1fr) 150px}
+.ofrow .r{white-space:normal;overflow:visible}
