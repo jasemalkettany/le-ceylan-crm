@@ -216,3 +216,51 @@ export const BOOKS_A = {
   async bkWipeQB(_, btn) { if (!confirmBtn(btn, 'Click again to remove every QuickBooks transaction from this company')) return; btn.disabled = true;
     const ids = L().filter(t => t.source === 'quickbooks').map(t => t.id); for (let i = 0; i < ids.length; i += 400) { const b = writeBatch(db); ids.slice(i, i + 400).forEach(id => b.delete(doc(db, 'ledger', id))); await b.commit(); } toast('Removed'); loadLedger(true); },
 };
+
+/* ---------- Finance tabs: company expenses and payroll (registered on V so staff.js needs no import) ---------- */
+const monthName = ym => new Date(ym + '-15T12:00:00').toLocaleDateString('en-GB', { month: 'long', year: 'numeric' });
+const isExp = a => grpOf(a.type) === 'expense';
+const staffOf = c => (S.employees || []).filter(e => (e.status || 'Active') !== 'Left' && (e.company || '') === c);
+const payOf = e => num(e.salary) + num(e.allowances);
+const inCoCur = (v, c) => { if (!c || c === cur()) return v; const r = cfg().fx || {}; const a = num(r[c]), b = num(r[cur()]); return a && b ? v * a / b : NaN; };
+V.finExtra = {
+  expenses() {
+    if (!co()) return needCo();
+    if (UI.ledgerCo !== co() && !UI.ledgerLoading) loadLedger();
+    if (UI.ledgerLoading || UI.ledgerCo !== co()) return '<div class="empty">Opening the books…</div>';
+    if (!accts().length) return `<p>This company has no chart of accounts yet.</p><a class="btn p" href="#/books/home">Set up the books</a>`;
+    const ym = today().slice(0, 7), yr = today().slice(0, 4);
+    const rows = L().flatMap(t => (t.lines || []).filter(l => num(l.dr) > 0 && isExp(acctById(l.acct))).map(l => ({ t, l, a: acctById(l.acct) }))).sort((x, y) => (y.t.date || '').localeCompare(x.t.date || ''));
+    const by = {}; rows.filter(x => (x.t.date || '').startsWith(yr)).forEach(x => { const k = x.a.name || '—'; by[k] = by[k] || [0, 0]; by[k][1] += num(x.l.dr); if ((x.t.date || '').startsWith(ym)) by[k][0] += num(x.l.dr); });
+    const list = Object.entries(by).sort((a, b) => b[1][1] - a[1][1]); const tm = list.reduce((s, [, v]) => s + v[0], 0), ty = list.reduce((s, [, v]) => s + v[1], 0);
+    return `<div class="qbbar"><div class="qbseg"><div class="qbv">${m(tm)}</div><div class="note">Expenses in ${esc(monthName(ym))}</div><div class="qbline bad" style="width:${ty ? Math.max(4, tm / ty * 100) : 4}%"></div></div><div class="qbseg"><div class="qbv">${m(ty)}</div><div class="note">Expenses in ${yr}</div><div class="qbline gr" style="width:100%"></div></div></div>
+    <div class="row" style="margin:14px 0 8px"><span class="note">Salaries, rent, utilities, visas, marketing, software and other running costs of ${esc(coById(co()).name || '')}</span><span class="sp"></span><button class="btn p" data-act="bkNew" data-id="Expense">+ Add expense</button><button class="btn" data-act="bkNew" data-id="Bill">+ Add bill</button></div>
+    <div class="g2"><div>${table(['Category', 'This month ', yr + ' '], list.map(([n, v]) => `<tr><td><b>${esc(n)}</b></td><td class="num">${v[0] ? m(v[0]) : ''}</td><td class="num"><b>${m(v[1])}</b></td></tr>`), 'No expenses recorded yet.')}</div>
+    <div>${table(['Date', 'Payee', 'Category', 'Amount '], rows.slice(0, 60).map(x => `<tr class="click" data-act="bkOpen" data-id="${esc(x.t.id)}"><td class="note">${nice(x.t.date)}</td><td>${esc(x.t.party || x.t.memo || x.t.type)}</td><td>${esc(x.a.name || '')}</td><td class="num"><b>${m(x.l.dr)}</b></td></tr>`), 'No expenses recorded yet.')}</div></div>`;
+  },
+  payroll() {
+    if (!co()) return needCo();
+    if (!UI.canHR) return '<p class="note">Payroll needs access to HR. Ask the admin to add the HR section to your user.</p>';
+    if (UI.ledgerCo !== co() && !UI.ledgerLoading) loadLedger();
+    const ym = UI.payMonth || today().slice(0, 7); const team = staffOf(co()).sort((a, b) => (a.name || '').localeCompare(b.name || ''));
+    const tot = team.reduce((s, e) => s + inCoCur(payOf(e), e.salaryCur || cur()), 0); const done = L().find(t => t.payroll === ym);
+    return `<div class="row" style="margin-bottom:10px"><label class="inl">Month <input type="month" value="${esc(ym)}" data-act-change="payMonth"></label><span class="sp"></span>${done ? `<span class="qbst ok">Salaries for ${esc(monthName(ym))} recorded · ${esc(done.no || '')}</span>` : `<button class="btn p" data-act="payRecord" ${team.length ? '' : 'disabled'}>Record ${esc(monthName(ym))} salaries · ${m(tot)}</button>`}</div>
+    ${table(['Employee', 'Position', 'Basic salary', 'Allowances', 'Total', `In ${cur()}`], team.map(e => `<tr class="click" data-go="employee/${esc(e.id)}"><td><b>${esc(e.name || '')}</b></td><td>${esc(e.position || '')}</td><td class="num">${esc(fmt(num(e.salary), e.salaryCur || cur()))}</td><td class="num">${num(e.allowances) ? esc(fmt(num(e.allowances), e.salaryCur || cur())) : ''}</td><td class="num"><b>${esc(fmt(payOf(e), e.salaryCur || cur()))}</b></td><td class="num">${m(inCoCur(payOf(e), e.salaryCur || cur()))}</td></tr>`).concat(team.length ? [`<tr style="font-weight:700;border-top:2px solid #333"><td colspan="5">Total payroll per month</td><td class="num">${m(tot)}</td></tr>`] : []), 'No staff on this company. Set the employer company on each employee in HR.')}
+    <p class="note">Salaries come from each employee's HR file. Recording a month posts one expense to Salaries & wages, paid from the bank, at today's exchange rate.</p>`;
+  }
+};
+Object.assign(BOOKS_A, {
+  payMonth(_, el) { UI.payMonth = el?.value || ''; redraw(); },
+  async payRecord(_, btn) {
+    const ym = UI.payMonth || today().slice(0, 7); const team = staffOf(co()); if (!team.length) return;
+    const sal = (accts().find(a => /salar|wage/i.test(a.name || '') && isExp(a)) || {}).id, bank = firstOf('BANK');
+    if (!sal || !bank) { toast('Add a "Salaries & wages" expense account and a bank account in Books first'); return; }
+    const lines = team.map(e => ({ acct: sal, name: acctById(sal).name, desc: `${e.name} – ${monthName(ym)}`, dr: Math.round(inCoCur(payOf(e), e.salaryCur || cur()) * 100) / 100, cr: 0 })).filter(l => l.dr > 0);
+    if (lines.some(l => isNaN(l.dr))) { toast('An exchange rate is missing for a salary currency'); return; }
+    const total = Math.round(lines.reduce((s, l) => s + l.dr, 0) * 100) / 100; lines.push({ acct: bank, name: acctById(bank).name, desc: 'Salaries ' + monthName(ym), dr: 0, cr: total });
+    btn.disabled = true;
+    try { const no = await nextNo('bk_' + co() + '_Expense', 'EXP-', 1000); const t = { company: co(), date: ym === today().slice(0, 7) ? today() : ym + '-28', type: 'Expense', no, party: 'Staff salaries', memo: 'Salaries ' + monthName(ym), lines, total, payroll: ym, source: 'crm', createdBy: S.user?.uid || '', createdAt: new Date().toISOString() };
+      const ref = doc(collection(db, 'ledger')); await setDoc(ref, t); (S.ledger = S.ledger || []).push({ id: ref.id, ...t }); toast('Salaries recorded'); redraw(); }
+    catch (e) { btn.disabled = false; toast('Could not save: ' + (e.code || e.message)); }
+  }
+});
