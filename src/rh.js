@@ -184,7 +184,7 @@ export function stayQuote(h, q) {
       else { let v = 0, miss = false; for (const d of dates) { const r = pick('adult', g.cat, d); if (!r) { miss = true; break; } v += r.price; } lines.push([`Extra adult / extra bed × ${E}`, miss ? NaN : v * E]); } }
     // children
     if (C) { const r0 = g.pkgs.length ? pick('child', `${(g.pkgs.filter(p => p.N <= n).sort((a, b) => b.N - a.N)[0] || {}).N}-night package · ${g.cat}`) : pick('child', g.cat);
-      if (!r0 && /sri lanka|indonesia|bali/i.test(h.destination || '')) { lines.push(q.cbed === 'bed' ? [`Child × ${C} with extra bed (USD 50 per night)`, conv(50, 'USD') * n * C] : [`Child × ${C} sharing with parents (25% of adult rate)`, room / 2 * 0.25 * C]); }
+      if (!r0 && /sri lanka|indonesia|bali/i.test(h.destination || '')) { lines.push(q.cbed === 'bed' ? [`Child × ${C} with extra bed (50% of adult rate)`, room / 2 * 0.5 * C] : [`Child × ${C} sharing with parents (25% of adult rate)`, room / 2 * 0.25 * C]); }
       else if (!r0) lines.push([`Child × ${C} (rate on request)`, NaN]); else { const v = perPkg(r0) ? r0.price + (n - (g.pkgs.filter(p => p.N <= n).sort((a, b) => b.N - a.N)[0]?.N || n)) * ((pick('child', `Extra night · ${g.cat}`) || {}).price || 0) : /stay/i.test(r0.unit || '') ? r0.price : dates.reduce((s2, d) => s2 + ((pick('child', g.cat, d) || r0).price), 0); lines.push([`Child × ${C}${r0.price ? '' : ' (free)'}`, v * C]); } }
     // meal plan upgrade
     if (q.meal && q.meal !== g.meal) { const r = pick('meal:' + q.meal, g.cat); if (r) lines.push([`${MEALN[q.meal] || q.meal} supplement × ${A + C}`, r.price * n * (A + C)]); else continue; }

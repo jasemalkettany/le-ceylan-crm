@@ -134,9 +134,9 @@ export function autoRate(q, i) {
   const room = rs.find(r => cat && String(r.service || '').startsWith(cat) && !r.supplement) || (!cat ? null : null);
   if (room) { h.currency = room.currency || h.currency; if (room.meal) h.meal = room.meal; h.rooms = h.rooms || {}; for (const k of ['SGL', 'DBL']) { h.rooms[k] = h.rooms[k] || {}; h.rooms[k].rate = num(room.cost); } if (!num(h.rooms.DBL.n) && !num(h.rooms.SGL.n)) h.rooms.DBL.n = Math.max(1, num(q.roomsN) || Math.ceil(num(q.adults) / 2)); }
   const eb = rs.find(r => /extra (bed|person|adult)/i.test(r.service || '')); if (eb) { h.rooms.EXB = h.rooms.EXB || {}; h.rooms.EXB.rate = num(eb.cost); }
-  // Sri Lanka and Bali child policy: sharing with parents 25% of the adult rate, child with extra bed USD 50 per night
-  if (room && /sri lanka|indonesia|bali/i.test(room.destination || h.dest || '')) { const usd = (h.currency || 'USD') === 'USD' ? 50 : Math.round(50 * (rateTo('USD', q) || 0) / (rateTo(h.currency, q) || 1));
-    h.rooms.CNB = { ...(h.rooms.CNB || {}), rate: Math.round(num(room.cost) / 2 * 0.25 * 100) / 100 }; h.rooms.CWB = { ...(h.rooms.CWB || {}), rate: usd || '' }; }
+  // Sri Lanka and Bali child policy: sharing with parents 25% of the adult rate, with extra bed 50% of the adult rate
+  if (room && /sri lanka|indonesia|bali/i.test(room.destination || h.dest || '')) { const ad = num(room.cost) / 2;
+    h.rooms.CNB = { ...(h.rooms.CNB || {}), rate: Math.round(ad * 0.25 * 100) / 100 }; h.rooms.CWB = { ...(h.rooms.CWB || {}), rate: Math.round(ad * 0.5 * 100) / 100 }; }
 }
 
 /* ---------- step 4: miscellaneous ---------- */
