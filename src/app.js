@@ -53,6 +53,7 @@ import { buildDoc, statement, showDoc, printDoc } from './docs.js';
 import { myEmployee, leaveDays } from './hr.js';
 import { startChat, stopChat, chatView, openThread, closeThread, send, newChannel, newDM, unreadCount, chatState, drawMessages, uploadFile, downloadFile } from './chat.js';
 import { taskForm, myOpenTasks } from './tasks.js';
+import './geo.js';
 import { COST_A, costHook, pickAgentFromText, newCostingDefaults, syncCost, syncHotels, daysFromRoute } from './costing.js';
 
 const root = $('#root');

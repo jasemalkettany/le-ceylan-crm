@@ -6,6 +6,7 @@ import { P } from './portal.js';
 import { visaForm, readVisaForm, VISA_TIPS, VISA_TIPS_AR, bl } from './visa.js';
 import { redraw } from './more.js';
 import { showDoc } from './docs.js';
+import { mapDiv } from './geo.js';
 import { parseDays, RTL } from './studio.js';
 // the chosen language of an itinerary: returns the translated copy, or the original
 export function inLang(i, L = UI.itLang) { const t = L && (i.tr || {})[L]; if (!t || !t.title) return i; const tdays = parseDays(t.days); return { ...i, title: t.title, summary: t.summary || i.summary, program: tdays.length ? tdays.map((d, n) => ({ ...(i.program || [])[n], ...d })) : i.program, _rtl: RTL.includes(L) }; }
@@ -106,7 +107,7 @@ P.itinerary = { title: 'Itinerary', render(id) {
   const blk = (t, v) => v ? `<div class="card"><h2>${t}</h2><div style="white-space:pre-line">${esc(v)}</div></div>` : '';
   const route = (i.program || []).map(x => x.overnight).filter(Boolean).filter((x, n, a) => x !== a[n - 1]);
   return `${langs.length ? `<div class="chips" style="float:right"><button class="chip ${!UI.itLang ? 'on' : ''}" data-act="itLang" data-id="">English</button>${langs.map(l => `<button class="chip ${UI.itLang === l ? 'on' : ''}" data-act="itLang" data-id="${esc(l)}">${esc(l)}</button>`).join('')}</div>` : ''}<h1 style="margin:4px 0 4px"${i._rtl ? ' dir="rtl"' : ''}>${esc(i.title)}</h1><p class="note" style="margin:0 0 12px">${num(i.nights) ? num(i.nights) + ' nights' : ''}${route.length ? ' · ' + esc(route.join(' → ')) : ''}</p>${gallery(ph)}
-  <div class="pcols"><div${i._rtl ? ' dir="rtl"' : ''}>${i.summary ? `<div class="card"><p style="margin:0">${esc(i.summary)}</p></div>` : ''}${(i.program || []).length ? days(i.program) : blk('Day by day', i.days)}<div class="g2">${blk('Hotel options', i.hotels)}${blk('Inclusions', i.inclusions)}${blk('Exclusions', i.exclusions)}</div>${blk('Terms & conditions', i.terms)}</div>${bookBox(i, 'itinerary')}</div>`;
+  <div class="pcols"><div${i._rtl ? ' dir="rtl"' : ''}>${i.summary ? `<div class="card"><p style="margin:0">${esc(i.summary)}</p></div>` : ''}${(i.program || []).some(p => p.overnight) ? `<div class="card"><h2>Route map</h2>${mapDiv(['Airport', ...(i.program || []).map(p => p.overnight).filter(Boolean)], i.destination)}</div>` : ''}${(i.program || []).length ? days(i.program) : blk('Day by day', i.days)}<div class="g2">${blk('Hotel options', i.hotels)}${blk('Inclusions', i.inclusions)}${blk('Exclusions', i.exclusions)}</div>${blk('Terms & conditions', i.terms)}</div>${bookBox(i, 'itinerary')}</div>`;
 } };
 
 /* ---------- agent branding: logo, details, own markup ---------- */

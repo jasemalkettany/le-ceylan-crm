@@ -5,6 +5,7 @@ import { db, doc, getDoc, setDoc, collection } from './fb.js';
 import { S, UI, esc, num, fmt, today, addDays, cfg, coById, field, table, ROOM_TYPES, nightsBetween, CURS, DEST, totals, rateTo, openModal, closeModal, toast } from './core.js';
 import { programBuilder } from './widgets.js';
 import { buildDoc } from './docs.js';
+import { mapDiv, gmapFrame } from './geo.js';
 
 export const CSTEPS = ['Start', 'Routing & activities', 'Hotels', 'Miscellaneous', 'Quote & book'];
 const CUR_SHORT = ['LKR', 'USD', 'AED', 'EUR', 'IDR', 'SAR', 'QAR', 'KWD', 'OMR', 'BHD', 'GBP'];
@@ -97,6 +98,7 @@ function routing(q) {
   const v = q.veh = q.veh || {}; const km = q.route.reduce((s, r) => s + num(r.km), 0);
   return `<datalist id="actDL">${actOpts().map(x => `<option value="${esc(x)}">`).join('')}</datalist>
   <div class="card"><h2>Route & activities <span class="sub">${q.route.length} day${q.route.length === 1 ? '' : 's'} · ${km} km</span></h2>${days}<div class="row" style="margin-top:10px"><button class="btn p" data-act="rtAdd">+ Next day</button></div></div>
+  <div class="card"><h2>Route map <span class="sub">numbers show the day you arrive</span></h2>${mapDiv([q.route[0]?.from, ...q.route.map(r => r.to)], (q.destinations || [])[0])}</div>
   <div class="card"><h2>Transport</h2><div class="grid">${field('Vehicle', PS('veh.type', ['', ...VEH().map(x => x.name)], v.type))}${field('Rate per km', P('veh.perKm', v.perKm, 'number', 'step="any"'))}${field('Currency', PS('veh.cur', curList(v.cur), v.cur || 'USD'))}
   <label>Chauffeur bata per day ${help('Driver allowance per day. Type the amount each time; it is multiplied by the number of days.')}${P('veh.bata', v.bata, 'number', 'step="any"')}</label>${field('Bata currency', PS('veh.bataCur', curList(v.bataCur), v.bataCur || 'LKR'))}</div>
   <div class="grid" style="margin-top:6px"><label>National guide ${help('A national guide is for groups of 9 guests and above. Smaller groups travel with an English-speaking chauffeur guide.')}${PS('veh.guide', [['', 'No'], ['1', 'Yes']], v.guide ? '1' : '')}</label>${v.guide ? field('Guide per day', P('veh.guideDay', v.guideDay, 'number', 'step="any"')) + field('Guide currency', PS('veh.guideCur', curList(v.guideCur), v.guideCur || 'USD')) : ''}</div>
@@ -118,6 +120,7 @@ function hotels(q) {
     <label>Room category ${help('From the hotel contract. Choose Other to type a category that is not in the contract.')}${PS(`hotels.${i}.catSel`, [['', 'Choose…'], ...cats.map(c => [c, c]), ['Superior', 'Superior'], ['Deluxe', 'Deluxe'], ['Super Deluxe', 'Super Deluxe'], ['Suite', 'Suite'], ['_other', 'Other (type)']].filter((x, k, a) => a.findIndex(y => y[0] === x[0]) === k), h.catSel || (h.category ? (cats.includes(h.category) ? h.category : '_other') : ''))}</label>
     ${h.catSel === '_other' ? field('Category', P(`hotels.${i}.category`, h.category)) : ''}
     ${field('Meal plan', PS(`hotels.${i}.meal`, [['RO', 'Room only'], ['BB', 'Bed & breakfast'], ['HB', 'Half board'], ['FB', 'Full board'], ['AI', 'All inclusive']], h.meal || 'BB'))}${field('Currency', PS(`hotels.${i}.currency`, curList(h.currency), h.currency || 'USD'))}</div>
+    ${h.name ? `<details class="gm"><summary class="note">Show ${esc(h.name)} on Google Maps</summary>${gmapFrame(`${h.name}, ${h.area || ''}, ${h.dest || (q.destinations || [])[0] || 'Sri Lanka'}`)}</details>` : ''}
     <div class="scroll"><table class="rooms"><thead><tr><th>Occupancy</th><th class="num">Rooms</th><th class="num">Rate per room per night</th></tr></thead><tbody>${OCC.map(([k, l]) => `<tr><td>${l}</td><td class="num">${P(`hotels.${i}.rooms.${k}.n`, h.rooms?.[k]?.n ?? '', 'number', 'min="0" class="sm"')}</td><td class="num">${P(`hotels.${i}.rooms.${k}.rate`, h.rooms?.[k]?.rate ?? '', 'number', 'step="any" class="md"')}</td></tr>`).join('')}</tbody></table></div></div>`; }).join('');
 }
 const hNet = h => { const n = nightsBetween(h.checkIn, h.checkOut); return OCC.reduce((s, [k]) => s + num(h.rooms?.[k]?.n) * num(h.rooms?.[k]?.rate) * n, 0); };
