@@ -1,5 +1,5 @@
 import { db, doc, collection, updateDoc, setDoc, writeBatch, getDocs, getDoc } from './fb.js';
-let parseKitFn = t => t; export const setKitParser = f => { parseKitFn = f; };
+var parseKitFn; export function setKitParser(f) { parseKitFn = f; }
 import { S, UI, $, esc, num, fmt, today, cfg, coById, toast, openModal, closeModal, save, tagFor, table, field, inp, sel, CURS, photoTag, isAdmin, APPROVAL_COLS, flatLines, confirmBtn, userName } from './core.js';
 import { V, EDIT } from './staff.js';
 import { P } from './portal.js';
@@ -83,7 +83,7 @@ export function buildPortal(kitT) {
     for (const [k, h] of Object.entries(hotels)) { const { rates: rs, ...rest } = h; out[`${t.id}_h_${slug(k)}`] = { ...rest, tier: t.id, currency: pc, rooms: rs.map(x => ({ cancel: x.cancel || rest.cancelDef || '', freeDays: num(x.freeDays) || num(rest.freeDaysDef) || 0, service: x.service || '', meal: x.meal || '', validFrom: x.validFrom || '', validTo: x.validTo || '', price: price(x), unit: x.unit || '', notes: x.agentNote || '', extra: !!x.supplement || SUPP.test(x.service || ''), kind: x.suppKind || '' })).sort((a, b) => (a.extra - b.extra) || a.price - b.price) }; }
     for (const [k, g] of Object.entries(tours)) { const { rates: rs, ...rest } = g; out[`${t.id}_t_${slug(k)}`] = { ...rest, tier: t.id, currency: pc, items: rs.map(x => ({ service: x.service || '', type: x.type || '', kind: x.kind || x.type || '', city: x.city || '', from: x.from || '', to: x.to || '', vehicle: x.vehicle || '', pax: num(x.pax) || '', bags: num(x.bags) || '', validFrom: x.validFrom || '', validTo: x.validTo || '', price: price(x), unit: x.unit || '', notes: x.agentNote || '' })).sort((a, b) => a.service.localeCompare(b.service)) }; }
   }
-  if (kitT) { const k = parseKitFn(kitT); const kc = k.currency || 'USD';
+  if (kitT) { const k = (parseKitFn || (t => t))(kitT); const kc = k.currency || 'USD';
     // a Sri Lanka package is one combined product: when the group has a combined-package markup it replaces the per-service markups
     for (const t of tiers()) { const pk = (t.mk || {}).Package !== undefined && (t.mk || {}).Package !== ''; const m = (v, type) => Math.round((pk && (t.mkMode || {}).Package !== 'fixed' ? conv(num(v), kc) * (1 + num(t.mk.Package) / 100) : pk ? conv(num(v), kc) : applyMk(t, type, conv(num(v), kc))) * 100) / 100;
       out[`${t.id}_slkit`] = { ...k, kind: 'slkit', tier: t.id, currency: pc, vehicles: k.vehicles.map(v => ({ ...v, perKm: m(v.perKm, 'Transfer') })), guideDay: m(k.guideDay, 'Guide'), guideRoom: m(k.guideRoom, 'Guide'), driverRoom: m(k.driverRoom, 'Transfer'), charges: (k.charges || []).map(c => ({ ...c, amount: m(c.amount, 'Transfer') })), wayStops: (k.wayStops || []).map(w => ({ ...w, fee: m(w.fee, 'Activity') })), markupPP: Math.round(conv(num(t.slPP !== undefined && t.slPP !== '' ? t.slPP : k.markupPP), kc) * 100) / 100 }; } }
