@@ -23,6 +23,7 @@ const agentOf = r => S.agents.find(x => x.id === r.agent) || (S.myAgent?.id === 
 const paxTxt = r => `${num(r.adults)} adult${num(r.adults) === 1 ? '' : 's'}${num(r.children) ? ', ' + num(r.children) + ' child' + (num(r.children) === 1 ? '' : 'ren') : ''}`;
 const guestNames = r => { const l = lines(r.rooming); return l.length ? l.join(' & ') : (r.lead || ''); };
 
+const docTitle = (b, t) => `<div style="font-size:22px;font-weight:700;color:${b.color};margin:4px 0 16px;letter-spacing:.01em">${t}</div>`;
 /* company block on the left, logo on the right (QuickBooks-style, as on the Le Ceylan LLC tax invoice) */
 function letterhead(co) { const b = brand(co);
   return `<table style="width:100%;border-collapse:collapse;margin-bottom:18px"><tr><td style="vertical-align:top;font-size:11.5px;color:#444"><div style="font-weight:700;font-size:14px;color:#222">${esc(co.name)}</div>${lines(co.address).map(x => `<div>${esc(x)}</div>`).join('')}${co.phone ? `<div>${esc(co.phone)}</div>` : ''}${co.email ? `<div>${esc(co.email)}</div>` : ''}${co.web ? `<div>${esc(co.web)}</div>` : ''}${co.trn ? `<div>${esc(co.taxLabel || 'TRN')} ${esc(co.trn)}</div>` : ''}${co.licenceNo ? `<div>Licence ${esc(co.licenceNo)}</div>` : ''}</td><td style="text-align:right;vertical-align:top"><img src="${esc(b.logo)}" alt="" style="max-height:${b.cv ? 64 : 74}px;max-width:220px"></td></tr></table>`; }
@@ -33,12 +34,12 @@ function bankBox(co, extra) {
   const notes = [co.payTerms ? `Payment terms: ${co.payTerms}` : '', co.invoiceNotes || '', extra || ''].filter(Boolean).join('\n');
   return (parts ? `<div style="margin-top:26px;background:#F1F2F4;border-radius:4px;padding:12px 16px;font-size:12px;color:#222"><div style="font-size:10.5px;color:#777;text-transform:uppercase;margin-bottom:4px">Bank details</div>${parts}</div>` : '') + (notes ? `<div style="margin-top:12px;font-size:12px;color:#333;white-space:pre-line">${esc(notes)}</div>` : ''); }
 function stampBox(co, label = 'Authorised by') { const b = brand(co); return `<div style="margin-top:30px;display:flex;align-items:flex-end;gap:16px">${b.stamp ? `<img src="${esc(b.stamp)}" alt="" style="width:120px;opacity:.9">` : '<div style="width:160px;border-bottom:1px solid #999;height:60px"></div>'}<div style="font-size:11px;color:#555">${esc(label)} ${esc(co.name)}<br>Date: ${esc(longDate(today()))}</div></div>`; }
-function footerLine(co) { const b = brand(co);
-  return b.footer && !co.footerText ? `<div style="margin-top:28px"><img src="${esc(b.footer)}" alt="" style="width:100%;display:block;border-radius:3px"></div>`
-    : `<div style="margin-top:28px;background:${b.color};color:#fff;text-align:center;font-size:10.5px;padding:8px;border-radius:3px">${esc(co.footerText || [co.name, (co.address || '').split('\n').pop(), co.phone, co.email, co.web].filter(Boolean).join(' | '))}</div>`; }
-const metaTbl = rows => `<table style="border-collapse:collapse;margin-left:auto;font-size:11.5px">${rows.filter(([, v]) => v).map(([k, v]) => `<tr><td style="padding:2px 14px 2px 0;color:#777;text-transform:uppercase;font-size:10.5px">${esc(k)}</td><td style="padding:2px 0"><b>${esc(v)}</b></td></tr>`).join('')}</table>`;
-const TH = c => `padding:7px 8px;background:${c};color:#fff;text-align:left;font-size:10.5px;font-weight:600;letter-spacing:.03em`;
-const TD = 'padding:7px 8px;border-bottom:1px solid #E3E6EA;vertical-align:top';
+function footerLine(co) { const b = brand(co); const addr = lines(co.address).join(', ');
+  const l1 = [co.legalName || co.name, addr].filter(Boolean).join(' · '), l2 = [co.phone, co.email, co.web, co.trn ? (co.taxLabel || 'TRN') + ' ' + co.trn : ''].filter(Boolean).join('  |  ');
+  return `<div data-ft="1" style="margin-top:30px;border-top:3px solid ${b.color};padding-top:8px;text-align:center;font-size:10.5px;color:#4B5563;line-height:1.6;page-break-inside:avoid">${co.footerText ? esc(co.footerText) : `<b style="color:#1F2A37">${esc(l1)}</b><br>${esc(l2)}`}</div>`; }
+const metaTbl = rows => `<table style="border-collapse:collapse;margin-left:auto;font-size:12px">${rows.filter(([, v]) => v).map(([k, v]) => `<tr><td style="padding:3px 14px 3px 0;color:#6B7686;text-transform:uppercase;font-size:10.5px;letter-spacing:.03em">${esc(k)}</td><td style="padding:2px 0"><b>${esc(v)}</b></td></tr>`).join('')}</table>`;
+const TH = c => `padding:8px 10px;background:${c};color:#fff;text-align:left;font-size:11px;font-weight:700;letter-spacing:.04em;text-transform:uppercase`;
+const TD = 'padding:8px 10px;border-bottom:1px solid #E3E6EA;vertical-align:top;font-size:12px';
 
 /* ---------- invoices, credit notes, receipts (QuickBooks layout) ---------- */
 function invoiceRows(r) {
@@ -53,7 +54,7 @@ function invoiceDoc(r, kind) {
   const rows = invoiceRows(r), total = rows.reduce((s, x) => s + x.amt, 0), vat = tax ? num(co.vat) : 0, net = vat ? total / (1 + vat / 100) : total;
   const paid = received(r), cn = credited(r), bal = total - paid - cn;
   const title = tax ? (co.invoiceTitle || 'Tax Invoice') : 'Proforma Invoice';
-  return letterhead(co) + `<div style="font-size:20px;color:${b.color};margin:0 0 14px">${title}</div>
+  return letterhead(co) + `${docTitle(b, `${title}`)}
   <table style="width:100%;border-collapse:collapse;margin-bottom:16px"><tr><td style="vertical-align:top;width:55%"><div style="font-size:10.5px;color:#777;text-transform:uppercase">Bill to</div><div style="font-weight:600">${esc(a.name || '')}</div>${lines(a.address).map(x => `<div>${esc(x)}</div>`).join('')}${a.trn ? `<div>TRN ${esc(a.trn)}</div>` : ''}</td><td style="vertical-align:top">${metaTbl([['Invoice no.', r.invoiceNo], ['Invoice date', dmy(r.invoiceDate || today())], ['Terms', r.invTerms || 'Due on receipt'], ['Due date', dmy(r.dueDate || r.invoiceDate || today())], ...(co.hideTourNo ? [] : [['Tour no.', r.no]]), ...(r.agentRef && !co.hideAgentRef ? [['Your reference', r.agentRef]] : [])])}</td></tr></table>
   <table style="width:100%;border-collapse:collapse"><tr><th style="${TH(b.color)}">DATE</th><th style="${TH(b.color)}">SERVICE</th><th style="${TH(b.color)}">DESCRIPTION</th><th style="${TH(b.color)};text-align:right">QTY</th><th style="${TH(b.color)};text-align:right">RATE</th><th style="${TH(b.color)};text-align:right">AMOUNT</th></tr>
   ${rows.map(x => `<tr><td style="${TD};white-space:nowrap">${esc(dmy(x.date))}</td><td style="${TD}">${esc(x.item)}</td><td style="${TD};white-space:pre-line">${esc(x.desc)}</td><td style="${TD};text-align:right">${x.qty}</td><td style="${TD};text-align:right">${money(x.rate)}</td><td style="${TD};text-align:right">${money(x.amt)}</td></tr>`).join('')}</table>
@@ -72,7 +73,7 @@ function icInvoiceDoc(r) {
   const t = totals(r), fee = Math.max(0, num(ic.amount) - (t.net || 0)), n = nightsBetween(r.arrival, r.departure);
   const rows = [{ item: 'Ground services', desc: `${(r.destinations || []).join(', ')} tour ${r.no || ''}${n ? ` · ${n + 1} days / ${n} nights` : ''}${r.arrival ? ` · ${short(r.arrival)} – ${short(r.departure)}` : ''}\n${r.lead || ''} · ${paxTxt(r)}`, amt: t.net || num(ic.amount) - fee }, ...(fee ? [{ item: 'Handling fee', desc: 'Local handling and operations', amt: fee }] : [])];
   const total = rows.reduce((a, x) => a + x.amt, 0);
-  return letterhead(from) + `<div style="font-size:20px;color:${b.color};margin:0 0 14px">Intercompany Invoice</div>
+  return letterhead(from) + `${docTitle(b, `Intercompany Invoice`)}
   <table style="width:100%;border-collapse:collapse;margin-bottom:16px"><tr><td style="vertical-align:top;width:55%"><div style="font-size:10.5px;color:#777;text-transform:uppercase">Bill to</div><div style="font-weight:600">${esc(to.legalName || to.name || '')}</div>${lines(to.address).map(x => `<div>${esc(x)}</div>`).join('')}${to.trn ? `<div>TRN ${esc(to.trn)}</div>` : ''}</td><td style="vertical-align:top">${metaTbl([['Invoice', ic.no], ['Date', dmy(ic.date || today())], ['Tour no.', r.no], ['Agent invoice', r.invoiceNo]])}</td></tr></table>
   <table style="width:100%;border-collapse:collapse"><tr><th style="${TH(b.color)}">SERVICE</th><th style="${TH(b.color)}">DESCRIPTION</th><th style="${TH(b.color)};text-align:right">AMOUNT</th></tr>
   ${rows.map(x => `<tr><td style="${TD}">${esc(x.item)}</td><td style="${TD};white-space:pre-line">${esc(x.desc)}</td><td style="${TD};text-align:right">${money(x.amt)}</td></tr>`).join('')}</table>
@@ -83,33 +84,32 @@ export const credited = r => (r.credits || []).reduce((s, c) => s + num(c.amount
 export function creditNoteDoc(r, i) {
   const c = (r.credits || [])[i]; if (!c) return null; const co = coById(r.company), b = brand(co), a = agentOf(r);
   const no = c.no || `CN-${r.invoiceNo || r.no}-${i + 1}`;
-  const h = letterhead(co) + `<div style="font-size:20px;color:${b.color};margin:0 0 14px">Credit Note</div>
+  const h = letterhead(co) + `${docTitle(b, `Credit Note`)}
   <table style="width:100%;border-collapse:collapse;margin-bottom:16px"><tr><td style="vertical-align:top;width:55%"><div style="font-size:10.5px;color:#777;text-transform:uppercase">Credit to</div><div style="font-weight:600">${esc(a.name || '')}</div>${lines(a.address).map(x => `<div>${esc(x)}</div>`).join('')}${a.trn ? `<div>TRN ${esc(a.trn)}</div>` : ''}</td><td style="vertical-align:top">${metaTbl([['Credit note', no], ['Date', dmy(c.date || today())], ['Against invoice', r.invoiceNo], ['Tour no.', r.no]])}</td></tr></table>
   <table style="width:100%;border-collapse:collapse"><tr><th style="${TH(b.color)}">DATE</th><th style="${TH(b.color)}">DESCRIPTION</th><th style="${TH(b.color)};text-align:right">AMOUNT</th></tr>
   <tr><td style="${TD}">${esc(dmy(c.date || today()))}</td><td style="${TD};white-space:pre-line">${esc(c.reason || 'Credit against invoice ' + (r.invoiceNo || ''))}\n${esc(r.lead || '')}</td><td style="${TD};text-align:right">${money(c.amount)}</td></tr></table>
   <table style="margin:12px 0 0 auto;border-collapse:collapse;min-width:300px"><tr><td style="padding:8px 12px;border-top:2px solid #333;font-weight:600">TOTAL CREDIT</td><td style="padding:8px 0;border-top:2px solid #333;text-align:right;font-weight:700;font-size:15px">${esc(r.currency)} ${money(c.amount)}</td></tr></table>
   <p style="margin-top:14px;color:#555">${esc(c.refund ? 'This amount will be refunded to you by ' + c.refund + '.' : 'This credit can be used against your next invoice or refunded on request.')}</p>` + stampBox(co);
-  return { title: 'Credit note', fn: no, html: wrap(h) };
+  return { title: 'Credit note', fn: no, html: wrap(h + footerLine(co)) };
 }
 export function receiptDoc(r, i) {
   const p = (r.payments || [])[i]; if (!p) return null; const co = coById(r.company), b = brand(co), a = agentOf(r);
   const no = p.receiptNo || `RC-${r.invoiceNo || r.no}-${i + 1}`;
   const total = totals(r).sell, before = (r.payments || []).slice(0, i + 1).reduce((s, x) => s + num(x.amount), 0);
-  const h = letterhead(co) + `<div style="font-size:20px;color:${b.color};margin:0 0 14px">Payment Receipt</div>
+  const h = letterhead(co) + `${docTitle(b, `Payment Receipt`)}
   <table style="width:100%;border-collapse:collapse;margin-bottom:16px"><tr><td style="vertical-align:top;width:55%"><div style="font-size:10.5px;color:#777;text-transform:uppercase">Received from</div><div style="font-weight:600">${esc(a.name || '')}</div>${lines(a.address).map(x => `<div>${esc(x)}</div>`).join('')}</td><td style="vertical-align:top">${metaTbl([['Receipt', no], ['Date', dmy(p.date || today())], ['Invoice', r.invoiceNo], ['Tour no.', r.no]])}</td></tr></table>
   <div style="background:${b.soft};border-left:4px solid ${b.color};padding:14px 18px;border-radius:4px;display:flex;justify-content:space-between;align-items:center"><div><div style="font-size:10.5px;color:#666;text-transform:uppercase">Amount received</div><div style="font-size:22px;font-weight:700;color:${b.color}">${esc(r.currency)} ${money(p.amount)}</div></div><div style="text-align:right;font-size:11.5px">${esc(p.method || '')}${p.ref ? `<br>Ref. ${esc(p.ref)}` : ''}</div></div>
   <table style="width:100%;border-collapse:collapse;margin-top:16px"><tr><th style="${TH(b.color)}">FOR</th><th style="${TH(b.color)};text-align:right">INVOICE TOTAL</th><th style="${TH(b.color)};text-align:right">PAID TO DATE</th><th style="${TH(b.color)};text-align:right">BALANCE</th></tr>
   <tr><td style="${TD}">${esc(r.invoiceNo || r.no || '')} · ${esc(r.lead || '')}</td><td style="${TD};text-align:right">${money(total)}</td><td style="${TD};text-align:right">${money(before)}</td><td style="${TD};text-align:right"><b>${money(total - before - credited(r))}</b></td></tr></table>` + stampBox(co, 'Received by');
-  return { title: 'Payment receipt', fn: no, html: wrap(h) };
+  return { title: 'Payment receipt', fn: no, html: wrap(h + footerLine(co)) };
 }
 
 /* ---------- vouchers (Le Ceylan blue confirmation voucher / Curative green booking voucher) ---------- */
 function voucherShell(co, title, body) { const b = brand(co);
-  return `<div style="text-align:center;margin-bottom:8px"><img src="${esc(b.logo)}" alt="" style="max-height:${b.cv ? 60 : 70}px"></div>${b.cv ? `<div style="text-align:center;font-size:10.5px;color:#555;margin-bottom:8px">${esc([co.name, ...(lines(co.address))].map(x => x.replace(/[,\s]+$/, '')).join(' · '))}</div>` : ''}
-  <div style="background:${b.color};color:#fff;text-align:center;font-weight:600;letter-spacing:.06em;padding:6px;font-size:12px">${esc(title.toUpperCase())}</div>${body}
-  <table style="width:100%;border-collapse:collapse;margin-top:12px;border:1px solid ${b.color}"><tr><td style="padding:7px 10px;font-weight:600;width:170px">Emergency numbers:</td><td style="padding:7px 10px">${esc(b.emergency)}</td></tr></table>${footerLine(co)}`; }
-const grid4 = rows => `<table style="width:100%;border-collapse:collapse;font-size:11.5px">${rows.map(([k1, v1, k2, v2]) => `<tr><td style="padding:5px 8px;border-bottom:1px solid #E3E6EA;font-weight:600;width:16%">${esc(k1)}</td><td style="padding:5px 8px;border-bottom:1px solid #E3E6EA;width:40%">${esc(v1 || '')}</td><td style="padding:5px 8px;border-bottom:1px solid #E3E6EA;font-weight:600;width:16%">${esc(k2 || '')}</td><td style="padding:5px 8px;border-bottom:1px solid #E3E6EA">${esc(v2 || '')}</td></tr>`).join('')}</table>`;
-const subBar = (b, t) => `<div style="background:${b.color};color:#fff;text-align:center;font-weight:600;letter-spacing:.05em;padding:5px;font-size:11px;margin-top:14px">${esc(t.toUpperCase())}</div>`;
+  return letterhead(co) + docTitle(b, esc(title)) + body + `
+  <table style="width:100%;border-collapse:collapse;margin-top:16px;background:${b.soft};border-${'left'}:4px solid ${b.color}"><tr><td style="padding:9px 12px;font-weight:700;width:170px;font-size:12px">Emergency numbers</td><td style="padding:9px 12px;font-size:12px">${esc(b.emergency)}</td></tr></table>${footerLine(co)}`; }
+const grid4 = rows => `<table style="width:100%;border-collapse:collapse;font-size:12px;border-top:1px solid #E3E6EA">${rows.map(([k1, v1, k2, v2]) => `<tr><td style="padding:7px 10px;border-bottom:1px solid #E3E6EA;color:#6B7686;width:17%">${esc(k1)}</td><td style="padding:7px 10px;border-bottom:1px solid #E3E6EA;width:33%;font-weight:600">${esc(v1 || '')}</td><td style="padding:7px 10px;border-bottom:1px solid #E3E6EA;color:#6B7686;width:17%">${esc(k2 || '')}</td><td style="padding:7px 10px;border-bottom:1px solid #E3E6EA;font-weight:600">${esc(v2 || '')}</td></tr>`).join('')}</table>`;
+const subBar = (b, t) => `<div style="margin:20px 0 6px;padding-bottom:5px;border-bottom:2px solid ${b.color};font-size:13px;font-weight:700;color:${b.color};letter-spacing:.02em">${esc(t)}</div>`;
 const NOTES_HOTEL = ['The hotel may charge additional mandatory fees payable by the guest directly at the property (e.g. city tax).', 'The hotel may ask for a credit card or cash deposit at check-in as a guarantee for extra services (mini-bar, pay-TV, etc.).', 'Please notify the hotel in advance if you expect to check in after 6 pm.', 'Any amendment to the reservation is treated as a cancellation and new booking, subject to hotel approval.'];
 function hotelVoucher(r) {
   const co = coById(r.opCompany || r.company), b = brand(co), hs = r.hotelsIncluded === false ? [] : (r.hotels || []);
@@ -174,7 +174,7 @@ function itinDoc(r, priced, brochure, lang = 'en') {
   const sec = title => `<div style="margin:22px 0 8px;padding-bottom:5px;border-bottom:2px solid ${C};font-size:${AR ? 18 : 16}px;font-weight:700;color:${C}">${title}</div>`;
   let h = `<div dir="${AR ? 'rtl' : 'ltr'}" style="${BODY};color:#1F2A37">`;
   // header: logo and company on one side, trip title on the other
-  h += `<table style="width:100%;border-collapse:collapse;border-bottom:1px solid #D8DEE6;padding-bottom:10px"><tr><td style="vertical-align:middle">${priced ? `<img src="${esc(b.logo)}" alt="" style="max-height:62px;max-width:220px">` : ''}</td><td dir="ltr" style="vertical-align:middle;text-align:${AR ? 'left' : 'right'};font-size:11.5px;color:#4B5563;line-height:1.5">${priced ? [co.name, co.phone, co.email, co.web].filter(Boolean).map(esc).join('<br>') : ''}</td></tr></table>`;
+  if (priced) h += `<div dir="ltr" style="padding-bottom:6px;border-bottom:1px solid #D8DEE6">${letterhead(co).replace('margin-bottom:18px', 'margin-bottom:6px')}</div>`;
   h += `<div style="margin:16px 0 4px;font-size:12px;font-weight:700;letter-spacing:${AR ? 0 : '.08em'};color:${C};text-transform:${AR ? 'none' : 'uppercase'}">${nights ? L.days(nights + 1, nights) : ''}${dest ? ' · ' + esc(AR ? (r.destinations || [r.destination]).map(arOf).join(' و ') : dest) : ''}</div>
     <div style="font-size:${AR ? 26 : 24}px;font-weight:700;color:#111827;line-height:1.25">${esc(T(r.title || dest + ' tour', r.titleAr))}</div>${r.subtitle ? `<div style="color:#4B5563;font-size:14px">${esc(T(r.subtitle, r.subtitleAr))}</div>` : ''}${!brochure && r.arrival ? `<div style="color:#4B5563;margin-top:2px">${esc(pd(r.arrival))} – ${esc(pd(r.departure))}</div>` : ''}`;
   const price = priced ? (t ? t.perPax : num(r.priceFrom)) : 0;
@@ -225,7 +225,7 @@ function driverLog(r) {
   const th = `padding:6px;border:1px solid #CCD3CC;background:${b.color};color:#fff;font-size:10.5px;text-align:left`, tdc = 'padding:6px;border:1px solid #CCD3CC;vertical-align:top;height:34px';
   const blank = (nc, n) => Array.from({ length: n }, () => `<tr>${Array.from({ length: nc }, () => `<td style="${tdc}"></td>`).join('')}</tr>`).join('');
   const notes = lines(r.driverNotes).length ? lines(r.driverNotes) : [`Meet the guests at the airport arrival hall with a name board.`, `Sightseeing is transport only unless entrance fees are listed as included.`, `Record start and end KM every day and fill the shopping list for every shop stop. Keep all receipts.`, `Any change to the program or incident – inform the office immediately on ${b.emergency}.`];
-  return `<table style="width:100%;border-collapse:collapse;margin-bottom:10px"><tr><td><img src="${esc(b.logo)}" style="max-height:56px"></td><td style="text-align:right"><div style="font-size:18px;font-weight:700;color:#333">DRIVER LOG SHEET</div><div style="color:#666">${esc(dest)}${n ? ` | ${n + 1} Days / ${n} Nights` : ''} | ${esc(short(r.arrival))} – ${esc(longDate(r.departure))}</div></td></tr></table>
+  return letterhead(co) + docTitle(b, 'Driver log sheet') + `<div style="color:#4B5563;margin:-10px 0 12px">${esc(dest)}${n ? ` · ${n + 1} days / ${n} nights` : ''} · ${esc(short(r.arrival))} – ${esc(longDate(r.departure))}</div>
   <table style="width:100%;border-collapse:collapse;font-size:11px"><tr>${box('Guest name', guestNames(r))}${box('Pax', paxTxt(r))}${box('Booking ref', r.no)}</tr><tr>${box('Driver name', r.driverName)}${box('Driver mobile', r.driverMobile)}${box('Vehicle no.', r.vehicleNo)}</tr><tr>${box('Vehicle type', r.vehicleType || tr.vehicle)}${box('Arrival flight', [r.flightIn, longDate(r.arrival)].filter(Boolean).join('\n'))}${box('Departure flight', [r.flightOut, longDate(r.departure)].filter(Boolean).join('\n'))}</tr></table>
   <div style="font-weight:700;margin:14px 0 4px">Daily log</div><table style="width:100%;border-collapse:collapse;font-size:10.5px"><tr>${['Day', 'Date', 'Route', 'Program', 'Overnight', 'Start KM', 'End KM', 'Total KM', 'Remarks'].map(x => `<th style="${th}">${x}</th>`).join('')}</tr>
   ${(pr.length ? pr : [{}]).map((d, i) => `<tr><td style="${tdc}">${String(i + 1).padStart(2, '0')}</td><td style="${tdc};white-space:nowrap">${esc(short(dayDate(r, i)))}</td><td style="${tdc}">${esc(d.title || '')}</td><td style="${tdc}">${esc((d.description || '').slice(0, 140))}</td><td style="${tdc}">${esc(d.overnight || '—')}</td><td style="${tdc}"></td><td style="${tdc}"></td><td style="${tdc}"></td><td style="${tdc}"></td></tr>`).join('')}
@@ -250,7 +250,7 @@ export function salarySlip(e, p) {
   const mName = new Date(Date.UTC(y, m - 1, 1)).toLocaleDateString('en-GB', { month: 'long', year: 'numeric', timeZone: 'UTC' });
   const row = (a, c, v) => `<tr><td style="${TD}">${esc(a)}</td><td style="${TD}">${esc(c)}</td><td style="${TD};text-align:right">${v}</td></tr>`;
   const kvr = (k, v) => `<tr><td style="padding:7px 10px;border-bottom:1px solid #E3E6EA;font-weight:600;width:38%">${esc(k)}</td><td style="padding:7px 10px;border-bottom:1px solid #E3E6EA">${esc(v || '')}</td></tr>`;
-  const h = `<table style="width:100%;border-collapse:collapse;margin-bottom:20px"><tr><td><img src="${esc(b.logo)}" style="max-height:64px"><div style="font-size:11px;color:#555;margin-top:4px"><b>${esc(co.name)}</b><br>${esc((co.address || '').split('\n').slice(-1)[0] || '')}<br>${esc([co.phone, co.email].filter(Boolean).join(' | '))}</div></td><td style="text-align:right;vertical-align:top"><div style="font-size:20px;font-weight:700;color:${b.color};letter-spacing:.04em">SALARY SLIP</div><div style="color:#777;letter-spacing:.1em;font-size:11px">${esc(mName.toUpperCase())}</div></td></tr></table>
+  const h = letterhead(co) + docTitle(b, 'Salary slip · ' + esc(mName)) + `
   <div style="font-size:10.5px;font-weight:700;color:${b.color};letter-spacing:.08em;margin-bottom:4px">EMPLOYEE DETAILS</div><table style="width:100%;border-collapse:collapse;margin-bottom:18px">${kvr('Employee name', e.name)}${kvr('Designation', e.position)}${kvr('Pay period', `${short(from)} – ${longDate(to)}`)}${kvr('Employment start date', longDate(e.joinDate))}${kvr('Monthly salary', `${cur} ${money(monthly)}`)}${e.bank ? kvr('Paid to', e.bank) : ''}</table>
   <div style="font-size:10.5px;font-weight:700;color:${b.color};letter-spacing:.08em;margin-bottom:4px">SALARY CALCULATION</div><table style="width:100%;border-collapse:collapse"><tr><th style="${TH(b.color)}">Description</th><th style="${TH(b.color)}">Calculation</th><th style="${TH(b.color)};text-align:right">Amount (${esc(cur)})</th></tr>
   ${row('Monthly salary', num(e.allowances) ? `Basic ${money(e.salary)} + allowances ${money(e.allowances)}` : 'Fixed monthly salary', money(monthly))}${full ? '' : row('Daily rate', `${money(monthly)} ÷ 30`, money(daily)) + row('Paid days', `${short(from)} – ${short(to)} (${paidDays} calendar day${paidDays === 1 ? '' : 's'})`, money(basePay))}${num(p.unpaid) ? row('Unpaid leave', `${p.unpaidNote || ''} (${num(p.unpaid)} day${num(p.unpaid) === 1 ? '' : 's'})`, '—') : ''}${add ? row('Additions', p.addNote || 'Commission / bonus', money(add)) : ''}${ded ? row('Deductions', p.dedNote || 'Advance / deductions', '−' + money(ded)) : ''}</table>
@@ -261,7 +261,7 @@ export function salarySlip(e, p) {
 
 /* ---------- quotation (kept simple, with letterhead) ---------- */
 function quoteDoc(r, pr) { const co = coById(r.company), b = brand(co), t = totals(r);
-  return (pr ? letterhead(co) + `<div style="font-size:20px;color:${b.color};margin:0 0 14px">Quotation</div>` : '') + itinDoc(r, pr, false); }
+  return (pr ? letterhead(co) + `${docTitle(b, `Quotation`)}` : '') + itinDoc(r, pr, false); }
 
 const wrap = h => `<div style="${F}">${h}</div>`;
 export function buildDoc(kind, r) {
@@ -276,6 +276,7 @@ export function buildDoc(kind, r) {
   else if (kind === 'hotelv') h = hotelVoucher(r);
   else if (kind === 'paging') return { title: T.paging, fn: (r.no || 'sign') + '-paging', html: pagingDoc(r), page: 'A4 landscape', margin: '0' };
   else if (kind === 'driverlog') h = driverLog(r);
+  if (h && !h.includes('data-ft') && !/itinPlain/.test(kind)) h += footerLine(coById(kind === 'icinv' ? (r.ic?.from || r.opCompany) : r.company));
   const fn = (kind.match(/proforma|tax/) && r.invoiceNo ? r.invoiceNo.replace(/\//g, '-') : r.no || r.code || 'document') + '-' + kind;
   return { title: T[kind] || 'Document', fn, html: wrap(h), kind, rec: r };
 }
@@ -290,7 +291,7 @@ export function statement(agentId, from = '', to = '') {
   ev.sort((x, y) => x.d.localeCompare(y.d)); const curs = [...new Set(ev.map(e => e.c))];
   const co = coById(curCo() || bk[0]?.company || cfg().companies[0]?.id), b = brand(co);
   const drcr = v => `${money(Math.abs(v))} ${v >= 0 ? 'DR' : 'CR'}`;
-  const h = letterhead(co) + `<div style="font-size:20px;color:${b.color};margin:0 0 10px">Statement of Account</div>` + curs.map(c => {
+  const h = letterhead(co) + `${docTitle(b, `Statement of Account`)}` + curs.map(c => {
     const all = ev.filter(e => e.c === c), open = all.filter(e => from && e.d < from).reduce((s, e) => s + e.dr - e.cr, 0), inR = all.filter(e => (!from || e.d >= from) && (!to || e.d <= to));
     let bal = open, tdr = 0, tcr = 0;
     return `<table style="width:100%;border-collapse:collapse;margin:6px 0;font-size:11.5px;border:1px solid #333"><tr><td style="padding:6px 8px"><b>ACCOUNT</b> ${esc(a.code || '')} ${esc(a.name || '')} (${esc(c)})</td><td style="padding:6px 8px;text-align:right"><b>FROM</b> ${esc(dmy(from || all[0]?.d || ''))} &nbsp; <b>TO</b> ${esc(dmy(to || today()))}</td></tr></table>
