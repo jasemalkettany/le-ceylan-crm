@@ -12,6 +12,7 @@ service cloud.firestore {
     // data entry may only add or change records that wait for the admin; only the admin approves
     function entryOk() { return role() != 'dataentry' ? (request.resource.data.get('approved', true) == true && resource != null && resource.data.get('approved', true) == false ? isBoss() : true) : (request.resource.data.get('approved', true) == false && request.resource.data.get('published', false) == false); }
     function ownFile() { return role() != 'salesexec' || resource.data.get('createdBy', '') == request.auth.uid; }
+    function agencyAdmin() { return active() && me().role == 'agent' && me().get('agentAdmin', true) == true; }
     function isAdmin() { return active() && me().role in ['admin', 'manager']; }
     function isAgent() { return active() && me().role == 'agent'; }
     function myAgent() { return me().get('agentId', ''); }
@@ -24,6 +25,11 @@ service cloud.firestore {
       allow create, update, delete: if isAdmin();
       // each person may only stamp their own security dates (email check, password change)
       allow update: if signedIn() && request.auth.uid == uid && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['emailVerifiedAt', 'pwChangedAt']);
+      // a travel agency's main login manages its own staff: same agency, agent role only, never another main login
+      allow read: if agencyAdmin() && resource.data.role == 'agent' && resource.data.agentId == me().agentId;
+      allow create: if agencyAdmin() && request.resource.data.role == 'agent' && request.resource.data.agentId == me().agentId && request.resource.data.agentAdmin == false;
+      allow update: if agencyAdmin() && resource.data.role == 'agent' && resource.data.agentId == me().agentId && resource.data.get('agentAdmin', true) == false
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name', 'phone', 'perms', 'active']);
     }
 
     match /settings/main { allow read: if active(); allow write: if isAdmin(); }

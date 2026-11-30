@@ -62,7 +62,7 @@ async function verifyScreen(user, root) {
 }
 
 function pwScreen(user, me, root, ref, done) {
-  root.innerHTML = box('Time for a new password', 'For your safety, passwords change every 45 days.', `<form id="pwForm" method="post" action="#" autocomplete="on">
+  const first = String(me.pwChangedAt || '').startsWith('2000'); root.innerHTML = box(first ? 'Choose your own password' : 'Time for a new password', first ? 'Welcome. Please replace the first password you were given with your own.' : 'For your safety, passwords change every 45 days.', `<form id="pwForm" method="post" action="#" autocomplete="on">
     <input type="email" name="username" autocomplete="username" value="${esc(user.email)}" hidden readonly>
     <label>Current password<input name="current" type="password" autocomplete="current-password" required></label>
     <label>New password<input name="password" type="password" autocomplete="new-password" minlength="10" required></label>
