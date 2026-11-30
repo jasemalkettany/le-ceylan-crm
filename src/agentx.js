@@ -95,10 +95,21 @@ function bookBox(o, kind) { const off = pct(o);
   <div class="bb-links"><button class="link" data-act="pPdf" data-k="${kind}" data-id="${esc(o.id)}">⬇ Download for your client (your logo & markup)</button>${kind === 'itinerary' ? `<button class="link" data-act="agentItin" data-id="${esc(o.id)}">⬇ Le Ceylan brochure</button>` : ''}${kind === 'itinerary' && o.destination === 'Sri Lanka' ? `<a class="link" ${go('slbuild')}>✎ Customize this trip</a>` : ''}</div>
   <p class="note" style="margin-top:10px">Hotels and services are subject to availability.</p></aside>`; }
 const days = list => list.length ? `<div class="card"><div class="row"><h2 style="margin:0">Itinerary</h2><span class="sp"></span><button class="link" data-act="daysAll">Expand all</button></div>${list.map((d, n) => `<details class="dacc" ${UI.daysOpen ? 'open' : ''}><summary><span class="dno">Day ${n + 1}</span>${esc(d.title || d.overnight || '')}</summary><div class="pday">${(d.photos || [])[0] ? photoTag(d.photos[0]) : ''}<div><div style="white-space:pre-line">${esc(d.description || '')}</div>${d.overnight ? `<div class="note" style="margin-top:6px">Overnight: ${esc(d.overnight)}</div>` : ''}</div></div></details>`).join('')}</div>` : '';
+/* offer text: intro, then each "Heading:" with its bullet points as a neat list, and the closing lines as a note */
+function offerBody(txt) {
+  const lines = String(txt || '').split('\n').map(l => l.trim()); const intro = [], secs = [], tail = []; let cur = null;
+  for (const l of lines) { if (!l) continue; const b = l.match(/^[•\-*·✓✗]\s*(.+)$/);
+    if (/^[^•\-*].{0,40}:$/.test(l)) { cur = { h: l.slice(0, -1), items: [] }; secs.push(cur); continue; }
+    if (b) { if (!cur) { cur = { h: '', items: [] }; secs.push(cur); } cur.items.push(b[1]); continue; }
+    (secs.length ? tail : intro).push(l); }
+  const kind = h => /not included|exclu/i.test(h) ? 'x' : /includ|benefit|perk/i.test(h) ? 'ok' : 'i';
+  const items = l => l.split(' · ').length > 1 && l.length > 60 ? l.split(' · ') : [l];
+  return `${intro.length ? `<p class="of-intro">${intro.map(esc).join('<br>')}</p>` : ''}${secs.length ? `<div class="of-secs">${secs.map(x => `<div class="of-sec ${kind(x.h)}">${x.h ? `<h3>${esc(x.h)}</h3>` : ''}<ul>${x.items.flatMap(items).map(i => `<li>${esc(i)}</li>`).join('')}</ul></div>`).join('')}</div>` : ''}${tail.length ? `<p class="note of-tail">${tail.map(esc).join('<br>')}</p>` : ''}`;
+}
 P.offer = { title: 'Offer', render(id) {
   const o = (S.offers || []).find(x => x.id === id); if (!o || !visibleTo(o)) return '<div class="empty">This offer is no longer available.</div>';
   return `<h1 style="margin:4px 0 12px">${esc(o.title)}</h1>${gallery(o.photos || [])}
-  <div class="pcols"><div><div class="card"><div class="ptags">${o.badge ? `<span class="tag acc">${esc(o.badge)}</span>` : ''}${o.destination ? `<span class="tag">${esc(o.destination)}</span>` : ''}${o.travel ? `<span class="tag">Travel ${esc(o.travel)}</span>` : ''}</div><div style="white-space:pre-line;margin-top:10px">${esc(o.body || '')}</div></div>${offerTable(o, UI.amkShow)}${days(o.program || [])}</div>${bookBox(o, 'offer')}</div>`;
+  <div class="pcols"><div><div class="card"><div class="ptags">${o.badge ? `<span class="tag acc">${esc(o.badge)}</span>` : ''}${o.destination ? `<span class="tag">${esc(o.destination)}</span>` : ''}${o.travel ? `<span class="tag">Travel ${esc(o.travel)}</span>` : ''}</div><div style="margin-top:10px">${offerBody(o.body)}</div></div>${offerTable(o, UI.amkShow)}${days(o.program || [])}</div>${bookBox(o, 'offer')}</div>`;
 } };
 P.itinerary = { title: 'Itinerary', render(id) {
   const i0 = (S.itineraries || []).find(x => x.id === id); if (!i0 || !visibleTo(i0)) return '<div class="empty">This itinerary is no longer available.</div>';
@@ -159,11 +170,12 @@ function offerTable(o, mk, html) {
     ${supRows.length ? `<div style="page-break-inside:avoid"><div style="background:#EDF3F8;color:${C};padding:6px 10px;font-weight:600;font-size:13px">Supplements</div><table style="width:100%;border-collapse:collapse;font-size:12.5px">${supRows.map(r => `<tr><td style="${td};white-space:normal">${esc(r.service)}</td><td style="${td};color:#6C7C8E">${esc(r.unit || '')}</td><td style="${td};text-align:right;font-weight:700">${esc(supPrice(r))}</td></tr>`).join('')}</table></div>` : ''}
     ${t.extra ? `<div style="color:#6C7C8E;font-size:12px;margin-top:6px">${esc(t.extra)}</div>` : ''}</div>`;
   }
-  const pi = Math.min(num(UI.ofPer?.[o.id]), t.cols.length - 1);
-  return `<div class="card"><h2>${esc(t.title)} <span class="sub">${mk ? 'your selling price, with your markup' : 'your net price'} · ${esc(unitTxt)} · ${esc(meal)}</span></h2>
-  <div class="ofper">${t.cols.map((c, i) => `<button class="chip ${i === pi ? 'on' : ''}" data-act="ofPer" data-id="${esc(o.id)}" data-k="${i}">${esc(c)}</button>`).join('')}</div>
-  <table class="tbl oftbl"><thead><tr><th>Room</th>${pkg ? '<th>Stay</th>' : ''}<th class="num">${esc(t.cols[pi])}</th></tr></thead><tbody>${t.rows.map(r => { const [room, nts] = split(r.name); return `<tr><td><b>${esc(room)}</b></td>${pkg ? `<td>${esc(nts)}</td>` : ''}<td class="num">${esc(cell(r.prices[pi]))}</td></tr>`; }).join('')}</tbody></table>
-  ${supRows.length ? `<h2 style="margin-top:16px">Supplements <span class="sub">added on top of the room price</span></h2><table class="tbl oftbl"><thead><tr><th>Supplement</th><th>Charged</th><th class="num">Price</th></tr></thead><tbody>${supRows.map(r => `<tr><td>${esc(r.service)}</td><td>${esc(r.unit || '')}</td><td class="num">${esc(supPrice(r))}</td></tr>`).join('')}</tbody></table>` : ''}
+  const sel = UI.ofPer?.[o.id]; const pis = sel === undefined || sel === '' || sel === 'all' ? t.cols.map((_, i) => i) : [Math.min(num(sel), t.cols.length - 1)];
+  const blk = ci => `<div class="ofblk"><div class="ofblk-h"><span>${esc(t.cols[ci])}</span><span class="note">${pkg ? 'Stay' : ''}</span><span class="note">Price</span></div>${t.rows.map(r => { const [room, nts] = split(r.name); return `<div class="ofrow"><span class="r" title="${esc(room)}">${esc(room)}</span><span class="s">${esc(nts)}</span><span class="p">${esc(cell(r.prices[ci]))}</span></div>`; }).join('')}</div>`;
+  return `<div class="card"><h2>${esc(t.title)}</h2><p class="note" style="margin:-4px 0 10px">${mk ? 'Your selling price, with your markup' : 'Your net price'} · ${esc(unitTxt)} · ${esc(meal)} · in ${esc(agentCur())}</p>
+  ${t.cols.length > 1 ? `<div class="ofper"><button class="chip ${pis.length > 1 ? 'on' : ''}" data-act="ofPer" data-id="${esc(o.id)}" data-k="all">All periods</button>${t.cols.map((c, i) => `<button class="chip ${pis.length === 1 && pis[0] === i ? 'on' : ''}" data-act="ofPer" data-id="${esc(o.id)}" data-k="${i}">${esc(c)}</button>`).join('')}</div>` : ''}
+  ${pis.map(blk).join('')}
+  ${supRows.length ? `<div class="ofblk sup"><div class="ofblk-h"><span>Supplements <span class="note">added on top of the room price</span></span><span class="note">Charged</span><span class="note">Price</span></div>${supRows.map(r => `<div class="ofrow"><span class="r" title="${esc(r.service)}">${esc(r.service)}</span><span class="s">${esc(r.unit || '')}</span><span class="p">${esc(supPrice(r))}</span></div>`).join('')}</div>` : ''}
   ${t.extra ? `<p class="note">${esc(t.extra)}</p>` : ''}</div>`;
 }
 
@@ -303,7 +315,7 @@ const req = (title, text, extra = {}) => { UI.hsReq = { title, text, ...extra };
   openModal('Check availability', `<p class="note">Choose how to send it. We reply with availability and confirmation.</p><textarea id="hsText" style="min-height:200px">${esc(text)}</textarea><div class="row" style="margin-top:12px"><button class="btn p" data-act="hsSend" data-k="wa" ${wa ? '' : 'disabled'}>Send on WhatsApp</button><button class="btn" data-act="hsSend" data-k="mail" ${em ? '' : 'disabled'}>Send by email</button></div>`); };
 function slText(k, s, res) { return `Sri Lanka package: ${s.title}${s.qname ? ' (' + s.qname + ')' : ''}\nArrival: ${s.start || '…'} · ${s.nights.length} nights · ${res.pax} guests (${num(s.adults)} adults${num(s.children) ? ', ' + num(s.children) + ' children' : ''})\nRoute: ${res.stops.map(x => `${x.nights}N ${x.area}${x.hotel ? ' (' + x.hotel.name + ')' : ''}`).join(' → ')}\nVehicle: ${res.vehicle.name}${res.needGuide ? ` · national guide ${s.guideLang || ''}` : ''}\nTotal: ${money(res.total, res.cur)} (${money(res.perPerson, res.cur)} per person)${s.no ? '\nQuote ref: ' + s.no : ''}\n\nAgent: ${me().name || ''} · ${S.me?.name || ''}`; }
 export const AGENT_A = {
-  ofPer(id, el) { UI.ofPer = { ...(UI.ofPer || {}), [id]: num(el.dataset.k) }; redraw(); },
+  ofPer(id, el) { UI.ofPer = { ...(UI.ofPer || {}), [id]: el.dataset.k === 'all' ? 'all' : num(el.dataset.k) }; redraw(); },
   amkSet() { UI.amk = { v: num($('#amkV').value), t: $('#amkT').value }; UI.amkShow = true; redraw(); toast('Markup applied. Download the PDF to send it to your client.'); },
   amkShow(_, el) { UI.amkShow = el.checked; redraw(); },
   dArea(a) { UI.dArea = a; redraw(); },
