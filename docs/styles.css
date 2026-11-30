@@ -594,3 +594,5 @@ table.rs tr.dirty td{background:#FFF8E1}
 .slbox{position:sticky;top:12px}
 .slscratch .tc-ph{display:grid;place-items:center;background:#EDF3F8}.slscratch .tc-ph span{font-size:48px;color:#3C79A9}
 @media(max-width:860px){.slsteps{grid-template-columns:1fr 1fr}.slgrid{grid-template-columns:1fr 1fr}.slhotel{grid-template-columns:90px 1fr}.slhotel .btn{grid-column:1/-1}.slstop{flex-wrap:wrap}}
+input[type="date"],input[type="datetime-local"],input[type="month"],input[type="time"]{cursor:pointer}
+input[type="date"]::-webkit-calendar-picker-indicator{cursor:pointer}

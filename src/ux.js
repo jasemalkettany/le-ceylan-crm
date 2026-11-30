@@ -76,6 +76,8 @@ function datePair(el) {
 }
 export function initPickers() {
   document.addEventListener('change', e => { if (e.target?.type === 'date') datePair(e.target); }, true);
+  // a click anywhere on a date or time field opens the calendar, not only the small icon in the corner
+  document.addEventListener('click', e => { const t = e.target; if (t?.matches?.('input[type="date"],input[type="datetime-local"],input[type="month"],input[type="time"]') && !t.disabled && !t.readOnly && t.showPicker) { try { t.showPicker(); } catch (err) { } } });
   document.addEventListener('focusin', e => { const c = e.target.closest?.(CITY_SEL); if (c) cityList(c); const p = e.target.closest?.(PHONE_SEL); if (p) phoneFocus(p); });
   document.addEventListener('focusout', e => { const p = e.target.closest?.(PHONE_SEL); if (p) phoneCheck(p); });
   document.addEventListener('focusin', e => { const el = e.target.closest?.(SEL); if (el) open(el); else if (!e.target.closest?.('.cpick')) close(); });
