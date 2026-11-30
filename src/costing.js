@@ -332,5 +332,6 @@ document.addEventListener('change', e => {
   const el = e.target; if (!el?.matches?.('input[list="actDL"], input[list="actDL2"], input[list="miscDL"]')) return;
   setTimeout(() => { const q = UI.edit?.rec; if (!q) return; const misc = el.matches('[list="miscDL"]'); const r = misc ? (S.rates || []).find(x => x.type === 'Misc' && String(x.service || '').replace(/^.+? – /, '').toLowerCase() === el.value.trim().toLowerCase()) : knownAct(el.value, isBali(q) ? 'Bali' : (q.destinations || [])[0]); if (!r) return;
     const path = (el.dataset.path || '').split('.'); let o = q; for (let i = 0; i < path.length - 1; i++) o = o?.[path[i]]; if (!o) return;
-    if (!(num(o.price) > 0)) { o.price = r.cost; if ('cur' in o || path[0] === 'route') o.cur = r.currency; else o.currency = r.currency; if (r.unit && 'per' in o) o.per = /group/i.test(r.unit) ? 'group' : 'person'; UI.redraw?.(); } }, 0);
+    const saarc = /india|pakistan|bangladesh|nepal|bhutan|maldiv|afghan|sri lanka|saarc/i.test(q.nationality || '');
+    if (!(num(o.price) > 0)) { o.price = saarc && num(r.costSaarc) ? num(r.costSaarc) : r.cost; if ('cur' in o || path[0] === 'route') o.cur = r.currency; else o.currency = r.currency; if (r.unit && 'per' in o) o.per = /group/i.test(r.unit) ? 'group' : 'person'; UI.redraw?.(); } }, 0);
 });

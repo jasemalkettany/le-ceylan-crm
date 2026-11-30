@@ -29,3 +29,37 @@ async function draw(el) {
 }
 const scan = () => document.querySelectorAll('.rtmap:not([data-done])').forEach(el => draw(el));
 new MutationObserver(() => scan()).observe(document.documentElement, { childList: true, subtree: true });
+
+/* ---------- printable route map: island outline, the route in order, numbered stops (pure SVG, prints in any PDF) ---------- */
+const OUT_SL = [[9.83, 80.21], [9.66, 80.02], [9.36, 79.92], [9.0, 79.9], [8.55, 79.86], [8.03, 79.83], [7.57, 79.79], [7.2, 79.83], [6.93, 79.84], [6.58, 79.95], [6.42, 79.99], [6.12, 80.1], [6.03, 80.21], [5.95, 80.45], [5.92, 80.59], [6.02, 80.79], [6.12, 81.12], [6.37, 81.52], [6.6, 81.7], [6.87, 81.84], [7.41, 81.83], [7.72, 81.7], [7.93, 81.57], [8.25, 81.4], [8.58, 81.23], [8.7, 81.2], [9.0, 81.0], [9.27, 80.82], [9.55, 80.5], [9.83, 80.21]];
+const OUT_BALI = [[-8.17, 114.44], [-8.1, 114.6], [-8.15, 115.02], [-8.1, 115.09], [-8.15, 115.3], [-8.28, 115.59], [-8.34, 115.66], [-8.43, 115.71], [-8.53, 115.51], [-8.6, 115.4], [-8.69, 115.26], [-8.8, 115.23], [-8.85, 115.15], [-8.83, 115.09], [-8.77, 115.17], [-8.72, 115.17], [-8.65, 115.13], [-8.62, 115.09], [-8.5, 114.95], [-8.41, 114.81], [-8.29, 114.55], [-8.17, 114.44]];
+export function routeSvg(places, country, color = '#3F7BAB', w = 620, h = 420) {
+  const isId = /indonesia|bali/i.test(country || ''); const stops = []; (places || []).filter(Boolean).forEach(p => { const c = coordOf(p, country); if (c && !(stops.length && stops[stops.length - 1].p === p)) stops.push({ p, c }); });
+  if (stops.length < 2) return '';
+  const inBali = stops.every(s => s.c[0] < -8.0 && s.c[0] > -8.9 && s.c[1] > 114.4 && s.c[1] < 115.8);
+  const out = isId ? (inBali ? OUT_BALI : null) : OUT_SL;
+  const pts = [...(out || []), ...stops.map(s => s.c)]; let la0 = Math.min(...pts.map(p => p[0])), la1 = Math.max(...pts.map(p => p[0])), lo0 = Math.min(...pts.map(p => p[1])), lo1 = Math.max(...pts.map(p => p[1]));
+  const padLa = (la1 - la0) * 0.08 || 0.2, padLo = (lo1 - lo0) * 0.25 || 0.2; la0 -= padLa; la1 += padLa; lo0 -= padLo; lo1 += padLo;
+  const k = Math.min(w / (lo1 - lo0), h / ((la1 - la0) * 1.0)); const ox = (w - (lo1 - lo0) * k) / 2, oy = (h - (la1 - la0) * k) / 2;
+  const X = lo => ox + (lo - lo0) * k, Y = la => oy + (la1 - la) * k;
+  const shape = out ? `<path d="M${out.map(p => X(p[1]).toFixed(1) + ',' + Y(p[0]).toFixed(1)).join('L')}Z" fill="#EAF1EC" stroke="#9DB7A5" stroke-width="1.5"/>` : '';
+  const line = `<polyline points="${stops.map(s => X(s.c[1]).toFixed(1) + ',' + Y(s.c[0]).toFixed(1)).join(' ')}" fill="none" stroke="${color}" stroke-width="2.5" stroke-dasharray="6 4" stroke-linecap="round"/>`;
+  const placed = [], drawn = new Map(), hit = (a) => placed.some(b => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h);
+  let dots = '';
+  stops.forEach((s, i) => { const x = X(s.c[1]), y = Y(s.c[0]); const nm = String(s.p).replace(/[<&]/g, '');
+    if (drawn.has(s.p)) { drawn.get(s.p).nums.push(i + 1); return; } drawn.set(s.p, { x, y, nm, nums: [i + 1] }); });
+  for (const d of drawn.values()) { placed.push({ x: d.x - 11, y: d.y - 11, w: 22, h: 22 }); }
+  for (const d of drawn.values()) { const label = d.nm; const tw = label.length * 6.8 + 6;
+    const tries = [[14, 4, 'start'], [-14, 4, 'end'], [14, 18, 'start'], [-14, 18, 'end'], [14, -10, 'start'], [-14, -10, 'end']];
+    let pick = tries[0]; for (const t of tries) { const bx = t[2] === 'start' ? d.x + t[0] : d.x + t[0] - tw; const box = { x: bx, y: d.y + t[1] - 11, w: tw, h: 14 }; if (!hit(box) && bx > 2 && bx + tw < w - 2) { pick = t; placed.push(box); break; } }
+    const num = d.nums.join(' · ');
+    dots += `<circle cx="${d.x.toFixed(1)}" cy="${d.y.toFixed(1)}" r="${d.nums.length > 1 ? 13 : 10}" fill="${color}" stroke="#fff" stroke-width="2"/><text x="${d.x.toFixed(1)}" y="${(d.y + 4).toFixed(1)}" text-anchor="middle" font-size="${d.nums.length > 1 ? 8 : 10}" font-weight="700" fill="#fff" font-family="Arial">${num}</text><text x="${(d.x + pick[0]).toFixed(1)}" y="${(d.y + pick[1]).toFixed(1)}" text-anchor="${pick[2]}" font-size="12" font-weight="600" fill="#2B3B52" font-family="Arial" paint-order="stroke" stroke="#fff" stroke-width="3">${label}</text>`; }
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w} ${h}" width="100%" style="max-width:${w}px;display:block;margin:auto;background:#F7FAFD;border:1px solid #E1E9F1;border-radius:10px">${shape}${line}${dots}</svg>`;
+}
+/* approximate drive time from km: hill country is slow, the southern expressway fast */
+export function driveTime(from, to, km) {
+  km = Number(km) || 0; if (!km) return ''; const hill = /nuwara eliya|ella|hatton|kithulgala|haputale|bandarawela|horton|kandy/i.test(from + ' ' + to), coast = /^(airport|negombo|colombo|kalutara|bentota|ahungalla|hikkaduwa|galle|unawatuna|weligama|mirissa|tangalle|koggala)$/i;
+  const sp = hill ? 32 : coast.test(String(from).trim()) && coast.test(String(to).trim()) ? 60 : 42; const m = Math.max(15, Math.round(km / sp * 60 / 30) * 30);
+  const hrs = m / 60; const txt = m < 60 ? `${m} minutes` : `${Math.floor(hrs)}${hrs % 1 ? '½' : ''} hour${hrs > 1 ? 's' : ''}`;
+  return `about ${km} km · approx. ${txt}`;
+}

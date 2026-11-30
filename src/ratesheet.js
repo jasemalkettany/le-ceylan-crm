@@ -6,7 +6,7 @@ import { V } from './staff.js';
 import { UNITS } from './admin.js';
 import { redraw } from './more.js';
 
-const COLS = [['type', 'Type', 90], ['destination', 'Destination', 105], ['city', 'City / area', 100], ['supplier', 'Hotel / supplier', 170], ['service', 'Room / vehicle / package', 210], ['meal', 'Meal', 60], ['validFrom', 'From', 120], ['validTo', 'To', 120], ['unit', 'Unit', 150], ['currency', 'Cur', 70], ['cost', 'Net cost', 95], ['mkType', 'Profit', 70], ['mk', 'Profit value', 85]];
+const COLS = [['type', 'Type', 90], ['destination', 'Destination', 105], ['city', 'City / area', 100], ['supplier', 'Hotel / supplier', 170], ['service', 'Room / vehicle / package', 210], ['meal', 'Meal', 60], ['validFrom', 'From', 120], ['validTo', 'To', 120], ['unit', 'Unit', 150], ['currency', 'Cur', 70], ['cost', 'Net cost', 95], ['costSaarc', 'SAARC net', 90], ['mkType', 'Profit', 70], ['mk', 'Profit value', 85]];
 const fxv = () => ({ ...(cfg().fx || {}), AED: 1 });
 const toCur = (v, from, to) => { const r = fxv(); if (from === to) return v; const a = num(r[from]), b = num(r[to]); return a && b ? v * a / b : NaN; };
 export const sellOf = x => { const c = num(x.cost); if (num(x.markupPct)) return c * (1 + num(x.markupPct) / 100); if (num(x.markup)) return c + num(x.markup); return NaN; };
@@ -23,7 +23,7 @@ const cellIn = (r, k, w) => { const v = k === 'mkType' ? (num(r.markupPct) ? 'pc
   if (k === 'currency') return `<select ${a}>${CURS.map(o => `<option ${o === v ? 'selected' : ''}>${o}</option>`).join('')}</select>`;
   if (k === 'unit') return `<select ${a}>${[...new Set([v, ...UNITS, 'per person (full package)', 'per villa per night', 'per person per stay'].filter(Boolean))].map(o => `<option ${o.toLowerCase() === String(v).toLowerCase() ? 'selected' : ''}>${o}</option>`).join('')}</select>`;
   if (k === 'mkType') return `<select ${a}><option value="amt" ${v === 'amt' ? 'selected' : ''}>Amount</option><option value="pct" ${v === 'pct' ? 'selected' : ''}>%</option></select>`;
-  return `<input ${a} ${['cost', 'mk'].includes(k) ? 'type="number" step="any"' : k.startsWith('valid') ? 'type="date"' : ''} value="${esc(v)}">`; };
+  return `<input ${a} ${['cost', 'mk', 'costSaarc'].includes(k) ? 'type="number" step="any"' : k.startsWith('valid') ? 'type="date"' : ''} value="${esc(v)}">`; };
 
 V.rateSheet = { title: 'Rate sheet', render() {
   const f = rs(); const all = rowsOf(); const per = 150, pages = Math.max(1, Math.ceil(all.length / per)); f.page = Math.min(f.page, pages - 1);
@@ -56,7 +56,7 @@ export const RS_A = {
   rsPasteOpen() { import('./core.js').then(({ openModal }) => openModal('Paste rates from Excel', `<p class="note">Copy the rows from Excel with the header row, then paste here. Columns can be in any order: Type, Destination, City, Hotel (or Supplier), Room (or Service), Meal, From, To, Unit, Currency, Net (or Cost), Profit, Profit %.</p><textarea id="rsPaste" style="min-height:220px;font-family:monospace"></textarea>`, `<button class="btn p" data-act="rsPasteGo">Add these lines</button>`)); },
   rsPasteGo() { const f = rs(); const t = ($('#rsPaste')?.value || '').trim(); if (!t) return; const L = t.split(/\r?\n/).map(l => l.split('\t'));
     const H = L.shift().map(h => h.trim().toLowerCase()); const ix = (...n) => H.findIndex(h => n.some(x => h === x || h.startsWith(x)));
-    const m = { type: ix('type'), destination: ix('destination', 'country'), city: ix('city', 'area'), supplier: ix('hotel', 'supplier', 'resort'), service: ix('room', 'service', 'vehicle', 'package'), meal: ix('meal', 'board'), validFrom: ix('from', 'valid from', 'start'), validTo: ix('to', 'valid to', 'end'), unit: ix('unit'), currency: ix('currency', 'cur'), cost: ix('net', 'cost', 'rate'), markup: ix('profit', 'markup'), markupPct: ix('profit %', 'markup %', '%') };
+    const m = { type: ix('type'), destination: ix('destination', 'country'), city: ix('city', 'area'), supplier: ix('hotel', 'supplier', 'resort'), service: ix('room', 'service', 'vehicle', 'package'), meal: ix('meal', 'board'), validFrom: ix('from', 'valid from', 'start'), validTo: ix('to', 'valid to', 'end'), unit: ix('unit'), currency: ix('currency', 'cur'), cost: ix('net', 'cost', 'rate'), costSaarc: ix('saarc'), markup: ix('profit', 'markup'), markupPct: ix('profit %', 'markup %', '%') };
     const d = v => { v = String(v || '').trim(); const a = v.match(/^(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{4})$/); return a ? `${a[3]}-${a[2].padStart(2, '0')}-${a[1].padStart(2, '0')}` : v; };
     let n = 0; for (const c of L) { if (!c.join('').trim()) continue; const r = { _k: 'n' + Date.now().toString(36) + n }; for (const [k, i] of Object.entries(m)) if (i >= 0) r[k] = (c[i] || '').trim();
       r.validFrom = d(r.validFrom); r.validTo = d(r.validTo); r.cost = num(String(r.cost || '').replace(/,/g, '')); if (r.markupPct) { r.markupPct = num(String(r.markupPct).replace('%', '')); delete r.markup; } else if (r.markup) r.markup = num(r.markup);
@@ -69,7 +69,7 @@ document.addEventListener('change', e => { const el = e.target; const f = rs();
   const id = el.dataset?.rs; if (!id) return; const base = f.dirty[id] || { ...(f.added.find(x => x._k === id) || S.rates.find(x => x.id === id) || {}) }; const k = el.dataset.k, v = el.value;
   if (k === 'mkType') { const val = num(base.markupPct) || num(base.markup); if (v === 'pct') { base.markupPct = val; delete base.markup; } else { base.markup = val; delete base.markupPct; } }
   else if (k === 'mk') { const pct = el.closest('tr')?.querySelector('[data-k="mkType"]')?.value === 'pct'; if (pct) { base.markupPct = v === '' ? '' : num(v); delete base.markup; } else { base.markup = v === '' ? '' : num(v); delete base.markupPct; } }
-  else base[k] = k === 'cost' ? num(v) : v;
+  else base[k] = k === 'cost' ? num(v) : k === 'costSaarc' ? (v === '' ? '' : num(v)) : v;
   f.dirty[id] = base; const ai = f.added.findIndex(x => x._k === id); if (ai >= 0) f.added[ai] = base;
   el.closest('tr')?.classList.add('dirty'); const sv = document.querySelector('[data-act="rsSave"]'); if (sv) { const n = Object.keys(f.dirty).length; sv.disabled = !n; sv.textContent = `Save ${n} change${n === 1 ? '' : 's'}`; }
   const sp = sellOf(base), tr = el.closest('tr'); if (tr) { const tds = tr.querySelectorAll('td.num'); if (tds[0]) tds[0].innerHTML = isNaN(sp) ? '<span class="note">rules</span>' : `<b>${esc(fmt(sp, base.currency))}</b>`; ['USD', 'AED', 'SAR'].forEach((c, i) => { if (tds[i + 1]) tds[i + 1].textContent = isNaN(sp) ? '' : fmt(Math.ceil(toCur(sp, base.currency, c)), ''); }); }
