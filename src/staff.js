@@ -150,8 +150,11 @@ V.finance = { title: 'Accounts & Finance', render(id) {
     <div class="drop"><b>Payments received</b><div class="note" style="margin:4px 0 8px">QuickBooks → Reports → Transaction list (Payments) → Export. Each payment is matched to its invoice number here.</div><label class="btn s">Choose CSV or Excel<input type="file" class="qbIn" data-kind="payments" accept=".csv,.xlsx,.xls" hidden></label></div></div>
     <div id="qbPreview"></div>`;
   if ((ft === 'expenses' || ft === 'payroll') && V.finExtra) body = coId ? V.finExtra[ft]() : '<div class="empty">Choose one company above to see its expenses and payroll.</div>';
+  const canDo = k => S.me?.role === 'admin' || !S.me?.can || !!S.me.can[k]; const HIDE = { cost: ['pay', 'vendors', 'apaging', 'pl', 'expenses'], salaries: ['payroll'] };
+  const shownTabs = FIN_TABS.map(([g, ts]) => [g, ts.filter(([k]) => !Object.entries(HIDE).some(([c, l]) => l.includes(k) && !canDo(c)))]).filter(g => g[1].length);
+  if (Object.entries(HIDE).some(([c, l]) => l.includes(ft) && !canDo(c))) body = '<div class="empty">Your login does not include this page.</div>';
   const all = FIN_TABS.flatMap(g => g[1]); const name = (all.find(t => t[0] === ft) || [ft, 'Finance'])[1];
-  const nav = `<div class="fintabs">${FIN_TABS.map(([g, ts]) => `<div class="fing"><span class="note">${g}</span>${ts.map(([k, l]) => `<a class="${k === ft ? 'on' : ''}" href="#/finance/${k}">${l}</a>`).join('')}</div>`).join('')}</div>`;
+  const nav = `<div class="fintabs">${shownTabs.map(([g, ts]) => `<div class="fing"><span class="note">${g}</span>${ts.map(([k, l]) => `<a class="${k === ft ? 'on' : ''}" href="#/finance/${k}">${l}</a>`).join('')}</div>`).join('')}</div>`;
   const coTabs = finCos().length > 1 ? `<div class="segm" style="margin-bottom:10px;flex-wrap:wrap">${(S.me?.companies?.length ? [] : [['', 'All companies']]).concat(finCos().map(c => [c.id, c.name])).map(([v, l]) => `<button class="${v === (coId || '') ? 'on' : ''}" data-act="finCo" data-id="${esc(v)}">${esc(l)}</button>`).join('')}</div>` : '';
   return `<div class="pagehead"><div><h1>${esc(name)}</h1><p class="lead">${esc(coRec?.legalName || coRec?.name || 'All companies')}${coId && icb.length ? ' · includes intercompany invoices to ' + esc(coById(icb[0].company).name) : ''}</p></div></div>${coTabs}${nav}<div class="card">${body}</div>`;
 } };
