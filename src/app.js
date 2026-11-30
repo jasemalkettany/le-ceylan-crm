@@ -79,10 +79,11 @@ const MODS_STAFF = [
 ];
 const HR_ONLY = ['employees', 'employee', 'expiries'];
 const MODS_AGENT = [
-  { k: 'home', label: 'Main page', icon: 'dashboard', items: [['home', 'Main page'], ['dest/Sri%20Lanka', 'Sri Lanka'], ['dest/Indonesia', 'Indonesia'], ['dest/Maldives', 'Maldives'], ['dest/Thailand', 'Thailand'], ['dest/Malaysia', 'Malaysia'], ['dest/UAE', 'UAE'], ['slbuild', 'Build a Sri Lanka package']] },
+  { k: 'home', label: 'Main page', icon: 'dashboard', items: [['home', 'Main page'], ['dest/Sri%20Lanka', 'Sri Lanka'], ['dest/Indonesia', 'Indonesia'], ['dest/Maldives', 'Maldives'], ['dest/Thailand', 'Thailand'], ['dest/Malaysia', 'Malaysia'], ['dest/UAE', 'UAE']] },
   { k: 'hotels', label: 'Hotels', icon: 'hotelRates', items: [['hotels', 'Hotel search']] },
-  { k: 'tours', label: 'Tours', icon: 'bookings', items: [['tours', 'Tours & transfers']] },
-  { k: 'itineraries', label: 'Itineraries', icon: 'itineraries', items: [['itineraries', 'Ready-made itineraries']] },
+  { k: 'tours', label: 'Transfers & tours', icon: 'bookings', items: [['tours', 'Transfers & tours']] },
+  { k: 'offerlist', label: 'Offers', icon: 'offers', items: [['offerlist', 'Hotel & resort offers']] },
+  { k: 'packages', label: 'Full packages', icon: 'itineraries', items: [['packages', 'Full packages'], ['slbuild', 'Build a Sri Lanka package']] },
   { k: 'requests', label: 'Requests', icon: 'requests', items: [['requests', 'My requests'], ['myquotes', 'My quotations'], ['request/new', 'Request availability']] },
   { k: 'bookings', label: 'Bookings', icon: 'bookings', items: [['bookings', 'My bookings']] },
   { k: 'accounts', label: 'Accounts', icon: 'finance', items: [['invoices', 'Invoices'], ['statement', 'Statement of account']] },
