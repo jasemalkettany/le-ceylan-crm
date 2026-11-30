@@ -55,7 +55,7 @@ import { startChat, stopChat, chatView, openThread, closeThread, send, newChanne
 import { taskForm, myOpenTasks } from './tasks.js';
 import './geo.js';
 import { RS_A } from './ratesheet.js';
-import { COST_A, costHook, pickAgentFromText, newCostingDefaults, syncCost, syncHotels, daysFromRoute } from './costing.js';
+import { COST_A, costHook, pickAgentFromText, newCostingDefaults, syncCost, syncHotels, daysFromRoute, learnRates } from './costing.js';
 
 const root = $('#root');
 const ICON = {
@@ -471,7 +471,7 @@ Object.assign(A, {
     else q.activities.push({ date: q.arrival || '', name: x.service + (x.supplier ? ' — ' + x.supplier : ''), supplierId: x.supplierId || '', per: /person|pax/i.test(x.unit || '') ? 'person' : 'group', pax: pax || 1, price: x.cost, currency: x.currency, rateId: x.id });
     closeModal(); markDirty(); render(); toast('Added: ' + (x.supplier || x.service)); },
   async saveQuote() { const r = UI.edit.rec; if (Array.isArray(r.route)) syncCost(r); if (!Array.isArray(r.route) && !destsOk(r.company, r.destinations)) { toast('Curative books Sri Lanka and the Maldives only. Choose Le Ceylan as the company.'); return; } if ((r.program || []).length) r.itinerary = programText(r); if (!r.no) r.no = await nextNo('pf', 'PF-', 1000); const id = await save('quotes', r); if (!id) return; if (!r.id) { r.id = id; history.replaceState(null, '', '#/quote/' + id); current = parseHash(); }
-    if (r.request) { const q = S.requests.find(x => x.id === r.request); if (q && !q.quote) await save('requests', { ...q, quote: id, status: 'Quoted' }, { silent: true }); } render(); },
+    if (r.request) { const q = S.requests.find(x => x.id === r.request); if (q && !q.quote) await save('requests', { ...q, quote: id, status: 'Quoted' }, { silent: true }); } learnRates(r).catch(() => { }); render(); },
   dupQuote() { const r = clone(UI.edit.rec); delete r.id; delete r.createdAt; delete r.createdBy; r.status = 'Draft'; const o = (r.option || 'Option A').match(/([A-Z])$/); r.option = o ? 'Option ' + String.fromCharCode(o[1].charCodeAt(0) + 1) : 'Option B'; UI.edit.rec = r; history.replaceState(null, '', '#/quote/new'); current = parseHash(); toast('Copied as ' + r.option + '. Change it, then Save'); render(); },
   async toBooking() {
     const q = UI.edit.rec; if (!q.agent) { toast('Select the agent first'); UI.step = 0; render(); return; }

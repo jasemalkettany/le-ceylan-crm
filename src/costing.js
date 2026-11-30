@@ -164,8 +164,8 @@ export function autoRate(q, i) {
 const MISC = ['Welcome garlands', 'Highway tickets', 'Parking', 'Airport entry tickets', 'Dinner', 'Lunch', 'Birthday / honeymoon cake', 'SIM card', 'Other'];
 function misc(q) {
   const presets = cfg().miscPrices || {};
-  return `<div class="card"><h2>Miscellaneous <span class="sub">per person unless set to per group</span><span class="sp"></span><button class="btn s p" data-act="msAdd">+ Add line</button></h2>
-  ${(q.misc || []).length ? `<div class="scroll"><table class="lines"><thead><tr><th>Date</th><th>Item</th><th>Place / details</th><th>Charged</th><th>Price</th><th>Currency</th><th class="num">Total</th><th></th></tr></thead><tbody>${q.misc.map((m, i) => `<tr><td>${P(`misc.${i}.date`, m.date, 'date', `min="${esc(q.arrival || '')}" max="${esc(q.departure || '')}"`)}</td><td>${PS(`misc.${i}.item`, MISC, m.item || 'Other')}</td><td style="min-width:200px">${P(`misc.${i}.desc`, m.desc, 'text', 'placeholder="e.g. Ministry of Crab, Colombo"')}</td><td>${PS(`misc.${i}.per`, [['person', 'Per person'], ['group', 'Per group']], m.per || 'person')}</td><td class="md">${P(`misc.${i}.price`, m.price ?? presets[m.item] ?? '', 'number', 'step="any"')}</td><td>${PS(`misc.${i}.currency`, curList(m.currency), m.currency || 'LKR')}</td><td class="num">${esc(fmt((m.per === 'group' ? 1 : pax(q)) * num(m.price), m.currency || 'LKR'))}</td><td><button class="icon" data-act="rmItem" data-k="misc" data-id="${i}" aria-label="Remove">✕</button></td></tr>`).join('')}</tbody></table></div>` : '<div class="empty"><b>Nothing yet</b><br>Garlands, highway and parking tickets, airport entry, dinners. Dated lines show on the itinerary.</div>'}</div>`;
+  return `<datalist id="miscDL">${[...new Set((S.rates || []).filter(r => r.type === 'Misc').map(r => String(r.service || '').replace(/^.+? – /, '')).filter(Boolean))].sort().map(x => `<option value="${esc(x)}">`).join('')}</datalist><div class="card"><h2>Miscellaneous <span class="sub">per person unless set to per group</span><span class="sp"></span><button class="btn s p" data-act="msAdd">+ Add line</button></h2>
+  ${(q.misc || []).length ? `<div class="scroll"><table class="lines"><thead><tr><th>Date</th><th>Item</th><th>Place / details</th><th>Charged</th><th>Price</th><th>Currency</th><th class="num">Total</th><th></th></tr></thead><tbody>${q.misc.map((m, i) => `<tr><td>${P(`misc.${i}.date`, m.date, 'date', `min="${esc(q.arrival || '')}" max="${esc(q.departure || '')}"`)}</td><td>${PS(`misc.${i}.item`, MISC, m.item || 'Other')}</td><td style="min-width:200px">${P(`misc.${i}.desc`, m.desc, 'text', 'list="miscDL" placeholder="e.g. Ministry of Crab, Colombo"')}</td><td>${PS(`misc.${i}.per`, [['person', 'Per person'], ['group', 'Per group']], m.per || 'person')}</td><td class="md">${P(`misc.${i}.price`, m.price ?? presets[m.item] ?? '', 'number', 'step="any"')}</td><td>${PS(`misc.${i}.currency`, curList(m.currency), m.currency || 'LKR')}</td><td class="num">${esc(fmt((m.per === 'group' ? 1 : pax(q)) * num(m.price), m.currency || 'LKR'))}</td><td><button class="icon" data-act="rmItem" data-k="misc" data-id="${i}" aria-label="Remove">✕</button></td></tr>`).join('')}</tbody></table></div>` : '<div class="empty"><b>Nothing yet</b><br>Garlands, highway and parking tickets, airport entry, dinners. Dated lines show on the itinerary.</div>'}</div>`;
 }
 
 /* ---------- step 5: quote & book ---------- */
@@ -307,3 +307,30 @@ export function newCostingDefaults(q) {
   q.route = q.route || []; q.veh = q.veh || {}; q.destinations = q.destinations?.length ? q.destinations : ['Sri Lanka'];
   q.inclusions = SL_INC; q.exclusions = SL_EXC; q.terms = SL_TERMS; q.markupMethod = 'percent';
 }
+
+/* ---------- remember new excursions, activities and extras ----------
+   Anything typed by hand in a quotation (an excursion on a day, an activity line, a miscellaneous extra with its price)
+   is saved to the rate sheet the first time, so next time it is in the list with its price. */
+const LEARN_TYPES = ['Activity', 'Entrance', 'Tour', 'Excursion', 'Misc'];
+const lkey = (name, dest) => String(name || '').trim().toLowerCase() + '|' + (dest || '');
+export function knownAct(name, dest) { const k = String(name || '').trim().toLowerCase(); if (!k) return null; return (S.rates || []).filter(r => LEARN_TYPES.includes(r.type) && String(r.service || '').trim().toLowerCase() === k).sort((a, b) => ((b.destination === dest) - (a.destination === dest)) || String(b.updatedAt || '').localeCompare(String(a.updatedAt || '')))[0] || null; }
+export async function learnRates(q) {
+  if (!q) return 0; const dest = isBali(q) ? 'Bali' : ((q.destinations || [])[0] || 'Sri Lanka');
+  const known = new Set((S.rates || []).filter(r => LEARN_TYPES.includes(r.type)).map(r => lkey(r.service, r.destination)));
+  const now = new Date().toISOString(), src = 'Saved from quotation' + (q.no ? ' ' + q.no : ''), out = [];
+  const push = (type, service, price, cur, unit, city) => { service = String(service || '').trim(); if (!service || !(num(price) > 0)) return; const k = lkey(service, dest); if (known.has(k)) return; known.add(k);
+    out.push({ type, destination: dest, city: city || '', supplier: type === 'Misc' ? 'Miscellaneous' : 'Excursions & activities', service, cost: num(price), currency: cur || 'USD', unit, source: src, createdAt: now, updatedAt: now, createdBy: S.user?.uid || '' }); };
+  (q.route || []).forEach(r => (r.acts || []).forEach(a => push('Activity', a.name, a.price, a.cur || 'LKR', 'Per person', r.to || r.from)));
+  (q.activities || []).forEach(a => push('Activity', a.name, a.price, a.currency, a.per === 'group' ? 'Per group' : 'Per person', ''));
+  (q.misc || []).forEach(m => push('Misc', m.desc && m.item && m.item !== 'Other' ? `${m.item} – ${m.desc}` : (m.desc || (m.item !== 'Other' ? m.item : '')), m.price, m.currency, m.per === 'group' ? 'Per group' : 'Per person', ''));
+  let n = 0; for (const r of out) { try { const ref = doc(collection(db, 'rates')); await setDoc(ref, r); S.rates.push({ ...r, id: ref.id }); n++; } catch (e) { break; } }
+  if (n) toast(`${n} new item${n > 1 ? 's' : ''} saved to the rate sheet for next time`);
+  return n;
+}
+/* picking a saved excursion or activity fills its price and currency */
+document.addEventListener('change', e => {
+  const el = e.target; if (!el?.matches?.('input[list="actDL"], input[list="actDL2"], input[list="miscDL"]')) return;
+  setTimeout(() => { const q = UI.edit?.rec; if (!q) return; const misc = el.matches('[list="miscDL"]'); const r = misc ? (S.rates || []).find(x => x.type === 'Misc' && String(x.service || '').replace(/^.+? – /, '').toLowerCase() === el.value.trim().toLowerCase()) : knownAct(el.value, isBali(q) ? 'Bali' : (q.destinations || [])[0]); if (!r) return;
+    const path = (el.dataset.path || '').split('.'); let o = q; for (let i = 0; i < path.length - 1; i++) o = o?.[path[i]]; if (!o) return;
+    if (!(num(o.price) > 0)) { o.price = r.cost; if ('cur' in o || path[0] === 'route') o.cur = r.currency; else o.currency = r.currency; if (r.unit && 'per' in o) o.per = /group/i.test(r.unit) ? 'group' : 'person'; UI.redraw?.(); } }, 0);
+});
