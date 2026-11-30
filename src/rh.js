@@ -176,7 +176,14 @@ const perPkg = r => /package/i.test(r.unit || '');
 export function stayQuote(h, q) {
   const n = nightsOf(q.cin, q.cout); if (!n) return null; const R = Math.max(1, num(q.rooms)), A = Math.max(1, num(q.adults) || 2), C = num(q.children);
   const dates = Array.from({ length: n }, (_, i) => dAdd(q.cin, i)); const all = h.rooms || [];
-  const base = all.filter(r => !r.extra && !/extra (bed|mattress|person|adult|child)|supplement|surcharge/i.test(r.service || '')), sup = all.filter(r => !base.includes(r));
+  const base0 = all.filter(r => !r.extra && !/extra (bed|mattress|person|adult|child)|supplement|surcharge/i.test(r.service || '')), sup = all.filter(r => !base0.includes(r));
+  // contracts with separate SGL / DBL / TPL rates: use the one that fits the guests per room
+  const OCC = /\s*\((SGL|SINGLE|DBL|DOUBLE|TWN|TWIN|TPL|TRIPLE)\)/i; const tagOf = sv => { const m = String(sv || '').match(OCC); if (!m) return ''; const t = m[1].toUpperCase(); return /^S/.test(t) ? 'S' : /^(TPL|TRIPLE)/.test(t) ? 'T' : 'D'; };
+  const per = Math.ceil(A / R), want = per <= 1 ? 'S' : per === 2 ? 'D' : 'T'; const tagsBy = {};
+  base0.forEach(r => { const t = tagOf(r.service); if (t) { const k = String(r.service).replace(OCC, '') + '|' + (r.meal || ''); (tagsBy[k] = tagsBy[k] || new Set()).add(t); } });
+  const chosen = {}; for (const [k, ts] of Object.entries(tagsBy)) chosen[k] = ts.has(want) ? want : ts.has('D') ? 'D' : [...ts][0];
+  const tplCat = new Set();
+  const base = base0.filter(r => { const t = tagOf(r.service); if (!t) return true; const k = String(r.service).replace(OCC, '') + '|' + (r.meal || ''); if (chosen[k] === 'T') tplCat.add(catOf(String(r.service).replace(OCC, ''))); return chosen[k] === t; }).map(r => tagOf(r.service) ? { ...r, service: String(r.service).replace(OCC, '') } : r);
   const pick = (kind, cat, d) => { const c = sup.filter(r => suppKind(r) === kind && covers(r, d || q.cin)); if (!c.length) return null; const lc = String(cat || '').toLowerCase();
     return c.find(r => lc && String(r.service).toLowerCase().includes(lc)) || (kind === 'surcharge' ? (c.find(r => (/pool villa|private pool/i.test(cat) ? /villa/i : /bunk|dorm/i.test(cat) ? /bunk/i : /rooms/i).test(r.service)) || c[0]) : c.find(r => !/·/.test(r.service)) || c[0]); };
   const groups = {};
@@ -195,7 +202,7 @@ export function stayQuote(h, q) {
     // peak / high season surcharges, per room per night
     let sc = 0; for (const d of dates) { const r = pick('surcharge', g.cat, d); if (r) sc += r.price; } if (sc) lines.push(['Season surcharges', sc * R]);
     // extra adults beyond 2 per room
-    const E = Math.max(0, A - 2 * R); if (E) { if (g.pkgs.length) { const pk = g.pkgs.filter(p => p.N <= n).sort((a, b) => b.N - a.N)[0]; const ra = pick('adult', `${pk.N}-night package · ${g.cat}`); const rx = pick('adult', `Extra night · ${g.cat}`); const v = (ra ? ra.price : NaN) + (n - pk.N) * (rx ? rx.price : 0); lines.push([`Extra adult × ${E}`, isNaN(v) ? NaN : v * E]); }
+    const E = Math.max(0, A - (tplCat.has(g.cat) ? 3 : 2) * R); if (E) { if (g.pkgs.length) { const pk = g.pkgs.filter(p => p.N <= n).sort((a, b) => b.N - a.N)[0]; const ra = pick('adult', `${pk.N}-night package · ${g.cat}`); const rx = pick('adult', `Extra night · ${g.cat}`); const v = (ra ? ra.price : NaN) + (n - pk.N) * (rx ? rx.price : 0); lines.push([`Extra adult × ${E}`, isNaN(v) ? NaN : v * E]); }
       else { let v = 0, miss = false; for (const d of dates) { const r = pick('adult', g.cat, d); if (!r) { miss = true; break; } v += r.price; } lines.push([`Extra adult / extra bed × ${E}`, miss ? NaN : v * E]); } }
     // children
     if (C) { const r0 = g.pkgs.length ? pick('child', `${(g.pkgs.filter(p => p.N <= n).sort((a, b) => b.N - a.N)[0] || {}).N}-night package · ${g.cat}`) : pick('child', g.cat);
