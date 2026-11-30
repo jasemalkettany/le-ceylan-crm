@@ -1,6 +1,7 @@
 import { photoTag, hydratePhotos, dayDate, prettyDate, programText } from './core.js';
 import { S, esc, num, fmt, today, addDays, coById, supName, agentName, totals, flatLines, received, inCo, curCo, cfg, openModal, toast, ROOM_TYPES, nightsBetween } from './core.js';
 import { routeSvg, driveTime } from './geo.js';
+import { mediaFor } from './media.js';
 
 /* ---------- brand per company (Le Ceylan blue / Curative green), from the formats Jasem sent ---------- */
 const ABS = p => { try { return new URL(p, location.href).href; } catch (e) { return p; } };
@@ -117,7 +118,12 @@ function itinDoc(r, priced, brochure) {
   const co = coById(r.company), b = brand(co), t = brochure ? null : totals(r), qc = r.currency;
   const pr = r.program || [], dest = (r.destinations || []).join(' & ') || r.destination || '';
   const nights = brochure ? num(r.nights) : (r.arrival && r.departure ? nightsBetween(r.arrival, r.departure) : pr.length ? pr.length - 1 : 0);
-  const pics = [...(r.photos || []), ...pr.flatMap(d => d.photos || [])].filter((x, i, a) => x && a.indexOf(x) === i).slice(0, 3);
+  // photos: the ones attached, then the itinerary's hotels, then other hotels in the same places, then the destination cover
+  const hotelPics = (brochure ? [] : (r.hotels || [])).flatMap(x => { const sp = S.suppliers.find(y => y.id === x.supplierId); return [...((sp && sp.photos) || []), ...((mediaFor(x.name) || {}).photos || [])].slice(0, 1); });
+  const placeNames = [...new Set([...(r.route || []).map(x => x.to), ...pr.map(d => String(d.overnight || '').split(/[,·(]/).pop().trim())].filter(x => x && !/airport/i.test(x)).map(x => x.toLowerCase()))];
+  const placePics = placeNames.flatMap(pl => { const names = [...new Set((S.rates || []).filter(x => x.type === 'Hotel' && String(x.city || '').toLowerCase() === pl).map(x => x.supplier))]; for (const n of names) { const m = mediaFor(n); if (m?.photos?.length) return [m.photos[0]]; } return []; });
+  const cover = /indonesia|bali/i.test((r.destinations || []).join(' ') + (r.destination || '')) ? 'img/bali.jpg' : /sri lanka/i.test((r.destinations || []).join(' ') + (r.destination || '')) ? 'img/srilanka.jpg' : 'img/hero.jpg';
+  const pics = [...(r.photos || []), ...pr.flatMap(d => d.photos || []), ...placePics, ...hotelPics, new URL(cover, location.href).href].filter((x, i, a) => x && a.indexOf(x) === i).slice(0, 3);
   const ar = (en, a) => a ? `<td style="vertical-align:top;text-align:right;direction:rtl;width:48%;font-family:Tajawal,Arial">${a}</td>` : '';
   const hotels = brochure ? [] : (r.hotelNames || (r.hotelsIncluded === false ? [] : r.hotels || []));
   let h = (pics.length ? `<table style="width:100%;border-collapse:collapse;margin-bottom:14px"><tr>${pics.map((p, i) => `<td style="padding:0 ${i < pics.length - 1 ? 4 : 0}px 0 0;width:${i ? 25 : 50}%">${photoTag(p, 'width:100%;height:200px;object-fit:cover;display:block')}</td>`).join('')}</tr></table>` : '')
