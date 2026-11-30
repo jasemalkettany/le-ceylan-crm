@@ -66,6 +66,11 @@ function dashboard() {
   </div>${rec.length ? `<h2 class="rh-h2">You recently viewed</h2><div class="rh-recent">${rec.map(r => `<a class="card" href="#/hotel/${esc(r.id)}" data-act="rhOpenRecent" data-id="${esc(r.id)}" data-cin="${esc(r.cin || '')}" data-cout="${esc(r.cout || '')}"><b>${esc(r.name)}</b><span class="note">${esc(r.city || '')}${r.cin ? ' · ' + nice(r.cin) + ' – ' + nice(r.cout) : ''}</span></a>`).join('')}</div>` : ''}`;
 }
 
+/* agent's own markup (RezLive style): shown prices include it, so agents can show their client the selling price */
+const mk = v => { const s = hs(); const m = num(s.mkv); if (!m || !s.mkt) return v; return s.mkt === 'pct' ? v * (1 + m / 100) : v + m; };
+const mkNote = () => { const s = hs(); return num(s.mkv) && s.mkt ? ` · incl. your markup ${s.mkt === 'pct' ? num(s.mkv) + '%' : money(num(s.mkv), agentCur())}` : ''; };
+const NATS = ['Emirati', 'Saudi', 'Kuwaiti', 'Qatari', 'Bahraini', 'Omani', 'Jordanian', 'Lebanese', 'Egyptian', 'Iraqi', 'Indian', 'Pakistani', 'Other GCC resident', 'Other'];
+const PREFS = [['sea', 'Sea / ocean view', /sea|ocean|beach/i], ['villa', 'Villa', /villa/i], ['pool', 'Private pool', /pool/i], ['suite', 'Suite', /suite/i], ['water', 'Overwater / water villa', /water|lagoon/i], ['family', 'Family room', /family|connecting|two.?bed/i]];
 /* ---------- RateHawk-style search bar: destination or hotel name, dates, rooms and guests ---------- */
 function qbar(compact) {
   const s = hs(); const hl = hotels();
@@ -74,7 +79,8 @@ function qbar(compact) {
   return `<div class="rh-qbar ${compact ? 'c' : ''}"><label class="q"><span>Destination or hotel name</span><input id="qb_q" list="qb_list" value="${esc(val)}" placeholder="Colombo, Bali, Maldives or a hotel" autocomplete="off"><datalist id="qb_list">${opts.map(o => `<option value="${esc(o)}">`).join('')}</datalist></label>
   <label><span>Check-in</span><input id="qb_cin" type="date" value="${esc(s.cin)}" min="${today()}"></label><label><span>Check-out</span><input id="qb_cout" type="date" value="${esc(s.cout)}" min="${today()}"></label>
   <label class="sm"><span>Rooms</span><input id="qb_rooms" type="number" min="1" value="${esc(s.rooms || 1)}"></label><label class="sm"><span>Adults</span><input id="qb_ad" type="number" min="1" value="${esc(s.adults || s.guests || 2)}"></label><label class="sm"><span>Children</span><input id="qb_ch" type="number" min="0" value="${esc(s.children || 0)}"></label>
-  <button class="btn p" data-act="qbGo">Search</button></div>`;
+  <button class="btn p" data-act="qbGo">Search</button>
+  <div class="qb-more"><label><span>Nationality / residency</span><select id="qb_nat">${NATS.map(n => `<option ${n === (s.nat || 'Emirati') ? 'selected' : ''}>${n}</option>`).join('')}</select></label><label><span>Your markup</span><select id="qb_mkt"><option value="">None</option><option value="pct" ${s.mkt === 'pct' ? 'selected' : ''}>Percent</option><option value="amt" ${s.mkt === 'amt' ? 'selected' : ''}>Amount per booking</option></select></label><label class="sm"><span>Value</span><input id="qb_mkv" type="number" min="0" step="any" value="${esc(s.mkv || '')}"></label></div></div>`;
 }
 /* ---------- search band with tabs ---------- */
 const MAIN_DEST = ['Sri Lanka', 'Bali', 'Maldives', 'Thailand', 'Malaysia'];
@@ -121,9 +127,10 @@ function results() {
   let res = hotels().filter(h => h.destination === s.dest && (!s.city || h.city === s.city) && (!s.name || (h.name || '').toLowerCase().includes(s.name.toLowerCase())) && (!s.starSet.length || s.starSet.includes(String(num(h.stars)))))
     .map(h => { const rs = (h.rooms || []).filter(r => roomOk(r, s.cin) && (!s.meals.length || s.meals.includes(r.meal || 'Room only')) && (!s.free || cancelInfo(r, s.cin).cls === 'ok')); return { h, rs }; })
     .filter(x => x.rs.length).map(x => { const main = x.rs.filter(r => !r.extra && !/extra (bed|mattress|person|adult|child)|supplement|upgrade|surcharge/i.test(r.service || '')); const best = (main.length ? main : x.rs).reduce((a, b) => (b.price < a.price ? b : a));
-      const opts = (offersFor(x.h, s) || []).filter(o => !s.meals.length || s.meals.includes(o.meal || 'Room only')); const top = opts[0];
+      const pr = (s.prefs || []).map(k => PREFS.find(p => p[0] === k)).filter(Boolean); const rq = String(s.rtq || '').toLowerCase();
+      const opts = (offersFor(x.h, s) || []).filter(o => !s.meals.length || s.meals.includes(o.meal || 'Room only')).filter(o => (!rq || o.cat.toLowerCase().includes(rq)) && pr.every(p => p[2].test(o.cat))).filter(o => !s.free || cancelInfo((x.h.rooms || []).find(r => String(r.service).includes(o.cat)) || {}, s.cin).cls === 'ok'); const top = opts[0];
       return { ...x, best, opts, top, min: top ? top.total : best.price }; }).filter(x => !nightsOf(s.cin, s.cout) || x.top)
-    .filter(x => !num(s.max) || x.min <= num(s.max));
+    .filter(x => !(s.rtq || (s.prefs || []).length) || x.top).filter(x => (!num(s.max) || mk(x.min) <= num(s.max)) && (!num(s.min) || mk(x.min) >= num(s.min)));
   res.sort(s.sort === 'stars' ? (a, b) => num(b.h.stars) - num(a.h.stars) || a.min - b.min : s.sort === 'name' ? (a, b) => (a.h.name || '').localeCompare(b.h.name || '') : (a, b) => a.min - b.min);
   return { res, n, rooms };
 }
@@ -136,28 +143,36 @@ P.hotels = { title: 'Hotels', render() {
   const { res, n, rooms } = results(); const mapView = s.view === 'map';
   const sel = mapView ? (res.find(x => x.h.id === s.mapH) || res[0]) : null;
   const pn = s.pn === 'night';
-  const card = ({ h, rs, best, top, opts }) => { const ci = cancelInfo(best, s.cin); const tot0 = top ? top.total : totalFor(best, n, rooms); const tot = pn && n ? tot0 / n : tot0; const guests = (num(s.adults) || num(s.guests) || 2) + num(s.children);
+  const card = ({ h, rs, best, top, opts }) => { const ci = cancelInfo(best, s.cin); const tot0 = top ? top.total : totalFor(best, n, rooms); const tot = mk(pn && n ? tot0 / n : tot0); const guests = (num(s.adults) || num(s.guests) || 2) + num(s.children);
     return `<div class="card rh-hotel ${sel && sel.h.id === h.id ? 'sel' : ''}"><a class="rh-ph" href="#/hotel/${esc(h.id)}">${photoTag((h.photos || [])[0], 'width:100%;height:100%;object-fit:cover;display:block')}</a>
     <div class="rh-info"><div>${starsH(h.stars)}</div>${rateBadges(h) ? `<div class="rh-rates">${rateBadges(h)}</div>` : ''}<a class="rh-name" href="#/hotel/${esc(h.id)}">${esc(h.name)}</a><div class="note">${esc([h.area, h.city, h.destination].filter(Boolean).join(', '))} · <button class="link" data-act="rhMapH" data-id="${esc(h.id)}">Show on map</button></div>${(h.amenities || []).length ? `<div class="rh-amen">${h.amenities.slice(0, 5).map(x => `<span>${esc(x)}</span>`).join('')}</div>` : ''}</div>
     <div class="rh-offer"><div class="rh-room"><b>${esc(top ? top.cat : best.service)}</b><div class="rh-meta"><span>${esc(MEALN[top ? top.meal : best.meal] || (top ? top.meal : best.meal) || 'Room only')}</span><span class="rh-c ${ci.cls}">${esc(ci.text)}</span></div>${opts && opts.length > 1 ? `<div class="note">${opts.length} room and meal options</div>` : ''}</div>
-    <div class="rh-price">${tot ? `<b>${esc(money(tot, h.currency))}</b><span class="note">${pn ? 'a night' : `total for ${n} night${n > 1 ? 's' : ''}`} · ${rooms} room${rooms > 1 ? 's' : ''} · ${guests} guest${guests > 1 ? 's' : ''}</span>` : `<span class="note">from</span><b>${esc(money(best.price, h.currency))}</b><span class="note">${esc(best.unit || '')} · add dates for the total</span>`}<a class="btn p" href="#/hotel/${esc(h.id)}">Show all rooms</a></div></div></div>`; };
+    <div class="rh-price">${tot ? `<b>${esc(money(tot, h.currency))}</b><span class="note">${pn ? 'a night' : `total for ${n} night${n > 1 ? 's' : ''}`} · ${rooms} room${rooms > 1 ? 's' : ''} · ${guests} guest${guests > 1 ? 's' : ''}</span>` : `<span class="note">from</span><b>${esc(money(mk(best.price), h.currency))}</b><span class="note">${esc(best.unit || '')} · add dates for the total</span>`}<a class="btn p" href="#/hotel/${esc(h.id)}">Show all rooms</a></div></div></div>`; };
+  const compact = s.view === 'compact';
+  const quick = (h, opts) => { const ph = (opts || []).slice(0, s.open && s.open[h.id] === 'all' ? 99 : 6);
+    return `<table class="tbl rp-tbl rz-rooms"><thead><tr><th>Room</th><th>Meals</th><th>Cancellation</th><th class="num">Total</th><th></th></tr></thead><tbody>${ph.map(o => { const c = cancelInfo((h.rooms || []).find(r => String(r.service).includes(o.cat)) || {}, s.cin); return `<tr><td data-l="Room"><b>${esc(o.cat)}</b></td><td data-l="Meals">${esc(MEALN[o.meal] || o.meal || 'Room only')}</td><td data-l="Cancellation"><span class="rh-c ${c.cls}">${esc(c.text)}</span></td><td data-l="Total" class="num"><b>${esc(money(mk(o.total), h.currency))}</b></td><td><button class="btn p s" data-act="hsBook" data-id="${esc(h.id)}" data-k="${esc(o.cat + '|' + o.meal)}">Book now</button></td></tr>`; }).join('')}</tbody></table>${(opts || []).length > 6 ? `<button class="rp-more" data-act="rzAll" data-id="${esc(h.id)}">${s.open[h.id] === 'all' ? 'Show fewer' : `Show all ${opts.length} rates`}</button>` : ''}`; };
+  const row = ({ h, top, opts, best }) => { const open = s.open && s.open[h.id]; const tot = mk(top ? top.total : best.price);
+    return `<div class="rz-row ${open ? 'open' : ''}"><button class="rz-line" data-act="rzOpen" data-id="${esc(h.id)}"><span class="rz-n">${esc(h.name)}</span><span>${starsH(h.stars)}</span><span class="note">${esc(h.city || h.area || '')}</span><b>${esc(money(tot, h.currency))}</b><span class="tag ok">Available</span></button>
+    ${open ? `<div class="rz-body"><div class="rz-top">${photoTag((h.photos || [])[0], 'width:150px;height:96px;object-fit:cover;border-radius:8px')}<div class="note">${esc((h.description || '').slice(0, 260))}${(h.description || '').length > 260 ? '…' : ''}</div><a class="btn s" href="#/hotel/${esc(h.id)}">More details</a></div>${top ? quick(h, opts) : '<p class="note">Add dates to see room prices.</p>'}</div>` : ''}</div>`; };
   const chk = (key, val, label) => `<label class="rh-chk"><input type="checkbox" data-act-change="rhChk" data-id="${key}" value="${esc(val)}" ${(key === 'free' ? s.free : (s[key] || []).includes(val)) ? 'checked' : ''}> ${label}</label>`;
   return `${qbar(true)}<div class="rh-res">
   <aside class="rh-side">
     <div class="card rh-sum"><b>${esc(s.dest || 'Choose a destination')}</b>${s.city ? `<div class="note">${esc(s.city)}</div>` : ''}<div class="note">${s.cin ? `${nice(s.cin)} – ${nice(s.cout)}` : 'Any dates'}</div><div class="note">${num(s.rooms) || 1} room${num(s.rooms) > 1 ? 's' : ''} · ${num(s.guests) || 2} guests</div></div>
     <div class="card rh-pn"><h3>Price for</h3><div class="rh-view"><button class="${pn ? '' : 'on'}" data-act="rhPn" data-id="stay">Whole stay</button><button class="${pn ? 'on' : ''}" data-act="rhPn" data-id="night">A night</button></div></div>
-    <div class="rh-view"><button class="${mapView ? '' : 'on'}" data-act="rhView" data-id="list">List view</button><button class="${mapView ? 'on' : ''}" data-act="rhView" data-id="map">Map view</button></div>
+    <div class="rh-view"><button class="${compact ? 'on' : ''}" data-act="rhView" data-id="compact">Compact</button><button class="${mapView || compact ? '' : 'on'}" data-act="rhView" data-id="list">List view</button><button class="${mapView ? 'on' : ''}" data-act="rhView" data-id="map">Map view</button></div>
     <button class="btn rh-fbtn" data-act="rhFilt">${s.showF ? 'Hide filters' : 'Filters'}</button><div class="card rh-filt ${s.showF ? 'show' : ''}"><h3>Hotel name</h3><input id="rf_name" value="${esc(s.name)}" placeholder="For example, Cinnamon" data-act-change="rhName">
     ${cities.length ? `<h3>Area</h3><select data-act-change="rhCity"><option value="">All areas</option>${cities.map(c => `<option ${c === s.city ? 'selected' : ''}>${esc(c)}</option>`).join('')}</select>` : ''}
+    <h3>Room type</h3><input value="${esc(s.rtq || '')}" placeholder="Deluxe, suite, villa…" data-act-change="rzRtq">
+    <h3>Preferences</h3>${PREFS.map(([k, l]) => `<label class="rh-chk"><input type="checkbox" data-act-change="rzPref" data-id="${k}" ${(s.prefs || []).includes(k) ? 'checked' : ''}> ${l}</label>`).join('')}
     <h3>Sort by</h3><select data-act-change="rhSort">${[['price', 'Lowest price'], ['stars', 'Stars'], ['name', 'Name']].map(([v, l]) => `<option value="${v}" ${v === s.sort ? 'selected' : ''}>${l}</option>`).join('')}</select>
     ${meals.length ? `<h3>Meals</h3>${meals.map(m => chk('meals', m, esc(m))).join('')}` : ''}
     <h3>Star rating</h3>${[5, 4, 3, 2].map(x => chk('starSet', String(x), starsH(x))).join('')}
     <h3>Cancellation</h3>${chk('free', '1', 'Free cancellation')}
-    <h3>Max price from</h3><input type="number" value="${esc(s.max)}" placeholder="Any" data-act-change="rhMax">
-    ${s.name || s.city || s.meals.length || s.starSet.length || s.free || num(s.max) ? `<button class="btn s" style="margin-top:12px;width:100%" data-act="rhClear">Clear filters</button>` : ''}</div>
+    <h3>Price (${esc(agentCur())})</h3><div class="rz-pr"><input type="number" value="${esc(s.min || '')}" placeholder="From" data-act-change="rzMin"><input type="number" value="${esc(s.max)}" placeholder="To" data-act-change="rhMax"></div>
+    ${s.name || s.city || s.meals.length || s.starSet.length || s.free || num(s.max) || num(s.min) || s.rtq || (s.prefs || []).length ? `<button class="btn s" style="margin-top:12px;width:100%" data-act="rhClear">Clear filters</button>` : ''}</div>
   </aside>
-  <section class="rh-list ${mapView ? 'withmap' : ''}"><div class="card rh-head"><h1>${esc(s.city || s.dest || 'Hotels')}: ${res.length} ${res.length === 1 ? 'hotel' : 'hotels'}</h1><p class="note">${n ? `${nice(s.cin)} – ${nice(s.cout)} · ${n} night${n > 1 ? 's' : ''} · ` : ''}Your agency prices. Extra guests, children, season surcharges and transfers are included.</p></div>
-    <div class="${mapView ? 'rh-split' : ''}"><div>${res.map(card).join('') || (all.length ? '<div class="empty">No hotels match. Try another area or clear a filter.</div>' : `<div class="empty">${S.me?._preview ? 'No hotels are published yet. Add hotel rates in Rates & supply, then press Publish in Admin → Agent portal.' : 'Our hotel list is being updated. Send us an offline request and we will quote you.'}</div>`)}</div>
+  <section class="rh-list ${mapView ? 'withmap' : ''}"><div class="card rh-head"><h1>${esc(s.city || s.dest || 'Hotels')}: ${res.length} ${res.length === 1 ? 'hotel' : 'hotels'}</h1><p class="note">${n ? `${nice(s.cin)} – ${nice(s.cout)} · ${n} night${n > 1 ? 's' : ''} · ` : ''}Your agency prices${mkNote()}. Extra guests, children, season surcharges and transfers are included.</p></div>
+    <div class="${mapView ? 'rh-split' : ''}"><div>${compact && !mapView ? `<div class="card rz-list"><div class="rz-head"><span>Hotel</span><span>Stars</span><span>Area</span><span>From</span><span></span></div>${res.map(row).join('')}</div>` : ''}${(compact && !mapView ? [] : res).map(card).join('') || (all.length ? '<div class="empty">No hotels match. Try another area or clear a filter.</div>' : `<div class="empty">${S.me?._preview ? 'No hotels are published yet. Add hotel rates in Rates & supply, then press Publish in Admin → Agent portal.' : 'Our hotel list is being updated. Send us an offline request and we will quote you.'}</div>`)}</div>
     ${mapView ? `<div class="rh-map card">${sel ? `<iframe title="Map of ${esc(sel.h.name)}" src="${esc(mapSrc(mapQ(sel.h)))}" loading="lazy" referrerpolicy="no-referrer-when-downgrade"></iframe><div class="rh-mapcap"><b>${esc(sel.h.name)}</b> <a class="link" href="#/hotel/${esc(sel.h.id)}">Open</a></div>` : '<div class="empty">No hotel to show.</div>'}</div>` : ''}</div>
   </section></div>`;
 } };
@@ -269,11 +284,11 @@ function roomPicker(h, s, sups) {
   const filt = n && all.length ? `<div class="rp-filt"><label>Meals<select data-act-change="rpMeal"><option value="">All options</option>${meals.map(m => `<option value="${m}" ${m === fm ? 'selected' : ''}>${esc(MEALN[m] || m)}</option>`).join('')}</select></label><label>Cancellation<select data-act-change="rpCan"><option value="">All options</option><option value="free" ${fc === 'free' ? 'selected' : ''}>Free cancellation</option><option value="paid" ${fc === 'paid' ? 'selected' : ''}>Charges apply</option></select></label></div>` : '';
   const groups = {}; opts.forEach(o => (groups[o.cat] = groups[o.cat] || []).push(o));
   const ph = h.photos || []; let gi = 0;
-  const rowH = (o, cat) => { const c = ci(cat); return `<tr><td data-l="Room"><b>${esc(cat)}</b><div class="note">${q.rooms} room${q.rooms > 1 ? 's' : ''} · ${q.adults + q.children} guest${q.adults + q.children > 1 ? 's' : ''}</div></td><td data-l="Meals" class="${o.meal && o.meal !== 'RO' ? 'ok' : ''}">${esc(MEALN[o.meal] || o.meal || 'Room only')}</td><td data-l="Cancellation"><span class="rh-c ${c.cls}">${esc(c.text)}</span></td><td data-l="Your price" class="num"><b>${esc(money(o.total, cur))}</b><details class="rp-det"><summary>${o.bad ? 'Some items on request' : 'Price details'}</summary>${o.lines.map(([k, v]) => `<div class="kvrow"><span>${esc(k)}</span><b>${isNaN(v) ? 'on request' : esc(money(v, cur))}</b></div>`).join('')}</details></td><td data-l="Payment" class="ok">${pay}</td><td><button class="btn p" data-act="hsBook" data-id="${esc(h.id)}" data-k="${esc(o.cat + '|' + o.meal)}">Choose</button></td></tr>`; };
+  const rowH = (o, cat) => { const c = ci(cat); return `<tr><td data-l="Room"><b>${esc(cat)}</b><div class="note">${q.rooms} room${q.rooms > 1 ? 's' : ''} · ${q.adults + q.children} guest${q.adults + q.children > 1 ? 's' : ''}</div></td><td data-l="Meals" class="${o.meal && o.meal !== 'RO' ? 'ok' : ''}">${esc(MEALN[o.meal] || o.meal || 'Room only')}</td><td data-l="Cancellation"><span class="rh-c ${c.cls}">${esc(c.text)}</span></td><td data-l="Your price" class="num"><b>${esc(money(mk(o.total), cur))}</b><details class="rp-det"><summary>${o.bad ? 'Some items on request' : 'Price details'}</summary>${o.lines.map(([k, v]) => `<div class="kvrow"><span>${esc(k)}</span><b>${isNaN(v) ? 'on request' : esc(money(v, cur))}</b></div>`).join('')}</details></td><td data-l="Payment" class="ok">${pay}</td><td><button class="btn p" data-act="hsBook" data-id="${esc(h.id)}" data-k="${esc(o.cat + '|' + o.meal)}">Choose</button></td></tr>`; };
   const list = !n ? '' : !all.length ? '<div class="empty">No rates for these dates. Send us a request and we will check for you.<div style="margin-top:10px"><button class="btn p" data-act="hsReq" data-id="' + esc(h.id) + '">Send request</button></div></div>'
     : !opts.length ? '<div class="empty">No rooms match these filters.</div>'
     : Object.entries(groups).map(([cat, os]) => { const open = (s.rpMore || {})[cat]; const show = open ? os : os.slice(0, 4); const p = ph.length ? ph[(gi++ % Math.max(1, ph.length - 1)) + (ph.length > 1 ? 1 : 0)] : '';
-      return `<div class="rp-grp"><div class="rp-head">${p ? `<div class="rp-ph">${photoTag(p, 'width:100%;height:100%;object-fit:cover;display:block')}</div>` : ''}<div><div class="rp-cat">${esc(cat)}</div><div class="note">${os.length} rate${os.length > 1 ? 's' : ''} · from ${esc(money(os[0].total, cur))}</div></div></div>
+      return `<div class="rp-grp"><div class="rp-head">${p ? `<div class="rp-ph">${photoTag(p, 'width:100%;height:100%;object-fit:cover;display:block')}</div>` : ''}<div><div class="rp-cat">${esc(cat)}</div><div class="note">${os.length} rate${os.length > 1 ? 's' : ''} · from ${esc(money(mk(os[0].total), cur))}${mkNote()}</div></div></div>
       <table class="tbl rp-tbl"><thead><tr><th>Room</th><th>Meals</th><th>Cancellation</th><th class="num">Your price</th><th>Payment</th><th></th></tr></thead><tbody>${show.map(o => rowH(o, cat)).join('')}</tbody></table>
       ${os.length > 4 ? `<button class="rp-more" data-act="rpMore" data-id="${esc(cat)}">${open ? 'Show fewer rates' : `Show ${os.length - 4} more rate${os.length - 4 > 1 ? 's' : ''}`}</button>` : ''}</div>`; }).join('');
   const sk = new Set(); const supRows = (sups || []).map(x => x.r || x).filter(r => { const k = r.service + '|' + r.price; if (sk.has(k)) return false; sk.add(k); return true; });
@@ -296,7 +311,7 @@ export const RH_A = {
   ofC(id) { UI.ofC = id; redraw(); },
   pkC(id) { UI.pkC = id; redraw(); },
   hsBook(id, el) { const h = hotels().find(x => x.id === id); if (!h) return; const s = hs(); const o = (offersFor(h, s) || []).find(x => x.cat + '|' + x.meal === el.dataset.k); if (!o) return; const n = nightsOf(s.cin, s.cout);
-    const text = `Hello, please book:\n\nHotel: ${h.name}${h.city ? ', ' + h.city : ''} (${h.destination})\nRoom: ${o.cat}\nMeal plan: ${MEALN[o.meal] || o.meal}\nCheck-in: ${s.cin}\nCheck-out: ${s.cout} (${n} nights)\nRooms: ${num(s.rooms) || 1} · Adults: ${num(s.adults) || 2}${num(s.children) ? ' · Children: ' + num(s.children) : ''}\n\nPrice:\n${o.lines.map(([k, v]) => `${k}: ${isNaN(v) ? 'on request' : money(v, h.currency)}`).join('\n')}\nTotal: ${money(o.total, h.currency)}\n\nGuest names:\nNationality:\n\nAgent: ${S.myAgent?.name || ''} · ${S.me?.name || ''}`;
+    const text = `Hello, please book:\n\nHotel: ${h.name}${h.city ? ', ' + h.city : ''} (${h.destination})\nRoom: ${o.cat}\nMeal plan: ${MEALN[o.meal] || o.meal}\nCheck-in: ${s.cin}\nCheck-out: ${s.cout} (${n} nights)\nRooms: ${num(s.rooms) || 1} · Adults: ${num(s.adults) || 2}${num(s.children) ? ' · Children: ' + num(s.children) : ''}\n\nPrice:\n${o.lines.map(([k, v]) => `${k}: ${isNaN(v) ? 'on request' : money(v, h.currency)}`).join('\n')}\nTotal: ${money(o.total, h.currency)}${num(s.mkv) && s.mkt ? ` (client price with agent markup: ${money(mk(o.total), h.currency)})` : ''}\n\nGuest names:\nNationality / residency: ${s.nat || ''}\n\nAgent: ${S.myAgent?.name || ''} · ${S.me?.name || ''}`;
     reqModal(`${h.name} · ${o.cat}`, text, { arrival: s.cin, departure: s.cout, destination: h.destination }); },
   rcCalc() { const s = hs(); const v = k => $('#' + k)?.value ?? ''; Object.assign(s, { cin: v('rc_cin'), cout: v('rc_cout'), rooms: v('rc_rooms') || 1, adults: v('rc_ad') || 2, children: v('rc_ch') || 0, meal: v('rc_meal'), cbed: v('rc_cbed') || 'share' }); s.guests = num(s.adults) + num(s.children); if (s.cin && s.cout && s.cout <= s.cin) { toast('Check-out must be after check-in'); return; } s.rpEdit = false; redraw(); setTimeout(() => ($('#rhRooms') || $('#rcCard'))?.scrollIntoView({ block: 'start' }), 50); },
   rhTab(id) { UI.rhTab = id; redraw(); },
@@ -306,7 +321,7 @@ export const RH_A = {
   rpCan(_, el) { hs().rpCan = el.value; redraw(); },
   rpMore(id) { const s = hs(); s.rpMore = s.rpMore || {}; s.rpMore[id] = !s.rpMore[id]; redraw(); },
   qbGo() { const s = hs(); const v = k => $('#' + k)?.value ?? ''; const qv = v('qb_q').trim(); const lq = qv.toLowerCase();
-    Object.assign(s, { cin: v('qb_cin'), cout: v('qb_cout'), rooms: v('qb_rooms') || 1, adults: v('qb_ad') || 2, children: v('qb_ch') || 0 }); s.guests = num(s.adults) + num(s.children);
+    Object.assign(s, { cin: v('qb_cin'), cout: v('qb_cout'), rooms: v('qb_rooms') || 1, adults: v('qb_ad') || 2, children: v('qb_ch') || 0, nat: v('qb_nat') || s.nat, mkt: v('qb_mkt'), mkv: v('qb_mkv') }); s.guests = num(s.adults) + num(s.children);
     if (!s.cin || !s.cout || s.cout <= s.cin) { toast('Choose check-in and a later check-out'); return; }
     const hl = hotels(); const hit = hl.find(h => (h.name || '').toLowerCase() === lq);
     if (hit) { s.dest = hit.destination; s.city = ''; s.q = ''; s.rpEdit = false; location.hash = '#/hotel/' + hit.id; redraw(); return; }
@@ -333,7 +348,12 @@ export const RH_A = {
   rhCity(_, el) { hs().city = el.value; redraw(); },
   rhSort(_, el) { hs().sort = el.value; redraw(); },
   rhMax(_, el) { hs().max = el.value; redraw(); },
-  rhClear() { Object.assign(hs(), { name: '', city: '', meals: [], starSet: [], free: false, max: '' }); redraw(); },
+  rhClear() { Object.assign(hs(), { name: '', city: '', meals: [], starSet: [], free: false, max: '', min: '', rtq: '', prefs: [] }); redraw(); },
+  rzOpen(id) { const s = hs(); s.open = s.open || {}; s.open[id] = s.open[id] ? '' : '1'; redraw(); },
+  rzAll(id) { const s = hs(); s.open[id] = s.open[id] === 'all' ? '1' : 'all'; redraw(); },
+  rzRtq(_, el) { hs().rtq = el.value.trim(); redraw(); },
+  rzMin(_, el) { hs().min = el.value; redraw(); },
+  rzPref(k, el) { const s = hs(); s.prefs = (s.prefs || []).filter(x => x !== k); if (el.checked) s.prefs.push(k); redraw(); },
   rhFilt() { const s = hs(); s.showF = !s.showF; redraw(); },
   rhJump() { $('#rhRooms')?.scrollIntoView({ behavior: 'smooth' }); },
   rhOpenRecent(id, el) { const s = hs(); if (el.dataset.cin) { s.cin = el.dataset.cin; s.cout = el.dataset.cout; } location.hash = '#/hotel/' + id; },
