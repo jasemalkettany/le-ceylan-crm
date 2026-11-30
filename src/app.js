@@ -42,7 +42,7 @@ async function publicOrLogin(msg) {
   if (ON_AGENTS && AGENTS_LIVE) { location.replace(WWW + (msg ? '?lm=' + encodeURIComponent(msg) : '') + '#s-login'); return; }
   if (ON_CRM) { loginView(msg); return; } if (msg) { loginView(msg); return; } root.innerHTML = '<div class="boot">Loading…</div>'; try { root.innerHTML = await publicHome(); const lm = new URLSearchParams(location.search).get('lm'); if (lm) { const e = document.getElementById('loginErr'); if (e) e.textContent = lm; document.getElementById('s-login')?.scrollIntoView(); history.replaceState(null, '', location.pathname); } } catch (e) { loginView(); } }
 const DEMO_AGENT = { id: '_demo', name: 'Demo agency (sample)', country: 'United Arab Emirates', currency: 'AED', tier: 'A', creditLimit: 50000, wallet: 5000 };
-Object.assign(MORE_A, AGENT_A, STUDIO_A, RH_A, CT_A, VISA_A, BOOKS_A, COST_A, RS_A, {
+Object.assign(MORE_A, HR_A, AGENT_A, STUDIO_A, RH_A, CT_A, VISA_A, BOOKS_A, COST_A, RS_A, {
   previewAgent() { const list = [...S.agents.filter(a => a.type !== 'Direct customer'), DEMO_AGENT];
     openModal('View the agent portal', `<p class="note">See the portal exactly as one of your agents sees it: their offers, prices in their currency and their profit group.</p><label>Agent<select id="pvAgent">${list.map(a => `<option value="${esc(a.id)}">${esc(a.name)}${a.country ? ' · ' + esc(a.country) : ''}${a.currency ? ' · ' + esc(a.currency) : ''}</option>`).join('')}</select></label><div class="row" style="margin-top:12px"><button class="btn p" data-act="startPreview">Open portal</button></div>`); },
   startPreview() { const aid = $('#pvAgent').value; const a = aid === DEMO_AGENT.id ? DEMO_AGENT : S.agents.find(x => x.id === aid); if (!a) return; closeModal(); stopChat(); S.realMe = S.me; S.me = { ...S.me, role: 'agent', agentId: aid, tier: a.tier || 'A', _preview: true }; S.myAgent = { ...a }; UI.prof = null; UI.sl = null; shell(); startData(onData); location.hash = '#/home'; route(); },
@@ -50,7 +50,7 @@ Object.assign(MORE_A, AGENT_A, STUDIO_A, RH_A, CT_A, VISA_A, BOOKS_A, COST_A, RS
 });
 import { ROLES, roleName } from './core.js';
 import { buildDoc, statement, showDoc, printDoc, receiptDoc, creditNoteDoc, salarySlip } from './docs.js';
-import { myEmployee, leaveDays } from './hr.js';
+import { myEmployee, leaveDays, HR_A } from './hr.js';
 import { startChat, stopChat, chatView, openThread, closeThread, send, newChannel, newDM, unreadCount, chatState, drawMessages, uploadFile, downloadFile } from './chat.js';
 import { taskForm, myOpenTasks } from './tasks.js';
 import './geo.js';
@@ -60,7 +60,7 @@ import { COST_A, costHook, pickAgentFromText, newCostingDefaults, syncCost, sync
 const root = $('#root');
 const ICON = {
   dashboard: 'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z', quotes: 'M6 3h9l4 4v14H6zM14 3v5h5M9 13h7M9 17h5', bookings: 'M4 6h16v14H4zM8 3v6M16 3v6M4 11h16', agents: 'M8 11a4 4 0 100-8 4 4 0 000 8zM2 21c0-4 3-6 6-6s6 2 6 6M17 11a3 3 0 100-6M22 21c0-3-2-5-4-5.5',
-  requests: 'M4 4h16v12H7l-3 3z', rateSheet: 'M3 4h18v16H3zM3 10h18M3 15h18M9 4v16M15 4v16', hotelRates: 'M3 21V8l9-5 9 5v13M9 21v-6h6v6', transportRates: 'M5 17h14M6 17V9l2-4h8l2 4v8M7 21v-2M17 21v-2', suppliers: 'M3 7h18v13H3zM8 7V4h8v3', activityRates: 'M12 3l2.5 6H21l-5 4 2 7-6-4-6 4 2-7-5-4h6.5z', guideRates: 'M12 12a4 4 0 100-8 4 4 0 000 8zM4 21c0-4 4-6 8-6s8 2 8 6',
+  requests: 'M4 4h16v12H7l-3 3z', hrCompany: 'M4 21V5l8-3 8 3v16M9 21v-5h6v5M8 9h2M14 9h2M8 13h2M14 13h2', hrDocs: 'M6 2h9l5 5v15H6zM14 2v6h6M9 13h8M9 17h6', hrRequests: 'M4 5h16v11H8l-4 4zM9 9h6M9 12h4', rateSheet: 'M3 4h18v16H3zM3 10h18M3 15h18M9 4v16M15 4v16', hotelRates: 'M3 21V8l9-5 9 5v13M9 21v-6h6v6', transportRates: 'M5 17h14M6 17V9l2-4h8l2 4v8M7 21v-2M17 21v-2', suppliers: 'M3 7h18v13H3zM8 7V4h8v3', activityRates: 'M12 3l2.5 6H21l-5 4 2 7-6-4-6 4 2-7-5-4h6.5z', guideRates: 'M12 12a4 4 0 100-8 4 4 0 000 8zM4 21c0-4 4-6 8-6s8 2 8 6',
   finance: 'M3 7.5A2.5 2.5 0 015.5 5H18v3M3 7.5V18a2 2 0 002 2h14a1 1 0 001-1v-3M3 7.5A2.5 2.5 0 005.5 10H20v3M20 13h-4a1.5 1.5 0 000 3h4z', itineraries: 'M5 19c3-10 11-4 14-14', offers: 'M3 12l9-9 9 9-9 9z', users: 'M12 12a4 4 0 100-8 4 4 0 000 8zM4 21c0-4 4-6 8-6s8 2 8 6', settings: 'M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1M15 4v4M9 10v4M17 16v4',
   home: 'M3 12l9-8 9 8M5 10v10h14V10', contracts: 'M7 3h8l4 4v14H7zM15 3v4h4M10 12h6M10 16h6M10 8h2', account: 'M12 12a4 4 0 100-8 4 4 0 000 8zM4 21c0-4 4-6 8-6s8 2 8 6',
 };
@@ -72,7 +72,7 @@ const MODS_STAFF = [
   { k: 'operations', label: 'Operations', icon: 'bookings', items: [['bookings', 'Bookings'], ['arrivals', 'Arrivals & departures']] },
   { k: 'rates', label: 'Rates & supply', icon: 'hotelRates', items: [['rateSheet', 'Rate sheet'], ['hotelRates', 'Hotels & Rates'], ['transportRates', 'Transport & Tours'], ['sldist', 'Sri Lanka distances'], ['activityRates', 'Activities'], ['guideRates', 'Guides'], ['hotels', 'Hotels'], ['suppliers', 'Suppliers'], ['dayplans', 'Day plans'], ['itineraries', 'Itineraries'], ['offers', 'Portal Offers'], ['slkit', 'Sri Lanka builder'], ['approvals', 'Waiting approval']] },
   { k: 'finance', label: 'Finance', icon: 'finance', items: [['books/home', 'Books (accounting)'], ['finance/recv', 'Invoices'], ['finance/stmt', 'Statements'], ['finance/pay', 'Supplier bills'], ['finance/pl', 'P&L & reports'], ['finance/qb', 'QuickBooks']] },
-  { k: 'hr', label: 'HR', icon: 'users', items: [['employees', 'Employees'], ['leave', 'Leave'], ['attendance', 'Attendance'], ['expiries', 'Expiry alerts']] },
+  { k: 'hr', label: 'HR', icon: 'users', items: [['employees', 'Employees'], ['leave', 'Leave'], ['attendance', 'Attendance'], ['hrCompany', 'Company'], ['hrDocs', 'Company documents'], ['hrRequests', 'Service requests'], ['expiries', 'Expiry alerts']] },
   { k: 'chat', label: 'Chat & tasks', icon: 'requests', items: [['chat', 'Team chat'], ['tasks', 'Tasks']] },
   { k: 'contracts', label: 'Contracts', icon: 'contracts', items: [['contracts', 'All contracts'], ['ctemplates', 'Contract templates']] },
   { k: 'admin', label: 'Admin', icon: 'settings', items: [['users', 'Team & Users'], ['approvals', 'Approvals'], ['settings', 'Companies & settings'], ['portalset', 'Agent portal'], ['website', 'Website'], ['contacts', 'Agent contacts'], ['campaigns', 'Email campaigns']] },
@@ -94,7 +94,7 @@ export const SECTIONS_LIST = [['sales', 'Sales'], ['operations', 'Operations'], 
 const canSee = k => !isStaff() || k === 'dashboard' || (k === 'contracts' && ctAllowed().length > 0) || k === 'chat' || k === 'hr' || S.me.role === 'admin' || (S.me.sections || ROLE_PRESETS[S.me.role] || ['sales']).includes(k);
 const mods = () => (isStaff() ? MODS_STAFF : MODS_AGENT).filter(m => canSee(m.k));
 const ROUTE_MOD = (r) => { r = r || ''; if (!r) return (isStaff() ? MODS_STAFF : MODS_AGENT)[0]; const all = isStaff() ? MODS_STAFF : MODS_AGENT; return (all.find(m => m.k !== 'dashboard' && m.items.some(([h]) => h === r || h.split('/')[0] === r.split('/')[0])) || all[0]); };
-const EDIT_COL = { contract: 'contracts', employee: 'employees', dayplan: 'dayplans', quote: 'quotes', booking: 'bookings', agent: 'agents', supplier: 'suppliers', rate: 'rates', itinerary: 'itineraries', offer: 'offers', request: 'requests' };
+const EDIT_COL = { contract: 'contracts', employee: 'employees', hrco: 'hrRecs', hrdoc: 'hrRecs', dayplan: 'dayplans', quote: 'quotes', booking: 'bookings', agent: 'agents', supplier: 'suppliers', rate: 'rates', itinerary: 'itineraries', offer: 'offers', request: 'requests' };
 const EDIT_NAV = { contract: 'contracts', employee: 'employees', dayplan: 'dayplans', quote: 'quotes', booking: 'bookings', agent: 'agents', supplier: 'suppliers', itinerary: 'itineraries', offer: 'offers', request: 'requests' };
 
 /* ---------- auth ---------- */
@@ -194,7 +194,7 @@ function blank(kind) {
   return ({ quote: { company: co, currency: cur, status: 'Draft', option: 'Option A', adults: 2, children: 0, destinations: [], hotelsIncluded: true, transportIncluded: true, hotels: [], transport: [], activities: [], misc: [], markupMethod: 'percent', markup: cfg().markup ?? 15, discountPct: 0, terms: DEFAULT_TERMS, inclusions: DEFAULT_INC, exclusions: DEFAULT_EXC, fx: {} },
     agent: { company: co, currency: 'USD', creditDays: 0, type: 'Travel Agent' }, supplier: { type: 'Hotel', currency: destCur('Sri Lanka', 'Hotel'), destination: 'Sri Lanka' },
     rate: { type: (UI.rateTypes || ['Hotel'])[0], currency: destCur('Sri Lanka', (UI.rateTypes || ['Hotel'])[0]), unit: (UI.rateTypes || ['Hotel'])[0] === 'Hotel' ? 'per room per night' : 'per person', meal: (UI.rateTypes || ['Hotel'])[0] === 'Hotel' ? 'BB' : '', destination: 'Sri Lanka' },
-    itinerary: { destination: 'Sri Lanka', currency: 'USD', published: false, program: [], photos: [] }, offer: { destination: 'Sri Lanka', currency: 'AED', published: false, photos: [] }, dayplan: { destination: 'Sri Lanka', photos: [] }, employee: { status: 'Active', branch: 'UAE', company: co, annualLeave: 30, contractType: 'Full time', salaryCur: 'AED' } })[kind] || {};
+    itinerary: { destination: 'Sri Lanka', currency: 'USD', published: false, program: [], photos: [] }, offer: { destination: 'Sri Lanka', currency: 'AED', published: false, photos: [] }, dayplan: { destination: 'Sri Lanka', photos: [] }, employee: { status: 'Active', branch: 'UAE', company: co, annualLeave: 30, contractType: 'Full time', salaryCur: 'AED' }, hrdoc: { kind: 'companyDoc', company: co, category: 'Trade licence' }, hrco: { kind: 'company', company: UI.hrcoNew || co } })[kind] || {};
 }
 function badges() { const c = $('#chatBadge'); if (c) { const n = unreadCount() + myOpenTasks(); c.hidden = !n; c.textContent = n; } }
 function onChat() { badges(); if (current.name !== 'chat') return; const list = $('.chlist'); if (!list) { render(); return; } const tmp = document.createElement('div'); tmp.innerHTML = chatView(current.id); list.replaceWith(tmp.querySelector('.chlist')); const t1 = $('.chtitle'), t2 = tmp.querySelector('.chtitle'); if (t1 && t2) t1.innerHTML = t2.innerHTML; }
@@ -586,6 +586,8 @@ document.addEventListener('submit', async e => {
   if (f.id === 'linkForm') { if (!/^https:\/\//.test(fd.url)) { toast('Use a link that starts with https://'); return; } (UI.atts = UI.atts || []).push({ kind: 'link', url: fd.url, name: fd.name || 'Shared link' }); closeModal(); drawPend(); return; }
   if (f.id === 'taskForm') { const id = await save('tasks', { title: fd.title, notes: fd.notes, assignee: fd.assignee, due: fd.due, ref: fd.ref, refType: fd.refType, refLabel: fd.refLabel, channel: fd.channel, status: 'Open', by: S.user.uid }, { silent: true });
     if (id) { closeModal(); toast('Task created for ' + (S.users.find(u => u.id === fd.assignee)?.name || 'teammate')); if (fd.channel && chatState.open === fd.channel) send(`Task for ${S.users.find(u => u.id === fd.assignee)?.name || 'teammate'}: ${fd.title}${fd.due ? ' (due ' + fd.due + ')' : ''}`); } return; }
+  if (f.id === 'hrReqForm') { const me = myEmployee(); if (!me) return; const d = Object.fromEntries([...f.querySelectorAll('[data-f]')].map(el => [el.dataset.f, el.value.trim()])); if (!d.type) return;
+    await save('leaves', { kind: 'request', employeeId: me.id, userId: S.user.uid, type: d.type, details: d.details || '', needBy: d.needBy || '', status: 'Pending' }); f.reset(); return; }
   if (f.id === 'leaveForm') { const me = myEmployee(); if (!me) return; const d = Object.fromEntries([...f.querySelectorAll('[data-f]')].map(el => [el.dataset.f, el.value])); if (!d.from || !d.to || d.to < d.from) { toast('Check the dates'); return; }
     if (await save('leaves', { employeeId: me.id, userId: S.user.uid, type: d.type, from: d.from, to: d.to, reason: d.reason, status: 'Pending', days: leaveDays(d) }, { silent: true })) { toast('Leave request sent'); f.reset(); } return; }
   if (f.id === 'reqForm') {

@@ -1,4 +1,4 @@
-import { S, UI, esc, num, today, addDays, cfg, coById, tagFor, table, field, inp, sel, area, qMatch, byNew, prettyDate } from './core.js';
+import { S, UI, save, toast, esc, num, today, addDays, cfg, coById, tagFor, table, field, inp, sel, area, qMatch, byNew, prettyDate } from './core.js';
 import { V, EDIT } from './staff.js';
 
 const go = h => `href="#/${h}"`;
@@ -30,7 +30,7 @@ EDIT.employee = r => { const mine = S.leaves.filter(l => l.employeeId === r.id).
   return `<div class="pagehead"><div><h1>${esc(r.name || 'New employee')}</h1><p class="lead">${esc([r.position, r.branch].filter(Boolean).join(' · '))}</p></div><a class="link" href="#/employees">All employees</a></div>
   <div class="card"><h2>Personal and job</h2><div class="grid">${field('Full name', inp('name', r.name))}${field('Position', inp('position', r.position))}${field('Department', sel('department', DEPTS, r.department))}${field('Branch', sel('branch', BRANCHES, r.branch))}${field('Company (employer)', sel('company', cfg().companies.map(c => [c.id, c.name]), r.company))}${field('Reports to', sel('managerId', [['', '—'], ...S.employees.filter(e => e.id !== r.id).map(e => [e.id, e.name])], r.managerId))}
   ${field('Work email', inp('email', r.email, 'email'))}${field('Phone / WhatsApp', inp('phone', r.phone))}${field('Nationality', inp('nationality', r.nationality))}${field('Date of birth', inp('dob', r.dob, 'date'))}${field('Joining date', inp('joinDate', r.joinDate, 'date'))}${field('Status', sel('status', ['Active', 'On leave', 'Left'], r.status || 'Active'))}
-  ${field('CRM login', sel('userId', [['', '— none —'], ...S.users.filter(u => u.role !== 'agent').map(u => [u.id, u.name || u.email])], r.userId))}</div></div>
+  ${field('Visa sponsored by', sel('visaCompany', [['', 'Same as employer'], ...cfg().companies.map(c => [c.id, c.name])], r.visaCompany))}${field('CRM login', sel('userId', [['', '— none —'], ...S.users.filter(u => u.role !== 'agent').map(u => [u.id, u.name || u.email])], r.userId))}</div></div>
   <div class="card"><h2>Contract and pay</h2><div class="grid">${field('Contract type', sel('contractType', ['Full time', 'Part time', 'Commission', 'Freelance', 'Intern'], r.contractType))}${field('Contract end', inp('contractEnd', r.contractEnd, 'date'))}${field('Probation ends', inp('probationEnd', r.probationEnd, 'date'))}${field('Basic salary', inp('salary', r.salary, 'number', 'step="any"'))}${field('Allowances', inp('allowances', r.allowances, 'number', 'step="any"'))}${field('Salary currency', sel('salaryCur', ['AED', 'LKR', 'IDR', 'PHP', 'USD', 'LBP'], r.salaryCur))}${field('Commission %', inp('commission', r.commission, 'number', 'step="any"'))}${field('Annual leave days', inp('annualLeave', r.annualLeave ?? 30, 'number'))}</div></div>
   <div class="card"><h2>Documents and expiry dates <span class="sub">you get an alert 60 days before anything expires</span></h2><div class="grid">${field('Passport no.', inp('passportNo', r.passportNo))}${DOCS.map(([k, l]) => field(l + ' expiry', inp(k, r[k], 'date'))).join('')}</div>
   <label style="margin-top:10px">Links to documents (Google Drive)<textarea data-f="docLinks" placeholder="One link per line">${esc(r.docLinks)}</textarea></label></div>
@@ -57,7 +57,66 @@ V.attendance = { title: 'Attendance', render() {
 } };
 
 V.expiries = { title: 'Expiry alerts', render() {
-  const r = expiries(90);
+  const r = expiries(90); const c = coExpiries(90);
   return `<div class="pagehead"><div><h1>Expiry alerts</h1><p class="lead">Passports, visas, IDs, work permits, contracts and insurance that expire within 90 days.</p></div></div>
-  <div class="card">${table(['Employee', 'Document', 'Expires', 'Branch', ''], r.map(x => `<tr class="click" data-go="employee/${esc(x.e.id)}"><td><b>${esc(x.e.name)}</b></td><td>${esc(x.doc)}</td><td>${esc(x.d)}</td><td>${esc(x.e.branch)}</td><td>${x.late ? tagFor('Overdue').replace(/>[^<]+</, '>Expired<') : tagFor('Pending').replace(/>[^<]+</, '>Renew soon<')}</td></tr>`), 'Nothing expires in the next 90 days.')}</div>`;
+  <div class="card">${table(['Employee', 'Document', 'Expires', 'Branch', ''], r.map(x => `<tr class="click" data-go="employee/${esc(x.e.id)}"><td><b>${esc(x.e.name)}</b></td><td>${esc(x.doc)}</td><td>${esc(x.d)}</td><td>${esc(x.e.branch)}</td><td>${x.late ? tagFor('Overdue').replace(/>[^<]+</, '>Expired<') : tagFor('Pending').replace(/>[^<]+</, '>Renew soon<')}</td></tr>`), 'Nothing expires in the next 90 days.')}</div>
+  <div class="card"><h2>Company licences and documents</h2>${table(['Company', 'Document', 'Expires', ''], c.map(x => `<tr class="click" data-go="${esc(x.go)}"><td><b>${esc(x.co.short || x.co.name || '')}</b></td><td>${esc(x.doc)}</td><td>${esc(x.d)}</td><td>${x.late ? '<span class="tag bad">Expired</span>' : '<span class="tag warn">Renew soon</span>'}</td></tr>`), 'No company document expires in the next 90 days.')}</div>`;
 } };
+
+/* ---------- company files, company documents and service requests (like the Shams portal) ---------- */
+const CO_DOCS = ['Trade licence', 'Establishment card', 'Memorandum of association', 'Tenancy / Ejari', 'VAT certificate', 'Chamber of commerce', 'Tourism licence', 'Insurance', 'Bank letter', 'Power of attorney', 'Other'];
+export const REQ_TYPES = ['Salary certificate', 'Salary transfer letter', 'NOC letter', 'Experience letter', 'New visa', 'Visa renewal', 'Visa cancellation', 'Emirates ID', 'Labour card / work permit', 'Medical insurance', 'Advance on salary', 'Other'];
+const coRec = id => (S.hrRecs || []).find(x => x.kind === 'company' && x.company === id);
+const coDocs = () => (S.hrRecs || []).filter(x => x.kind === 'companyDoc');
+const docState = d => { if (!d) return ['', 'No expiry']; const t = today(); if (d < t) return ['bad', 'Expired']; if (d <= addDays(t, 60)) return ['warn', 'Renew soon']; return ['ok', 'Valid']; };
+const stTag = d => { const [c, l] = docState(d); return `<span class="tag ${c === 'bad' ? 'bad' : c === 'warn' ? 'warn' : c === 'ok' ? 'ok' : 'gr'}">${l}</span>`; };
+const parseHolders = t => String(t || '').split('\n').map(l => l.split('|').map(x => x.trim())).filter(a => a[0]);
+const visaUsed = co => S.employees.filter(e => (e.visaCompany || e.company) === co && (e.status || 'Active') !== 'Left' && e.visaExpiry).length;
+/* company and document expiries, used by the alerts page */
+export function coExpiries(within = 90) {
+  const t = today(), end = addDays(t, within), out = [];
+  for (const c of cfg().companies || []) { const r = coRec(c.id) || {}; [['licenceExpiry', 'Trade licence'], ['estExpiry', 'Establishment card']].forEach(([k, l]) => { if (r[k] && r[k] <= end) out.push({ co: c, doc: l, d: r[k], late: r[k] < t, go: 'hrCompany' }); }); }
+  for (const d of coDocs()) if (d.expiry && d.expiry <= end) out.push({ co: coById(d.company), doc: d.title || d.category, d: d.expiry, late: d.expiry < t, go: 'hrdoc/' + d.id });
+  return out.sort((a, b) => a.d.localeCompare(b.d));
+}
+V.hrCompany = { title: 'Company', render() {
+  const cos = cfg().companies || [];
+  const card = c => { const r = coRec(c.id) || {}; const q = num(r.visaQuota), u = visaUsed(c.id); const holders = parseHolders(r.holders); const nd = coDocs().filter(d => d.company === c.id); const ne = S.employees.filter(e => e.company === c.id && (e.status || 'Active') !== 'Left').length;
+    return `<div class="card hrco"><div class="row"><h2 style="margin:0">${esc(c.name)}</h2>${stTag(r.licenceExpiry)}<span class="sp"></span>${r.id ? `<a class="btn s" href="#/hrco/${esc(r.id)}">Edit</a>` : `<button class="btn s p" data-act="hrcoOpen" data-id="${esc(c.id)}">Add details</button>`}</div>
+    <div class="hrco-stats"><div><span>Employees</span><b>${ne}</b></div><div><span>Visas allocated</span><b>${q || '—'}</b></div><div><span>Visas used</span><b>${u}</b></div><div><span>Visas left</span><b class="${q && u >= q ? 'hot' : ''}">${q ? q - u : '—'}</b></div><div><span>Documents</span><b>${nd.length}</b></div><div><span>Stakeholders</span><b>${holders.length}</b></div></div>
+    <div class="kv2">${[['Licence no.', r.licenceNo], ['Licence type', r.licenceType], ['Issued by', r.authority], ['Legal form', r.legalForm], ['Formation date', r.formed], ['Licence expiry', r.licenceExpiry], ['Establishment card', r.estNo], ['Est. card expiry', r.estExpiry], ['Status', r.status || 'Active'], ['Activities', r.activities]].map(([k, v]) => `<div><span>${k}</span><b>${esc(v || '—')}</b></div>`).join('')}</div>
+    ${holders.length ? `<h3 style="margin:14px 0 6px">Stakeholders</h3>${table(['Name', 'Role', 'Share', 'Nationality'], holders.map(h => `<tr><td><b>${esc(h[0])}</b></td><td>${esc(h[1] || '')}</td><td>${esc(h[2] || '')}</td><td>${esc(h[3] || '')}</td></tr>`), '')}` : ''}</div>`; };
+  return `<div class="pagehead"><div><h1>Company</h1><p class="lead">Licences, formation, visa quota and stakeholders for each company.</p></div><a class="btn" ${go('hrDocs')}>Company documents</a></div>${cos.map(card).join('') || '<div class="empty">Add your companies in Admin first.</div>'}`;
+} };
+EDIT.hrco = r => { const c = coById(r.company);
+  return `<div class="pagehead"><div><h1>${esc(c.name || 'Company')}</h1><p class="lead">Company file</p></div><a class="link" ${go('hrCompany')}>All companies</a></div>
+  <div class="card"><h2>Licence and formation</h2><div class="grid">${field('Company', sel('company', (cfg().companies || []).map(x => [x.id, x.name]), r.company))}${field('Licence no.', inp('licenceNo', r.licenceNo))}${field('Licence type', inp('licenceType', r.licenceType, 'text', 'placeholder="Commercial / Tourism / Professional"'))}${field('Issued by', inp('authority', r.authority, 'text', 'placeholder="DET Dubai, SPC Free Zone, BOI…"'))}${field('Legal form', inp('legalForm', r.legalForm, 'text', 'placeholder="LLC, Pvt Ltd, PT PMA…"'))}${field('Formation date', inp('formed', r.formed, 'date'))}${field('Licence issued', inp('licenceIssued', r.licenceIssued, 'date'))}${field('Licence expiry', inp('licenceExpiry', r.licenceExpiry, 'date'))}${field('Establishment card no.', inp('estNo', r.estNo))}${field('Establishment card expiry', inp('estExpiry', r.estExpiry, 'date'))}${field('Status', sel('status', ['Active', 'Under renewal', 'Expired', 'Closed'], r.status || 'Active'))}${field('Visa quota (allocated)', inp('visaQuota', r.visaQuota, 'number'))}</div>
+  <label style="margin-top:10px">Licensed activities${area('activities', r.activities)}</label></div>
+  <div class="card"><h2>Stakeholders <span class="sub">one per line: Name | Role | Share % | Nationality</span></h2>${area('holders', r.holders, 'placeholder="Jasem Alkettany | Owner & Manager | 100% | Lebanese" style="min-height:110px"')}</div>
+  <div class="row"><button class="btn p" data-act="saveHrRec" data-id="hrCompany">Save</button><span class="sp"></span>${r.id ? `<button class="btn d s" data-act="delRec" data-id="employees">Delete</button>` : ''}</div>`; };
+V.hrDocs = { title: 'Company documents', render() {
+  const co = UI.filter.hdco || '', st = UI.filter.hdst || '';
+  const r = coDocs().filter(d => !co || d.company === co).filter(d => !st || docState(d.expiry)[1] === st).sort((a, b) => (a.expiry || '9999').localeCompare(b.expiry || '9999'));
+  return `<div class="pagehead"><div><h1>Company documents</h1><p class="lead">Licences, certificates and contracts with their expiry dates. You get an alert 60 days before anything expires.</p></div><a class="btn p" ${go('hrdoc/new')}>+ Add document</a></div>
+  <div class="card"><div class="row" style="margin-bottom:10px">${sel('hdco', [['', 'All companies'], ...(cfg().companies || []).map(c => [c.id, c.name])], co, 'data-filter="hdco" style="width:auto"')}${sel('hdst', [['', 'Any status'], 'Valid', 'Renew soon', 'Expired', 'No expiry'], st, 'data-filter="hdst" style="width:auto"')}</div>
+  ${table(['Document', 'Company', 'Number', 'Issued', 'Expires', 'Status', 'File'], r.map(d => `<tr class="click" data-go="hrdoc/${esc(d.id)}"><td><b>${esc(d.title || d.category)}</b><div class="note">${esc(d.category || '')}</div></td><td>${esc(coById(d.company).short || coById(d.company).name || '')}</td><td>${esc(d.number || '')}</td><td>${esc(d.issued || '')}</td><td>${esc(d.expiry || '')}</td><td>${stTag(d.expiry)}</td><td>${d.link ? `<a href="${esc(d.link)}" target="_blank" rel="noopener" onclick="event.stopPropagation()">Open</a>` : ''}</td></tr>`), 'No documents yet. Add the trade licence first.')}</div>`;
+} };
+EDIT.hrdoc = r => `<div class="pagehead"><div><h1>${esc(r.title || 'New document')}</h1><p class="lead">Company document</p></div><a class="link" ${go('hrDocs')}>All documents</a></div>
+  <div class="card"><div class="grid">${field('Company', sel('company', (cfg().companies || []).map(x => [x.id, x.name]), r.company))}${field('Type', sel('category', CO_DOCS, r.category))}${field('Title', inp('title', r.title, 'text', 'placeholder="Trade licence 2026-27"'))}${field('Number', inp('number', r.number))}${field('Issued', inp('issued', r.issued, 'date'))}${field('Expires', inp('expiry', r.expiry, 'date'))}${field('Link (Google Drive)', inp('link', r.link, 'url'))}</div><label style="margin-top:10px">Notes${area('notes', r.notes)}</label></div>
+  <div class="row"><button class="btn p" data-act="saveHrRec" data-id="hrDocs">Save</button><span class="sp"></span>${r.id ? `<button class="btn d s" data-act="delRec" data-id="employees">Delete</button>` : ''}</div>`;
+V.hrRequests = { title: 'Service requests', render() {
+  const me = myEmployee(); const st = UI.filter.hrst || 'Pending';
+  const r = (S.hrReqs || []).filter(x => !st || (x.status || 'Pending') === st).sort(byNew);
+  return `<div class="pagehead"><div><h1>Service requests</h1><p class="lead">Letters, visas, IDs and other requests to HR.</p></div></div>
+  ${me ? `<div class="card"><h2>New request</h2><form id="hrReqForm" class="grid">${field('Request', sel('type', REQ_TYPES, 'Salary certificate'))}${field('Needed by', inp('needBy', '', 'date'))}${field('Details', inp('details', '', 'text', 'placeholder="Addressed to, bank name, purpose…"'))}<div style="align-self:end"><button class="btn p" type="submit">Send to HR</button></div></form></div>` : ''}
+  <div class="card"><div class="row" style="margin-bottom:10px">${sel('hrst', [['', 'All'], 'Pending', 'In progress', 'Done', 'Rejected'], st, 'data-filter="hrst" style="width:auto"')}</div>
+  ${table(['Employee', 'Request', 'Details', 'Needed by', 'Sent', 'Status', ''], r.map(x => `<tr><td><b>${esc(empName(x.employeeId))}</b></td><td>${esc(x.type)}</td><td>${esc(x.details || '')}</td><td>${esc(x.needBy || '')}</td><td>${esc((x.createdAt || '').slice(0, 10))}</td><td>${tagFor(x.status || 'Pending')}</td><td class="num">${UI.canHR && !['Done', 'Rejected'].includes(x.status) ? `${(x.status || 'Pending') === 'Pending' ? `<button class="btn s" data-act="hrReqSet" data-id="${esc(x.id)}" data-k="In progress">Start</button> ` : ''}<button class="btn s p" data-act="hrReqSet" data-id="${esc(x.id)}" data-k="Done">Done</button> <button class="btn s d" data-act="hrReqSet" data-id="${esc(x.id)}" data-k="Rejected">Reject</button>` : ''}</td></tr>`), 'No requests here.')}</div>`;
+} };
+
+export const HR_A = {
+  async saveHrRec(back) { const r = UI.edit.rec; if (!r.company) { toast('Choose the company'); return; } r.kind = r.kind || (UI.edit.kind === 'hrco' ? 'company' : 'companyDoc');
+    if (r.kind === 'company' && !r.id) { const ex = coRec(r.company); if (ex) r.id = ex.id; }
+    const id = await save('employees', r); if (id) location.hash = '#/' + back; },
+  hrcoOpen(co) { UI.hrcoNew = co; location.hash = '#/hrco/new'; },
+  async hrReqSet(id, el) { const x = (S.hrReqs || []).find(r => r.id === id); if (!x) return; await save('leaves', { ...x, status: el.dataset.k, decidedBy: S.user.uid, decidedAt: new Date().toISOString() }, { silent: true }); toast('Updated'); },
+};

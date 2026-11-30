@@ -32,7 +32,7 @@ export const APPROVAL_COLS = ['rates', 'offers', 'itineraries', 'dayplans', 'sup
 
 export const S = {
   user: null, me: null, settings: null, loaded: {}, contracts: [], ctpl: {},
-  agents: [], suppliers: [], rates: [], dayplans: [], employees: [], leaves: [], attendance: [], tasks: [], itineraries: [], offers: [], inquiries: [], quotes: [], bookings: [], requests: [], users: [],
+  agents: [], suppliers: [], rates: [], dayplans: [], employees: [], leaves: [], hrRecs: [], hrReqs: [], attendance: [], tasks: [], itineraries: [], offers: [], inquiries: [], quotes: [], bookings: [], requests: [], users: [],
   myAgent: null,
 };
 export const UI = { edit: null, tab: {}, filter: {} };
@@ -137,7 +137,10 @@ export const prettyDate = d => d ? new Date(d + 'T00:00:00Z').toLocaleDateString
 const unsubs = [];
 export function stopAll() { while (unsubs.length) try { unsubs.pop()(); } catch (e) { } }
 function sub(name, q, onData) {
-  unsubs.push(onSnapshot(q, s => { S[name] = s.docs.map(d => ({ id: d.id, ...d.data() })); S.loaded[name] = true; onData(); },
+  unsubs.push(onSnapshot(q, s => { const all = s.docs.map(d => ({ id: d.id, ...d.data() }));
+    // HR keeps company files and documents in the employees collection, and service requests in leaves, marked by kind
+    if (name === 'employees') { S.hrRecs = all.filter(x => x.kind); S[name] = all.filter(x => !x.kind); } else if (name === 'leaves') { S.hrReqs = all.filter(x => x.kind === 'request'); S[name] = all.filter(x => x.kind !== 'request'); } else S[name] = all;
+    S.loaded[name] = true; onData(); },
     e => { console.error(name, e); S.loaded[name] = true; onData(); }));
 }
 // exchange rates refresh once a day, the first time the admin or a manager opens the CRM that day.

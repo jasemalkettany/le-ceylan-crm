@@ -526,3 +526,8 @@ table.rs tr.dirty td{background:#FFF8E1}
 @media (max-width:1000px){.rh-qbar{grid-template-columns:1fr 1fr 1fr}.rh-qbar .q{grid-column:1/-1}.rh-qbar .btn.p{grid-column:1/-1}}
 @media (max-width:720px){.rp-stay{grid-template-columns:1fr 1fr}.rp-filt{grid-template-columns:1fr 1fr}
 .rp-tbl thead{display:none}.rp-tbl tr{display:grid;grid-template-columns:1fr 1fr;gap:4px 10px;padding:8px 0}.rp-tbl td{border:0;padding:4px 10px}.rp-tbl td:before{content:attr(data-l);display:block;font-size:11px;color:#8494A4}.rp-tbl td:last-child .btn{width:100%}}
+.hrco .hrco-stats{display:grid;grid-template-columns:repeat(6,1fr);gap:10px;margin:12px 0}
+.hrco .hrco-stats div{background:#F4F7FA;border-radius:10px;padding:10px 12px;display:flex;flex-direction:column;gap:2px}.hrco .hrco-stats span{font-size:12px;color:#6B7B8B}.hrco .hrco-stats b{font-size:20px;color:#2B4B6F}.hrco .hrco-stats b.hot{color:#B3261E}
+.hrco .kv2{display:grid;grid-template-columns:repeat(4,1fr);gap:8px 16px}.hrco .kv2 div{display:flex;flex-direction:column}.hrco .kv2 span{font-size:12px;color:#6B7B8B}
+.tag.warn{background:#FFF4D6;color:#8A5A00}
+@media(max-width:800px){.hrco .hrco-stats{grid-template-columns:repeat(3,1fr)}.hrco .kv2{grid-template-columns:1fr 1fr}}
