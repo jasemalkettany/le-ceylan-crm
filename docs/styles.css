@@ -561,3 +561,5 @@ table.rs tr.dirty td{background:#FFF8E1}
 @media(max-width:640px){.ofblk-h,.ofrow{grid-template-columns:1fr auto;padding:9px 10px}.ofblk-h span:nth-child(2),.ofrow .s{display:none}.ofrow .r{white-space:normal}}
 .ofblk.nostay .ofblk-h,.ofblk.nostay .ofrow{grid-template-columns:minmax(0,1fr) 150px}
 .ofrow .r{white-space:normal;overflow:visible}
+.ofgrp{background:#EDF3F8;color:#2B4B6F;font-weight:700;font-size:12.5px;padding:6px 14px;border-top:1px solid #DDE4EC;text-transform:none}
+.ofblk.nostay .ofblk-h,.ofblk.nostay .ofrow{grid-template-columns:minmax(0,1fr) 130px}
