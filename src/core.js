@@ -222,7 +222,8 @@ export function opCompanyFor(b) { const cos = cfg().companies || []; const d = (
   return ''; }
 // what the local company charges Le Ceylan LLC: the agent invoice less USD 10 (for now)
 export const IC_PROFIT_USD = 10;
-export function icAmount(b) { const sell = totals(b).sell; const r = rateTo('USD', b); return Math.round((sell - IC_PROFIT_USD * (isNaN(r) ? 1 : r)) * 100) / 100; }
+// the local company invoices Le Ceylan LLC its net cost plus USD 10 handling, which is its profit
+export function icAmount(b) { const t = totals(b); const r = rateTo('USD', b); const fee = IC_PROFIT_USD * (isNaN(r) ? 1 : r); return Math.round(((t.net || t.sell - fee) + fee) * 100) / 100; }
 export async function nextNo(key, prefix, base = 0) {
   const ref = doc(db, 'settings', 'counters');
   try {

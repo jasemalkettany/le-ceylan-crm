@@ -49,7 +49,7 @@ Object.assign(MORE_A, HR_A, AGENT_A, STUDIO_A, RH_A, CT_A, VISA_A, BOOKS_A, COST
   exitPreview() { if (!S.realMe) return; S.me = S.realMe; S.realMe = null; S.myAgent = null; UI.prof = null; shell(); startData(onData); startChat(onChat); location.hash = '#/dashboard'; route(); },
 });
 import { ROLES, roleName } from './core.js';
-import { buildDoc, statement, showDoc, printDoc, receiptDoc, creditNoteDoc, salarySlip } from './docs.js';
+import { buildDoc, statement, showDoc, printDoc, docLang, receiptDoc, creditNoteDoc, salarySlip } from './docs.js';
 import { myEmployee, leaveDays, HR_A } from './hr.js';
 import { startChat, stopChat, chatView, openThread, closeThread, send, newChannel, newDM, unreadCount, chatState, drawMessages, uploadFile, downloadFile } from './chat.js';
 import { taskForm, myOpenTasks } from './tasks.js';
@@ -413,7 +413,7 @@ Object.assign(A, {
   delSupContact(k) { const r = UI.edit.rec; (r.contacts || []).splice(+k, 1); markDirty(); render(); },
   async forgot() { const em = document.querySelector('#loginForm [name=email]').value.trim(); if (!em) { $('#loginErr').textContent = 'Type your email first.'; return; } try { await sendPasswordResetEmail(auth, em); } catch (e) { } $('#loginErr').textContent = 'If that email has a login, a reset link is on its way.'; },
   async myReset() { try { await sendPasswordResetEmail(auth, S.me.email); toast('Reset link sent to ' + S.me.email); } catch (e) { toast('Could not send the email'); } },
-  closeModal, printDoc,
+  closeModal, printDoc, docLang,
   filter(id, el) { UI.filter[el.dataset.k] = id; render(); },
   tab(id, el) { UI.tab[el.dataset.k] = id; render(); },
   doc(kind) { showDoc(buildDoc(kind, UI.edit.rec)); },
@@ -480,7 +480,7 @@ Object.assign(A, {
     const { id, no, status, option, validUntil, createdAt, updatedAt, createdBy, ...rest } = q;
     const ag = S.agents.find(a => a.id === q.agent);
     const b = { ...clone(rest), quote: q.id, quoteNo: no, status: 'Under process', payments: [], no: '', invoiceNo: '', invoiceDate: today(), dueDate: addDays(today(), num(ag?.creditDays)) };
-    b.no = await tourNo(q.company); b.invoiceNo = b.no; b.opCompany = q.opChoice || opCompanyFor(b);
+    b.no = await tourNo(q.company); b.invoiceNo = b.no; b.opCompany = q.opChoice === 'none' ? '' : (q.opChoice || opCompanyFor(b));
     const nid = await save('bookings', b, { silent: true }); if (!nid) return;
     await savePortalCopy({ ...b, id: nid });
     await save('quotes', { ...q, status: 'Booked' }, { silent: true });
@@ -495,7 +495,7 @@ Object.assign(A, {
     const st = S.settings || {}; const fx = { ...(st.fx || {}) }, lock = { ...(st.fxLock || {}) }, fard = { ...(st.fxFardan || {}) };
     for (const [c, r] of Object.entries(found)) { fx[c] = +(1 / r).toPrecision(6); fard[c] = today(); }
     try { await setDoc(doc(db, 'settings', 'main'), { fx, fxFardan: fard, fxLock: lock }, { merge: true }); toast('Al Fardan rates saved: ' + Object.entries(found).map(([c, r]) => c + ' ' + r).join(', ')); render(); } catch (e) { toast('Could not save: ' + (e.code || e.message)); } },
-  async icIssue() { const r = UI.edit.rec; const op = r.opCompany || opCompanyFor(r); if (!op) { toast('Choose the local company first'); return; }
+  async icIssue() { const r = UI.edit.rec; const op = r.opCompany ?? opCompanyFor(r); if (!op) { toast('Choose the local company first'); return; }
     r.opCompany = op; const c = coById(op); const pre = (/curative/i.test(c.name) ? 'CV' : /bali/i.test(c.name) ? 'LCB' : 'LCSL') + '/IC/' + today().slice(2, 4) + '/';
     r.ic = { no: pre + String(await nextNo('ic_' + op, '', 0)).padStart(4, '0'), date: today(), amount: icAmount(r), currency: r.currency, from: op, to: r.company };
     const id = await save('bookings', r); if (id) { toast('Intercompany invoice ' + r.ic.no + ' issued'); render(); } },

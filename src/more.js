@@ -206,7 +206,7 @@ P.tours = { title: 'Transfers & tours', render() {
 } };
 export function reqModal(title, text, extra = {}) {
   UI.hsReq = { title, text, ...extra };
-  openModal('Send request', `<p class="note">Availability is on request. Choose how to send it and we reply with confirmation.</p><textarea id="hsText" style="min-height:190px">${esc(text)}</textarea><div class="row" style="margin-top:12px"><button class="btn p" data-act="hsSend" data-k="wa" ${waNo() ? '' : 'disabled'}>Send on WhatsApp</button><button class="btn" data-act="hsSend" data-k="mail" ${reqEmail() ? '' : 'disabled'}>Send by email</button><button class="btn" data-act="hsSend" data-k="portal">Send to Le Ceylan here</button></div>`);
+  openModal(UI.hsReq.title && /^Check availability/.test(UI.hsReq.title) ? 'Check availability' : 'Send request', `<p class="note">We check availability with the hotel and reply with the confirmation. Choose how to send your request.</p><textarea id="hsText" style="min-height:190px">${esc(text)}</textarea><div class="row" style="margin-top:12px"><button class="btn p" data-act="hsSend" data-k="wa" ${waNo() ? '' : 'disabled'}>Send on WhatsApp</button><button class="btn" data-act="hsSend" data-k="mail" ${reqEmail() ? '' : 'disabled'}>Send by email</button><button class="btn" data-act="hsSend" data-k="portal">Send to Le Ceylan here</button></div>`);
 }
 
 /* ---------- agent portal footer, RezLive style ---------- */
