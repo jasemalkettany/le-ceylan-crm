@@ -225,6 +225,8 @@ function applyTheme() { if (!isStaff()) return; coNames(); const al = S.me?.comp
   const c = co.color && cv ? co.color : cv ? '#4F7942' : '';
   set('--indigo', c); set('--orange', c); set('--indigo-d', cv ? '#3B5E31' : ''); set('--orange-d', cv ? '#3B5E31' : ''); set('--indigo2', cv ? '#EEF3EA' : ''); set('--orange2', cv ? '#EEF3EA' : '');
   document.body.classList.toggle('cv', cv); document.querySelectorAll('.hdr .brand img').forEach(img => { const want = cv ? (co.logo || 'brand/cv-logo.png') : 'logo.png'; if (img.getAttribute('src') !== want) { img.setAttribute('src', want); img.alt = cv ? (co.name || 'Curative') : 'Le Ceylan Destinations'; } }); }
+// full text on hover for cells cut with …
+document.addEventListener('mouseover', e => { const td = e.target.closest?.('table.stack td'); if (td && !td.title && td.scrollWidth > td.clientWidth) td.title = td.innerText.trim(); });
 function render() {
   const m = $('#main'); if (!m) return; document.body.dataset.role = S.me?.role || ''; applyTheme(); const pf = $('#pfoot'); if (pf) pf.innerHTML = portalFooter(); const { name, id, params } = current;
   const navKey = EDIT_NAV[name] || (name === 'rate' ? UI.ratePage || 'hotelRates' : name === 'finance' ? 'finance/' + (id || 'recv') : name === 'request' && !isStaff() ? 'request/new' : name);

@@ -284,7 +284,10 @@ export const agentOpts = (blank = '— choose agent —') => [['', blank], ...S.
 export const supOpts = () => [['', '—'], ...S.suppliers.slice().sort((a, b) => (a.name || '').localeCompare(b.name || '')).map(a => [a.id, a.name + (a.destination ? ' · ' + a.destination : '')])];
 export function table(head, rows, empty) {
   if (!rows.length) return `<div class="empty">${empty}</div>`;
-  return `<div class="scroll"><table class="stack"><thead><tr>${head.map(h => `<th class="${h.endsWith(' ') ? 'num' : ''}">${esc(h.trim())}</th>`).join('')}</tr></thead><tbody>${rows.join('')}</tbody></table></div>`;
+  const M = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  // dates read as "4 Nov 2026" and stay on one line
+  const body = rows.join('').replace(/>(\d{4})-(\d{2})-(\d{2})</g, (m, y, mo, d) => `>${+d} ${M[+mo - 1]} ${y}<`);
+  return `<div class="scroll"><table class="stack"><thead><tr>${head.map(h => `<th class="${h.endsWith(' ') ? 'num' : ''}">${esc(h.trim())}</th>`).join('')}</tr></thead><tbody>${body}</tbody></table></div>`;
 }
 // label cells for the stacked mobile table
 new MutationObserver(() => { for (const c of document.querySelectorAll('table.stack td:not([data-l])')) { let i = 0, p = c; while ((p = p.previousElementSibling)) i += p.colSpan; c.dataset.l = c.closest('table').rows[0].cells[i]?.textContent || ''; } }).observe(document, { childList: true, subtree: true });
