@@ -118,8 +118,8 @@ function gToken() {
 }
 const b64 = s => btoa(unescape(encodeURIComponent(s)));
 const b64url = s => b64(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
-export function mime({ to, cc, subject, text, from, atts, sig }) {
-  const html = `<div style="font:14px Arial,sans-serif;color:#1D2B38">${esc(text).replace(/\n/g, '<br>')}</div>${sig?.html || ''}`;
+export function mime({ to, cc, subject, text, from, atts, sig, sys = true }) {
+  const html = `<div style="font:14px Arial,sans-serif;color:#1D2B38">${esc(text).replace(/\n/g, '<br>')}</div>${sig?.html || ''}${sys ? '<div style="margin-top:22px;border-top:1px solid #D0D5DD;padding-top:6px;font:10px Arial,sans-serif;letter-spacing:.1em;color:#9AA3AF">SYSTEM GENERATED EMAIL</div>' : ''}`;
   const wrapB = x => (x.match(/.{1,76}/g) || ['']).join('\r\n'); const id = () => 'lc' + Math.random().toString(36).slice(2, 10);
   const head = [from ? 'From: ' + from : '', 'To: ' + to, cc ? 'Cc: ' + cc : '', 'Subject: =?UTF-8?B?' + b64(subject) + '?=', 'MIME-Version: 1.0'].filter(Boolean);
   const htmlPart = ['Content-Type: text/html; charset=UTF-8', 'Content-Transfer-Encoding: base64', '', wrapB(b64(html))];
@@ -300,7 +300,7 @@ export const MORE_A = {
     if (mailVia() === 'app' && pdf) { // mail app: share the PDF straight into Mail where the computer allows it, otherwise download it to drag in
       if (navigator.canShare?.({ files: [pdf] })) { try { await navigator.share({ files: [pdf], title: subject, text }); } catch (e) { } } else { const a = document.createElement('a'); a.href = URL.createObjectURL(pdf); a.download = pdf.name; document.body.appendChild(a); a.click(); a.remove(); toast('Voucher PDF downloaded – drag it into the email'); } }
     if (mailVia() === 'app') { // Tasjeel mailboxes: hand the ready email to the person's own mail app
-      location.href = `mailto:${encodeURIComponent(to)}?cc=${encodeURIComponent(cc)}&subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(text)}`;
+      location.href = `mailto:${encodeURIComponent(to)}?cc=${encodeURIComponent(cc)}&subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(text + '\n\n-----\nSYSTEM GENERATED EMAIL')}`;
       const entry = { at: new Date().toISOString(), to, cc, subject, by: S.me?.name || S.me?.email || '', byUid: S.user.uid, supplier: m.key, supName: m.supName, sec: m.k, idx: +m.idx, via: 'mail app' };
       const list = [...((S.bookings.find(x => x.id === b.id) || {}).emails || []), entry];
       try { await updateDoc(doc(db, 'bookings', b.id), { emails: list }); b.emails = list; } catch (e) { }

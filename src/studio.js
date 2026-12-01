@@ -477,14 +477,14 @@ export const STUDIO_A = {
     for (const a of S.agents.filter(a => a.type !== 'Direct customer' && /.+@.+\..+/.test(a.email || ''))) { if (have.has(a.email.toLowerCase())) continue; await save('contacts', { agency: a.name, name: a.contact || '', email: a.email.toLowerCase(), phone: a.phone || '', country: a.country || '', lang: a.lang || '', agentId: a.id }, { silent: true }); have.add(a.email.toLowerCase()); n++; }
     toast(n + ' agents added to contacts'); btn.disabled = false; },
   campPreview() { const c = UI.camp; Object.assign(c, { subject: $('#cp_subj').value, body: $('#cp_body').value, to: $('#cp_to').value, country: $('#cp_country').value, lang: $('#cp_lang').value }); redraw(); },
-  async campTest(_, btn) { STUDIO_A.campPreview(); const c = UI.camp; btn.disabled = true; try { await gmailSend({ to: S.me.email, subject: '[Test] ' + c.subject, text: fill(c.body, { name: S.me.name, agency: 'Test Agency' }) + unsubLine(S.me.email) }); toast('Test sent to ' + S.me.email); } catch (e) { toast(e.message); } btn.disabled = false; },
+  async campTest(_, btn) { STUDIO_A.campPreview(); const c = UI.camp; btn.disabled = true; try { await gmailSend({ sys: false, to: S.me.email, subject: '[Test] ' + c.subject, text: fill(c.body, { name: S.me.name, agency: 'Test Agency' }) + unsubLine(S.me.email) }); toast('Test sent to ' + S.me.email); } catch (e) { toast(e.message); } btn.disabled = false; },
   async campSend(_, btn) {
     STUDIO_A.campPreview(); const c = UI.camp; const aud = campAudience(c); if (!aud.length) { toast('No contacts match'); return; }
     if (!confirmBtn(btn, `Click again to email ${aud.length} contacts`)) return; btn.disabled = true;
     let unsubs = new Set(); try { const { getDocs } = await import('./fb.js'); const s = await getDocs(collection(db, 'unsubs')); s.docs.forEach(d => unsubs.add((d.data().email || '').toLowerCase())); } catch (e) { }
     let sent = 0, failed = 0; const log = [];
     for (const x of aud) { if (unsubs.has(x.email.toLowerCase())) continue;
-      try { await gmailSend({ to: x.email, subject: fill(c.subject, x), text: fill(c.body, x) + unsubLine(x.email) }); sent++; log.push(x.email); } catch (e) { failed++; if (/quota|limit|rate/i.test(e.message)) { toast('Gmail daily limit reached. Sent ' + sent + '. Send the rest tomorrow.'); break; } }
+      try { await gmailSend({ sys: false, to: x.email, subject: fill(c.subject, x), text: fill(c.body, x) + unsubLine(x.email) }); sent++; log.push(x.email); } catch (e) { failed++; if (/quota|limit|rate/i.test(e.message)) { toast('Gmail daily limit reached. Sent ' + sent + '. Send the rest tomorrow.'); break; } }
       UI.campProg = `Sending… ${sent} sent, ${failed} failed of ${aud.length}`; const p = document.querySelector('.pcols .card p.note:last-child'); if (p) p.textContent = UI.campProg;
       await new Promise(r => setTimeout(r, 1200)); }
     await save('campaigns', { subject: c.subject, body: c.body, to: c.to, country: c.country, lang: c.lang, sent, failed, recipients: log.slice(0, 2000), by: S.user.uid }, { silent: true });
