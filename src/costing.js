@@ -132,7 +132,7 @@ function hotelsOf(area, dest) { const cl = clusterOf(area).map(x => x.toLowerCas
 const catsOf = sid => [...new Set((S.rates || []).filter(r => r.supplierId === sid && !r.supplement && !/extra|supplement|surcharge|child/i.test(r.service || '')).map(r => String(r.service || '').replace(/ \((Q4 campaign|Low|High|Peak|Season \d)[^)]*\)$/i, '')))].sort();
 function hotels(q) {
   if (!(q.hotels || []).length) return `<div class="card empty"><b>No nights yet</b><br>Add the route first; the hotel nights follow the route.</div>`;
-  return `<div class="row" style="margin-bottom:8px"><p class="note" style="margin:0">One block per area, from the route. Nearby areas (Sigiriya, Dambulla, Habarana) share one block.</p><span class="sp"></span><button class="btn s" data-act="htRebuild">Rebuild from route</button></div>` + q.hotels.map((h, i) => {
+  return `<datalist id="viewDL">${VIEWS.map(v => `<option value="${v}">`).join('')}</datalist><div class="row" style="margin-bottom:8px"><p class="note" style="margin:0">One block per area, from the route. Nearby areas (Sigiriya, Dambulla, Habarana) share one block.</p><span class="sp"></span><button class="btn s" data-act="htRebuild">Rebuild from route</button></div>` + q.hotels.map((h, i) => {
     const list = hotelsOf(h.area, h.dest || (q.destinations || [])[0] || 'Sri Lanka'); const cats = h.supplierId ? catsOf(h.supplierId) : [];
     const n = nightsBetween(h.checkIn, h.checkOut);
     return `<div class="card block"><div class="row"><b>${esc(h.area || 'Hotel')}</b><span class="note">${esc(nice(h.checkIn))} → ${esc(nice(h.checkOut))} · ${n} night${n === 1 ? '' : 's'}</span><span class="sp"></span><span>Net <b>${esc(fmt(hNet(h), h.currency))}</b></span></div>
@@ -140,20 +140,30 @@ function hotels(q) {
     ${h.supplierId === '_other' || (!h.supplierId && h.name) ? field('Hotel name', P(`hotels.${i}.name`, h.name)) : ''}
     <label>Room category ${help('From the hotel contract. Choose Other to type a category that is not in the contract.')}${PS(`hotels.${i}.catSel`, [['', 'Choose…'], ...cats.map(c => [c, c]), ['Superior', 'Superior'], ['Deluxe', 'Deluxe'], ['Super Deluxe', 'Super Deluxe'], ['Suite', 'Suite'], ['_other', 'Other (type)']].filter((x, k, a) => a.findIndex(y => y[0] === x[0]) === k), h.catSel || (h.category ? (cats.includes(h.category) ? h.category : '_other') : ''))}</label>
     ${h.catSel === '_other' ? field('Category', P(`hotels.${i}.category`, h.category)) : ''}
+    <label>View ${help('Choose or type the room view; it is printed with the room category.')}<input data-path="hotels.${i}.view" list="viewDL" value="${esc(h.view || '')}" placeholder="e.g. Ocean view"></label>
     ${field('Meal plan', PS(`hotels.${i}.meal`, [['RO', 'Room only'], ['BB', 'Bed & breakfast'], ['HB', 'Half board'], ['FB', 'Full board'], ['AI', 'All inclusive']], h.meal || 'BB'))}${field('Currency', PS(`hotels.${i}.currency`, curList(h.currency), h.currency || 'USD'))}</div>
     ${h.name ? `<details class="gm"><summary class="note">Show ${esc(h.name)} on Google Maps</summary>${gmapFrame(`${h.name}, ${h.area || ''}, ${h.dest || (q.destinations || [])[0] || 'Sri Lanka'}`)}</details>` : ''}
     <div class="scroll"><table class="rooms"><thead><tr><th>Occupancy</th><th class="num">Rooms</th><th class="num">Rate per room per night</th></tr></thead><tbody>${OCC.map(([k, l]) => `<tr><td>${l}</td><td class="num">${P(`hotels.${i}.rooms.${k}.n`, h.rooms?.[k]?.n ?? '', 'number', 'min="0" class="sm"')}</td><td class="num">${P(`hotels.${i}.rooms.${k}.rate`, h.rooms?.[k]?.rate ?? '', 'number', 'step="any" class="md"')}</td></tr>`).join('')}</tbody></table></div></div>`; }).join('');
 }
+const VIEWS = ['Ocean view', 'Partial ocean view', 'Sea view', 'Beach front', 'City view', 'Mountain view', 'Hill view', 'Lake view', 'Lagoon view', 'River view', 'Pool view', 'Garden view', 'Jungle view', 'Rice field view', 'Tea estate view'];
 const hNet = h => { const n = nightsBetween(h.checkIn, h.checkOut); return OCC.reduce((s, [k]) => s + num(h.rooms?.[k]?.n) * num(h.rooms?.[k]?.rate) * n, 0); };
 /* fill the room rate from the contract for the stay dates */
+/* rooms from the travellers: 1 adult a single, 3 adults in one room a triple, otherwise doubles (and a single for an odd adult) */
+function roomSplit(q, h) { const A = Math.max(1, num(q.adults) || 1); const R = Math.max(1, num(q.roomsN) || (A === 3 ? 1 : Math.ceil(A / 2))); const base = Math.floor(A / R), extra = A % R; const sizes = Array.from({ length: R }, (_, k) => base + (k < extra ? 1 : 0));
+  h.rooms = h.rooms || {}; ['SGL', 'DBL', 'TPL'].forEach(k => { h.rooms[k] = h.rooms[k] || {}; h.rooms[k].n = 0; }); sizes.forEach(n => { const k = n <= 1 ? 'SGL' : n === 2 ? 'DBL' : 'TPL'; h.rooms[k].n = num(h.rooms[k].n) + 1; }); ['SGL', 'DBL', 'TPL'].forEach(k => { if (!h.rooms[k].n) h.rooms[k].n = ''; }); h.autoRooms = true; }
 export function autoRate(q, i) {
   const h = q.hotels[i]; if (!h || !h.supplierId || h.supplierId === '_other') return;
   const s = S.suppliers.find(x => x.id === h.supplierId); if (s) h.name = s.name;
   const cat = h.catSel && h.catSel !== '_other' ? h.catSel : ''; if (cat) h.category = cat;
   const on = r => (!r.validFrom || r.validFrom <= h.checkIn) && (!r.validTo || r.validTo >= h.checkIn);
   const rs = (S.rates || []).filter(r => r.supplierId === h.supplierId && on(r));
-  const room = rs.find(r => cat && String(r.service || '').startsWith(cat) && !r.supplement) || (!cat ? null : null);
-  if (room) { h.currency = room.currency || h.currency; if (room.meal) h.meal = room.meal; h.rooms = h.rooms || {}; for (const k of ['SGL', 'DBL']) { h.rooms[k] = h.rooms[k] || {}; h.rooms[k].rate = num(room.cost); } if (!num(h.rooms.DBL.n) && !num(h.rooms.SGL.n)) h.rooms.DBL.n = Math.max(1, num(q.roomsN) || Math.ceil(num(q.adults) / 2)); }
+  const mine = rs.filter(r => cat && String(r.service || '').startsWith(cat) && !r.supplement);
+  const tag = r => { const m = String(r.service || '').match(/\((SGL|SINGLE|DBL|DOUBLE|TWN|TWIN|TPL|TRIPLE)\)/i); return !m ? '' : /^S/i.test(m[1]) ? 'SGL' : /^(TPL|TRIPLE)/i.test(m[1]) ? 'TPL' : 'DBL'; };
+  const room = mine.find(r => tag(r) === 'DBL') || mine.find(r => !tag(r)) || mine[0] || null;
+  if (room) { h.currency = room.currency || h.currency; if (room.meal) h.meal = room.meal; h.rooms = h.rooms || {};
+    // each occupancy takes its own contract rate: single from the (SGL) line, triple from (TPL); a contract with one rate per room uses it for single and double
+    for (const k of ['SGL', 'DBL', 'TPL']) { const r = mine.find(x => tag(x) === k) || (k !== 'TPL' ? mine.find(x => !tag(x)) : null); h.rooms[k] = h.rooms[k] || {}; if (r) h.rooms[k].rate = num(r.cost); else if (k === 'SGL' && !num(h.rooms.SGL.rate)) h.rooms.SGL.rate = num(room.cost); }
+    if (!OCC.some(([k]) => num(h.rooms[k]?.n))) roomSplit(q, h); }
   const eb = rs.find(r => /extra (bed|person|adult)/i.test(r.service || '')); if (eb) { h.rooms.EXB = h.rooms.EXB || {}; h.rooms.EXB.rate = num(eb.cost); }
   // Sri Lanka and Bali child policy: sharing with parents 25% of the adult rate, with extra bed 50% of the adult rate
   if (room && /sri lanka|indonesia|bali/i.test(room.destination || h.dest || '')) { const ad = num(room.cost) / 2;
@@ -230,7 +240,7 @@ function quote(q) {
   <div class="g2"><div class="card"><h2>Inclusions <span class="sub">one per line</span></h2>${PA('inclusions', q.inclusions, 'style="min-height:150px"')}</div><div class="card"><h2>Exclusions <span class="sub">one per line</span></h2>${PA('exclusions', q.exclusions, 'style="min-height:150px"')}</div></div>
   <div class="card"><h2>Payment, cancellation & terms</h2>${PA('terms', q.terms, 'style="min-height:200px"')}</div></div>
   <div><div class="card bk"><h2>Price</h2>${sec('hotels', 'Hotels')}${sec('transport', 'Transport & guide')}${sec('activities', 'Excursions & entrance fees')}${sec('misc', 'Miscellaneous')}<div class="kvrow"><span>Net total</span><b>${esc(fmt(t.net, qc))}</b></div>
-  <div class="grid" style="margin-top:10px">${field('Profit', PS('markupMethod', [['percent', 'Percentage'], ['pp', 'Per person']], q.markupMethod === 'pp' ? 'pp' : 'percent'))}${field(q.markupMethod === 'pp' ? `Per person (${qc})` : 'Margin %', P('markup', q.markup ?? 15, 'number', 'step="any"'))}${field('Discount %', P('discountPct', q.discountPct ?? 0, 'number', 'step="any"'))}</div>
+  <div class="grid" style="margin-top:10px">${field('Profit', PS('markupMethod', [['percent', 'Percentage'], ['pp', 'Per person']], q.markupMethod === 'pp' ? 'pp' : 'percent'))}${field(q.markupMethod === 'pp' ? `Per person (${qc})` : 'Margin %', P('markup', q.markup ?? 15, 'number', 'step="any"'))}${field('Discount %', P('discountPct', q.discountPct ?? 0, 'number', 'step="any"'))}<div style="align-self:end"><button class="btn p" data-act="qtApply">Apply</button></div></div>
   <div class="kvrow"><span>Profit</span><b>${esc(fmt(t.profit, qc))}</b></div><div class="bk-sell"><span>Total</span><b>${esc(fmt(t.sell, qc))}</b></div>
   <div class="bk-pp"><div><span>Per person (${p})</span><b>${esc(fmt(t.perPax, qc))}</b></div><div class="alt"><span>Per person in ${isBali(q) ? 'IDR' : 'LKR'} / USD</span><b>${esc(inCur(isBali(q) ? 'IDR' : 'LKR'))}<br>${esc(inCur('USD'))}</b></div></div>${occMatrix(q, t)}${t.bad ? '<div class="warn">A line uses a currency with no exchange rate. Add it under Settings → Exchange rates.</div>' : ''}</div>
   <div class="card"><h2>Send</h2><div class="grid">${field('Valid until', P('validUntil', q.validUntil || addDays(today(), 7), 'date'))}${field('Status', PS('status', ['Draft', 'Sent', 'Lost'], ['Draft', 'Sent', 'Lost'].includes(q.status) ? q.status : 'Draft'))}</div>
@@ -295,6 +305,7 @@ export const COST_A = {
   async svcSave(_, btn) { const f = document.getElementById('svcF'); if (!f.reportValidity()) return; const d = Object.fromEntries(new FormData(f)); const now = new Date().toISOString();
     const r = { type: d.type, service: d.service.trim(), destination: d.destination.trim(), city: d.city.trim(), supplier: d.supplier.trim() || (d.type === 'Misc' ? 'Miscellaneous' : 'Excursions & activities'), unit: d.unit, cost: num(d.cost), costChild: num(d.costChild) || '', costSaarc: num(d.costSaarc) || '', currency: d.currency, validFrom: d.validFrom || '', validTo: d.validTo || '', duration: d.duration.trim(), inclusions: d.inclusions.trim(), notes: d.notes.trim(), source: 'Added from quotation' + (UI.edit?.rec?.no ? ' ' + UI.edit.rec.no : ''), approved: ['admin', 'manager'].includes(S.me?.role), createdAt: now, updatedAt: now, createdBy: S.user?.uid || '' };
     btn.disabled = true; try { const ref = doc(collection(db, 'rates')); await setDoc(ref, r); (S.rates = S.rates || []).push({ ...r, id: ref.id }); closeModal(); toast(r.approved ? 'Saved to the rate sheet' : 'Saved – waiting for approval'); window.LC?.render?.(); } catch (e) { btn.disabled = false; toast('Could not save: ' + (e.code || e.message)); } },
+  qtApply() { const a = document.activeElement; if (a && a.blur) a.blur(); setTimeout(() => { window.LC?.render?.(); toast('Applied'); }, 30); },
   bkGuestPlus() { const r = UI.edit?.rec; if (!r) return; (r.guests = r.guests || []).push({ name: '' }); UI.edit.dirty = true; window.LC?.render?.(); },
   bkGuestRm(i) { const r = UI.edit?.rec; if (!r?.guests) return; r.guests.splice(+i, 1); UI.edit.dirty = true; window.LC?.render?.(); },
   bkGuestDel(_, el) { el.closest('.bkguest')?.remove(); },
@@ -316,6 +327,9 @@ export function costHook(q, path) {
   if (path === 'veh.type') { const v = VEH().find(x => x.name === q.veh.type); if (v) { q.veh.perKm = v.perKm; q.veh.cur = 'USD'; } return true; }
   if (path === 'veh.guide') { q.veh.guide = !!q.veh.guide; return true; }
   m = path.match(/^hotels\.(\d+)\.(supplierId|catSel)$/); if (m) { autoRate(q, +m[1]); return true; }
+  // changing single / triple rooms by hand moves the remaining adults into doubles, so a single is not counted twice
+  m = path.match(/^hotels\.(\d+)\.rooms\.(SGL|TPL)\.n$/); if (m) { const h = q.hotels[+m[1]]; if (h?.rooms) { const A = Math.max(1, num(q.adults) || 1); const left = A - num(h.rooms.SGL?.n) - 3 * num(h.rooms.TPL?.n); h.rooms.DBL = h.rooms.DBL || {}; h.rooms.DBL.n = left > 0 ? Math.ceil(left / 2) : ''; } return true; }
+  m = path.match(/^hotels\.(\d+)\.rooms\.\w+\.n$/); if (m) return true;
   if (/^misc\.\d+\.(item|per|currency)$/.test(path)) { const i = +path.split('.')[1]; const it = q.misc[i]; const pr = (cfg().miscPrices || {})[it.item]; if (path.endsWith('item') && pr != null && !num(it.price)) it.price = pr; return true; }
   if (/^(arrival|departure|adults|children)$/.test(path)) return false;
   if (/\.(fee|cur)$/.test(path) || /^(markupMethod|currency)$/.test(path)) return true;
