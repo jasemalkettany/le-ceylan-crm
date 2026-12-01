@@ -310,7 +310,10 @@ export function parseKit(t) {
   return k;
 }
 setKitParser(parseKit); window.LC_parseKit = parseKit; window.LC_SLSAMPLE = SL_SAMPLE;
-export async function loadKit() { try { const s = await getDoc(doc(db, 'settings', 'srilanka')); UI.kit = s.exists() ? s.data() : { ...SL_SAMPLE, sample: true }; } catch (e) { UI.kit = { ...SL_SAMPLE, sample: true }; } return UI.kit; }
+export const KIT_COUNTRIES = ['Sri Lanka', 'Indonesia', 'Maldives', 'Thailand', 'Malaysia', 'UAE'];
+export const kitDocId = c => !c || c === 'Sri Lanka' ? 'srilanka' : 'kit_' + c.toLowerCase().replace(/[^a-z]+/g, '');
+const blankKit = c => ({ currency: 'USD', startArea: 'Airport', endArea: 'Airport', minKm: 100, warnKm: 180, guideMin: 10, markupPP: 30, guideLangs: 'English, Arabic', areasText: '# Area | route order | can swap with (comma) | min km per extra night | included free items (;) | arrival-day text\nAirport | 0 | | 0 | |\n', kmText: '# From | To | km\n', vehiclesText: '# Vehicle | up to guests | rate per km\nCar | 3 | 0\nVan | 9 | 0\nCoach | 40 | 0\n', stopsText: '', chargesText: '', toursText: '', routesText: '', tiersText: '500 | 30\nabove | 50', sample: true, country: c });
+export async function loadKit(c) { c = c || UI.kitCountry || 'Sri Lanka'; try { const s = await getDoc(doc(db, 'settings', kitDocId(c))); UI.kit = s.exists() ? { ...s.data(), country: c } : (c === 'Sri Lanka' ? { ...SL_SAMPLE, sample: true, country: c } : blankKit(c)); } catch (e) { UI.kit = c === 'Sri Lanka' ? { ...SL_SAMPLE, sample: true, country: c } : blankKit(c); } UI.kitFor = c; return UI.kit; }
 // Sri Lanka distances: the chart as a table, with road type, drive time and stops on the way
 V.sldist = { title: 'Sri Lanka distances', render() {
   if (!UI.kit) { loadKit().then(() => redraw()); return '<div class="empty">Loading…</div>'; }
@@ -327,13 +330,13 @@ V.sldist = { title: 'Sri Lanka distances', render() {
   <div class="card"><div class="row"><label class="inl">From <select data-act-change="slFrom">${places.map(p => `<option ${p === from ? 'selected' : ''}>${esc(p)}</option>`).join('')}</select></label></div>
   ${table(['To', 'Distance', 'Road', 'Drive time', 'Stop on the way'], rows, 'No distances from here yet.')}</div>
   <div class="card"><h2>Chart</h2><div class="scroll"><table class="tbl dchart"><tr><th></th>${main.map(p => `<th>${esc(p)}</th>`).join('')}</tr>${main.map(a => `<tr><th>${esc(a)}</th>${main.map(b => `<td class="num">${a === b ? '–' : km(a, b) || ''}</td>`).join('')}</tr>`).join('')}</table></div></div>`; } };
-V.slkit = { title: 'Sri Lanka builder', render() {
-  if (!UI.kit) { loadKit().then(() => redraw()); return '<div class="empty">Loading…</div>'; }
+V.slkit = { title: 'Package builder', render() {
+  const kc = UI.kitCountry || 'Sri Lanka'; if (!UI.kit || UI.kitFor !== kc) { loadKit(kc).then(() => redraw()); return '<div class="empty">Loading…</div>'; }
   const t = UI.kit, k = parseKit(t);
   const f = (id, l, v, ty = 'number') => `<label>${l}<input id="${id}" type="${ty}" step="any" value="${esc(v ?? '')}"></label>`;
   const ta = (id, l, v, h = 220) => `<label>${l}<textarea id="${id}" style="min-height:${h}px;font:12px/1.5 ui-monospace,Menlo,monospace">${esc(v || '')}</textarea></label>`;
   const unknown = k.routes.flatMap(r => r.stops.map(s => s.area)).filter(a => !k.areas.find(x => x.name === a));
-  return `<div class="pagehead"><div><h1>Sri Lanka package builder</h1><p class="lead">Areas, distances, vehicles and ready routes agents build from. Paste lines straight from Excel: one per line, columns split by |. After saving, publish the portal prices so agents get the update.</p></div><button class="btn p" data-act="saveKit">Save</button></div>
+  return `<div class="segm" style="margin-bottom:10px;flex-wrap:wrap">${KIT_COUNTRIES.map(c => `<button class="${c === kc ? 'on' : ''}" data-act="kitCountry" data-id="${esc(c)}">${esc(c)}</button>`).join('')}</div><div class="pagehead"><div><h1>${esc(kc)} package builder</h1><p class="lead">Teach the system how ${esc(kc)} trips are built: areas and their route order, distances, vehicles, fixed costs and the activities in each area. Agents pick places and nights; the system puts them in this order, picks hotels and writes the itinerary. Paste lines straight from Excel: one per line, columns split by |. After saving, publish the portal prices so agents get the update.</p></div><button class="btn p" data-act="saveKit">Save</button></div>
   ${t.sample ? '<div class="warn">These are sample settings with approximate distances and placeholder rates. Replace them with your real figures, then save.</div>' : ''}
   ${unknown.length ? `<div class="errbox">Routes use areas that are not in the area list: ${esc([...new Set(unknown)].join(', '))}</div>` : ''}
   <div class="card"><h2>Rates and rules <span class="sub">in ${esc(t.currency || 'USD')} · net cost · profit groups add their markup</span></h2><div class="grid">${f('k_cur', 'Currency', t.currency || 'USD', 'text')}${f('k_pp', 'Service fee per person', t.markupPP)}${f('k_gday', 'National guide per day', t.guideDay)}${f('k_groom', 'Guide room per night', t.guideRoom)}${f('k_droom', 'Driver room per night (hotels that do not give one)', t.driverRoom)}${f('k_gmin', 'Guide required from guests', t.guideMin || 10)}${f('k_min', 'Minimum km on a leisure day', t.minKm || 100)}${f('k_warn', 'Warn when a drive is over km', t.warnKm || 180)}${f('k_start', 'Start and end area', t.startArea || 'Airport', 'text')}${f('k_langs', 'Guide languages (comma)', t.guideLangs, 'text')}</div></div>
@@ -423,10 +426,11 @@ export function publicView(hash) {
 
 /* ---------- actions ---------- */
 export const STUDIO_A = {
+  kitCountry(id) { UI.kitCountry = id; UI.kit = null; redraw(); },
   async saveKit(_, btn) {
     const v = id => $('#' + id)?.value ?? '';
     const t = { currency: v('k_cur').trim() || 'USD', markupPP: num(v('k_pp')), guideDay: num(v('k_gday')), guideRoom: num(v('k_groom')), driverRoom: num(v('k_droom')), guideMin: num(v('k_gmin')) || 10, minKm: num(v('k_min')) || 100, warnKm: num(v('k_warn')) || 180, startArea: v('k_start').trim() || 'Airport', endArea: v('k_start').trim() || 'Airport', guideLangs: v('k_langs'), areasText: v('k_areas'), kmText: v('k_km'), stopsText: v('k_stops'), chargesText: v('k_charges'), toursText: v('k_tours'), tiersText: v('k_tiers'), speedE: num(v('k_spE')) || 70, speedL: num(v('k_spL')) || 50, speedH: num(v('k_spH')) || 30, vehiclesText: v('k_veh'), routesText: v('k_routes'), updatedAt: new Date().toISOString() };
-    btn.disabled = true; try { await setDoc(doc(db, 'settings', 'srilanka'), t); UI.kit = t; toast('Saved. Publish portal prices to update agents.'); } catch (e) { toast('Could not save: ' + (e.code || '')); } btn.disabled = false; redraw(); },
+    btn.disabled = true; const kc = UI.kitCountry || 'Sri Lanka'; t.country = kc; try { await setDoc(doc(db, 'settings', kitDocId(kc)), t); UI.kit = t; UI.kitFor = kc; toast('Saved. Publish portal prices to update agents.'); } catch (e) { toast('Could not save: ' + (e.code || '')); } btn.disabled = false; redraw(); },
   audAgent(id) { const r = UI.edit?.rec; if (!r) return; const a = new Set(r.audAgents || []); a.has(id) ? a.delete(id) : a.add(id); r.audAgents = [...a]; UI.edit.dirty = true; redraw(); },
   async doRegister(_, btn) {
     const f = $('#regForm'); const d = Object.fromEntries(new FormData(f)); const err = $('#regErr');
