@@ -50,8 +50,8 @@ async function cityList(el) { const cc = countryNear(el); if (!cc) return; const
     document.body.appendChild(dl); } catch (e) { } }
 const PHONE_SEL = 'input[type="tel"], input[data-f="phone"], input[data-f="mobile"], input[data-f="mobile2"], input[data-f="landline"], input[data-f="whatsapp"], input[name="phone"], input[data-path$=".phone"], input[data-path$=".whatsapp"]';
 let LPN = null; const lpn = async () => LPN || (LPN = await import('libphonenumber-js/max'));
-async function phoneFocus(el) { if (el.value.trim()) return; const cc = countryNear(el); if (!cc) return; try { const { getCountryCallingCode } = await lpn(); el.value = '+' + getCountryCallingCode(cc) + ' '; } catch (e) { } }
-async function phoneCheck(el) { const v = el.value.trim(); const msg = el.parentElement.querySelector('.phmsg'); const say = t => { let m = msg; if (!m) { m = document.createElement('div'); m.className = 'phmsg'; el.insertAdjacentElement('afterend', m); } m.textContent = t; };
+async function phoneFocus(el) { if (el.value.trim() || el.dataset.ccdone || el.classList.contains('phnum')) return; const cc = countryNear(el); if (!cc) return; try { const { getCountryCallingCode } = await lpn(); el.value = '+' + getCountryCallingCode(cc) + ' '; } catch (e) { } }
+async function phoneCheck(el) { if (el.classList.contains('phnum')) { await new Promise(r => setTimeout(r, 0)); const real = el.parentElement?.querySelector('[data-ccdone]'); if (!real) return; el = real; } const host = el.closest('.phwrap') || el; const v = el.value.trim(); const msg = host.parentElement.querySelector('.phmsg'); const say = t => { let m = msg; if (!m) { m = document.createElement('div'); m.className = 'phmsg'; host.insertAdjacentElement('afterend', m); } m.textContent = t; };
   el.classList.remove('ph-bad'); if (msg) msg.textContent = '';
   if (!v || /^\+\d{1,4}$/.test(v)) { if (/^\+\d{1,4}$/.test(v)) el.value = ''; return; }
   try { const { parsePhoneNumberFromString } = await lpn(); const cc = countryNear(el); const p = parsePhoneNumberFromString(v, cc || undefined);
@@ -79,11 +79,18 @@ function datePair(el) {
 const CC = [['AE', '971'], ['SA', '966'], ['KW', '965'], ['QA', '974'], ['BH', '973'], ['OM', '968'], ['JO', '962'], ['LB', '961'], ['IQ', '964'], ['SY', '963'], ['PS', '970'], ['YE', '967'], ['EG', '20'], ['MA', '212'], ['DZ', '213'], ['TN', '216'], ['LY', '218'], ['SD', '249'], ['LK', '94'], ['ID', '62'], ['MV', '960'], ['TH', '66'], ['MY', '60'], ['SG', '65'], ['PH', '63'], ['IN', '91'], ['PK', '92'], ['BD', '880'], ['NP', '977'], ['AF', '93'], ['IR', '98'], ['TR', '90'], ['CN', '86'], ['JP', '81'], ['KR', '82'], ['AU', '61'], ['GB', '44'], ['DE', '49'], ['FR', '33'], ['IT', '39'], ['ES', '34'], ['NL', '31'], ['CH', '41'], ['RU', '7'], ['US', '1']];
 const flagOf = cc => String.fromCodePoint(...[...cc].map(c => 127397 + c.charCodeAt(0)));
 const ccOf = v => { const d = String(v || '').replace(/[^\d+]/g, ''); if (!d.startsWith('+')) return ''; const n = d.slice(1); return CC.map(x => x[1]).filter(c => n.startsWith(c)).sort((a, b) => b.length - a.length)[0] || ''; };
-function phoneFlag(el) { if (el.dataset.ccdone || el.closest('.phwrap')) return; el.dataset.ccdone = '1'; const w = document.createElement('span'); w.className = 'phwrap'; el.parentNode.insertBefore(w, el); const sel = document.createElement('select'); sel.className = 'ccsel'; sel.setAttribute('aria-label', 'Country code');
-  sel.innerHTML = '<option value="">🌐</option>' + CC.map(([c, n]) => `<option value="${n}" data-cc="${c}">${flagOf(c)} +${n}</option>`).join(''); w.append(sel, el);
-  const sync = () => { const c = ccOf(el.value); const opt = [...sel.options].find(o => o.value === c && (c !== '1' || o.dataset.cc === 'US') && (c !== '7' || o.dataset.cc === 'RU')); sel.value = opt ? c : ''; };
-  sel.disabled = el.disabled || el.readOnly; sync(); el.addEventListener('input', sync);
-  sel.addEventListener('change', () => { const rest = String(el.value || '').replace(/^\s*\+\d*\s*/, (m) => { const c = ccOf(m.trim()); return c ? '' : m; }).replace(/^\+\d+\s*/, ''); const cur = ccOf(el.value); const body = cur ? el.value.trim().slice(el.value.trim().indexOf(cur) + cur.length).trim() : el.value.trim().replace(/^\+/, ''); el.value = sel.value ? `+${sel.value} ${body}` : body; el.dispatchEvent(new Event('input', { bubbles: true })); el.dispatchEvent(new Event('change', { bubbles: true })); el.focus(); }); }
+function phoneFlag(el) { if (el.dataset.ccdone || el.closest('.phwrap') || el.classList.contains('phnum')) return; el.dataset.ccdone = '1';
+  // the real field stays (hidden) and keeps the full number "+971 50 123 4567"; people see the flag + code once and type only the number
+  const w = document.createElement('span'); w.className = 'phwrap'; el.parentNode.insertBefore(w, el);
+  const sel = document.createElement('select'); sel.className = 'ccsel'; sel.setAttribute('aria-label', 'Country code');
+  sel.innerHTML = '<option value="">🌐 Code</option>' + CC.map(([c, n]) => `<option value="${n}" data-cc="${c}">${flagOf(c)} +${n}</option>`).join('');
+  const num = document.createElement('input'); num.type = 'tel'; num.className = 'phnum'; num.inputMode = 'tel'; num.placeholder = 'Phone number'; num.setAttribute('aria-label', 'Phone number'); num.disabled = el.disabled; num.readOnly = el.readOnly; sel.disabled = el.disabled || el.readOnly;
+  w.append(sel, num, el); el.style.display = 'none'; el.tabIndex = -1;
+  const split = () => { const v = String(el.value || '').trim(); const c = ccOf(v); sel.value = c && [...sel.options].some(o => o.value === c) ? c : ''; num.value = c ? v.replace(/^\+\s*/, '').slice(c.length).trim() : v; };
+  split(); if (!sel.value && !num.value) { const near = countryNear(el); const hit = near && CC.find(x => x[0] === near); sel.value = hit ? hit[1] : '971'; }
+  const push = () => { const n = num.value.trim().replace(/^\+?0*/, m => (m.startsWith('+') ? '' : '')); const body = num.value.trim().startsWith('+') ? num.value.trim() : (sel.value ? `+${sel.value} ${num.value.trim().replace(/^0+/, '')}` : num.value.trim()); el.value = num.value.trim() ? body : ''; el.dispatchEvent(new Event('input', { bubbles: true })); el.dispatchEvent(new Event('change', { bubbles: true })); };
+  num.addEventListener('change', push); sel.addEventListener('change', () => { if (num.value.trim()) push(); });
+  num.addEventListener('input', () => { const v = num.value.trim(); if (v.startsWith('+')) { const c = ccOf(v); if (c) { sel.value = c; num.value = v.slice(1 + c.length).trim(); } } }); }
 export function initPhoneFlags() { const run = () => document.querySelectorAll(PHONE_SEL).forEach(phoneFlag); run(); new MutationObserver(run).observe(document.body, { childList: true, subtree: true }); }
 export function initPickers() {
   initPhoneFlags();
