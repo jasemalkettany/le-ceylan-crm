@@ -153,7 +153,24 @@ function pullConf(b) {
   for (const k of SECS4) (b[k] || []).forEach((it, i) => { const c = x[k]?.[i]?.conf; if (c && !it.conf) it.conf = c; });
 }
 const bookingEdit = EDIT.booking;
-EDIT.booking = b => { pullConf(b); const h = bookingEdit(b); const k = '<div class="row"><button class="btn p"'; const card = linkCard(b); return (card && h.includes(k) ? h.replace(k, card + k) : h + card) + emailLog(b); };
+/* history: when the booking was created and sent to the local company, every time their team opened it, emails to suppliers and confirmations */
+function noteSeen(b) { const op = b.opCompany; if (!b.id || !op || !S.me || S.me.role === 'agent') return; const mine = S.me.companies || []; if (!mine.includes(op) || mine.includes(b.company)) return;
+  const k = 'seen_' + b.id; if (UI[k]) return; UI[k] = 1; const e = { at: new Date().toISOString(), by: S.me.name || S.me.email || '', company: op };
+  const list = [...(b.seen || []), e]; updateDoc(doc(db, 'bookings', b.id), { seen: list }).then(() => { b.seen = list; }).catch(() => { }); }
+function historyCard(b) { const ev = []; const t = x => (x || '').slice(0, 16).replace('T', ' ');
+  if (b.createdAt) ev.push([b.createdAt, `Booking created${b.opCompany ? ' and sent to ' + coById(b.opCompany).name : ''}`, userName(b.createdBy) || '']);
+  (b.seen || []).forEach((e, i) => ev.push([e.at, `Received by ${coById(e.company).name || 'the local company'}${i ? ' (opened again)' : ''}`, e.by]));
+  (b.ack || []).forEach(e => ev.push([e.at, `Receipt confirmed by ${coById(e.company).name || 'the local company'}`, e.by]));
+  (b.emails || []).forEach(e => ev.push([e.at, `Email to ${e.supName || e.to}: ${e.subject || ''}`, e.by]));
+  ['hotels', 'transport', 'activities', 'misc'].forEach(k => (b[k] || []).forEach(l => { if (l.conf && l.confAt) ev.push([l.confAt, `Confirmed: ${l.name || l.desc || l.service || k} · conf. ${l.conf}${l.confBy ? ' · by ' + l.confBy : ''}`, l.bookedBy || '']); }));
+  (b.history || []).forEach(e => ev.push([e.at, e.text, e.by]));
+  if (!ev.length) return ''; ev.sort((x, y) => String(y[0]).localeCompare(String(x[0])));
+  const opened = (b.seen || []).length;
+  return `<div class="card"><h2>History <span class="sub">${b.opCompany ? `${opened ? `opened ${opened}× by ${esc(coById(b.opCompany).name || '')}` : `not opened yet by ${esc(coById(b.opCompany).name || '')}`}${(b.ack || []).length ? ' · receipt confirmed' : ''}` : ''}</span></h2>
+  ${b.opCompany && (S.me?.companies || []).includes(b.opCompany) && !(S.me?.companies || []).includes(b.company) && !(b.ack || []).length ? '<button class="btn p s" data-act="bkAck" style="margin-bottom:8px">Confirm we received this booking</button>' : ''}
+  ${table(['When', 'What', 'Who'], ev.map(([at, w, by]) => `<tr><td class="note" style="white-space:nowrap">${esc(t(at))}</td><td>${esc(w)}</td><td>${esc(by || '')}</td></tr>`))}</div>`; }
+const sentChip = (b, k, idx) => { const l = (b.emails || []).filter(e => e.sec === k && +e.idx === +idx); return l.length ? `<span class="tag" title="${esc(l.map(e => (e.at || '').slice(0, 16).replace('T', ' ') + ' · ' + (e.by || '')).join('\n'))}">Sent ${l.length}×</span>` : ''; };
+EDIT.booking = b => { pullConf(b); noteSeen(b); let h = bookingEdit(b); h = h.replace(/(<button class="btn s" data-act="mailSup" data-k="(\w+)" data-id="(\d+)">Email<\/button>)/g, (m, btn, k, idx) => btn + sentChip(b, k, idx)); const k = '<div class="row"><button class="btn p"'; const card = linkCard(b); return (card && h.includes(k) ? h.replace(k, card + k) : h + card) + historyCard(b) + emailLog(b); };
 
 /* ---------- agent portal: hotel search and tours ---------- */
 const hs = () => (UI.hs = UI.hs || { dest: '', city: '', cin: '', cout: '', rooms: 1, name: '', stars: '', max: '', sort: 'price', open: {} });
@@ -254,6 +271,7 @@ export const MORE_A = {
     try { await setDoc(doc(db, 'settings', 'main'), { portal: { ...portal(), headline: v('ps_head'), welcome: v('ps_text'), banner, whatsapp: v('ps_wa'), email: v('ps_email'), instagram: v('ps_ig'), facebook: v('ps_fb'), linkedin: v('ps_li'), tiktok: v('ps_tt'), payments: ($('#ps_pay')?.value || '').trim(), videos: ($('#ps_vid')?.value || '').split('\n').map(l => l.split('|').map(x => x.trim())).filter(c => c[0] && c[2]).map(([lang, title, url]) => ({ lang, title, url })), visa: ($('#ps_visa')?.value || '').split('\n').map(l => l.split('|').map(x => x.trim())).filter(c => c[0]).map(([country, fee, currency, docs, requirements]) => ({ country, fee: num(fee), currency: currency || 'USD', docs: docs || '', requirements: requirements || '' })), currency: v('ps_cur') || 'USD' }, tiers: t }, { merge: true }); toast('Saved. Publish prices to update what agents see.'); } catch (e) { toast('Could not save: ' + (e.code || '')); }
   },
   publishPortal(_, btn) { publishPortal(btn); },
+  async bkAck() { const b = UI.edit?.rec; if (!b?.id) return; const e = { at: new Date().toISOString(), by: S.me?.name || S.me?.email || '', company: b.opCompany }; const list = [...(b.ack || []), e]; try { await updateDoc(doc(db, 'bookings', b.id), { ack: list }); b.ack = list; toast('Receipt confirmed'); rerender(); } catch (x) { toast('Could not save: ' + (x.code || x.message)); } },
   mailSup(idx, el) {
     const b = UI.edit?.rec; if (!b) return; if (!b.id) { toast('Save the booking first'); return; }
     const d = mailDraft(b, el.dataset.k, idx); UI.mail = { ...d, k: el.dataset.k, idx };
