@@ -310,10 +310,10 @@ const wrap = h => `<div style="${F}">${h}</div>`;
 /* a document as a real PDF file (for email attachments), A4 with 12 mm margins */
 export async function docPdf(d) {
   const mod = await import('html2pdf.js'); const h2p = mod.default || mod;
-  const box = document.createElement('div'); box.style.cssText = 'position:fixed;left:-10000px;top:0;width:186mm;background:#fff'; box.innerHTML = d.html; document.body.appendChild(box);
+  const box = document.createElement('div'); box.style.cssText = 'position:absolute;left:0;top:0;width:186mm;background:#fff;z-index:-1;pointer-events:none'; const sy = scrollY; scrollTo(0, 0); box.innerHTML = d.html; document.body.appendChild(box);
   try { await hydratePhotos(box); await Promise.all([...box.querySelectorAll('img')].map(i => i.complete ? 0 : new Promise(r => { i.onload = i.onerror = r; })));
     return await h2p().set({ margin: 12, image: { type: 'jpeg', quality: 0.95 }, html2canvas: { scale: 2, useCORS: true, backgroundColor: '#ffffff' }, jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' }, pagebreak: { mode: ['css', 'legacy'], avoid: ['tr', 'table', '[style*="page-break-inside:avoid"]'] } }).from(box).outputPdf('blob');
-  } finally { box.remove(); } }
+  } finally { box.remove(); scrollTo(0, sy); } }
 export function buildDoc(kind, r) {
   const T = { itinPrice: 'Itinerary with price & logo', itinPlain: 'Itinerary without price & logo', itinBrochure: 'Itinerary brochure', itinPriceAr: 'Itinerary in Arabic, with price & logo', itinPlainAr: 'Itinerary in Arabic, without price & logo', itinBrochureAr: 'Itinerary brochure in Arabic', quotePrice: 'Quotation', quoteNoPrice: 'Tour proposal', proforma: 'Proforma invoice', tax: 'Tax invoice', icinv: 'Intercompany invoice', confirm: 'Confirmation voucher', hotelv: 'Hotel vouchers', paging: 'Airport paging sign', driverlog: 'Driver log sheet' };
   let h = '';
