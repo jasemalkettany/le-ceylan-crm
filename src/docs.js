@@ -9,7 +9,12 @@ import { db as fdb, doc as fdoc, setDoc as fset } from './fb.js';
 const ABS = p => { try { return new URL(p, location.href).href; } catch (e) { return p; } };
 const isCv = co => /curative/i.test((co.group || '') + ' ' + (co.name || ''));
 /* default cover photos per destination (free Unsplash licence); Settings can replace them */
-const COVERS = { 'Sri Lanka': 'https://images.unsplash.com/photo-1627895457805-c7bf42cb9873?fm=jpg&q=70&w=1600&auto=format&fit=crop' };
+const UNS = id => `https://images.unsplash.com/${id}?fm=jpg&q=70&w=1600&auto=format&fit=crop`;
+const SL_COVERS = [[/sigiriya|dambulla|habarana|polonnaruwa|anuradhapura/i, 'photo-1627895457805-c7bf42cb9873'], [/\bella\b|haputale|bandarawela/i, 'photo-1566296314736-6eaac1ca0cb9'], [/nuwara eliya|hatton|kitulgala|kithulgala/i, 'photo-1559038300-07cb5d6c3d27'], [/kandy/i, 'photo-1665849050430-5e8c16bacf7e'], [/galle|bentota|mirissa|hikkaduwa|weligama|unawatuna|tangalle|koggala|ahungalla|kalutara|beruwala/i, 'photo-1783125561402-394c07ffff95']];
+/* the cover photo follows the places on the tour; Colombo / city tours get the Lotus Tower */
+function coverFor(r, ctry) { const own = (cfg().covers || {})[ctry]; if (own) return own;
+  if (ctry !== 'Sri Lanka') return ''; const pl = [...(r.route || []).flatMap(x => [x.from, x.to]), ...(r.program || []).map(d => d.overnight), ...(r.hotels || []).map(h => h.area || '')].join(' ');
+  const hit = SL_COVERS.find(([re]) => re.test(pl)); return UNS(hit ? hit[1] : 'photo-1763757699909-f212d60d5050'); }
 export function brand(co) {
   const cv = isCv(co);
   return { cv, color: co.color || (cv ? '#4F7942' : '#3F7BAB'), soft: cv ? '#EEF3EA' : '#EDF3F8', logo: co.logo || ABS(cv ? 'brand/cv-logo.png' : 'brand/lc-logo.png'),
@@ -182,7 +187,7 @@ function itinDoc(r, priced, brochure, lang = 'en') {
   const sec = title => `<div style="margin:22px 0 8px;page-break-after:avoid;break-after:avoid;padding-bottom:5px;border-bottom:2px solid ${C};font-size:${AR ? 18 : 16}px;font-weight:700;color:${C}">${title}</div>`;
   let h = `<div dir="${AR ? 'rtl' : 'ltr'}" style="${BODY};color:#1F2A37">`;
   // cover page: a destination photo, our logo on it, and "<Destination> Offer" in the corner
-  { const ctry0 = (r.destinations || [])[0] || r.destination || ''; const cov = (cfg().covers || {})[ctry0] || COVERS[ctry0];
+  { const ctry0 = (r.destinations || [])[0] || r.destination || ''; const cov = coverFor(r, ctry0);
     if (priced && !brochure && cov) { const isCv = brand(coById(r.company)).cv; const lg = ABS(isCv ? 'brand/cv-logo-white.png' : 'brand/lc-logo-white.png');
       const bg = /^https?:/.test(cov) ? `<img src="${esc(cov)}" alt="" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover">` : photoTag(cov, 'position:absolute;inset:0;width:100%;height:100%;object-fit:cover');
       h += `<div style="position:relative;height:268mm;border-radius:6px;overflow:hidden;background:#0F4C5C;page-break-after:always;break-after:page;margin-bottom:12px">${bg}
