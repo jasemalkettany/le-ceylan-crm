@@ -91,6 +91,12 @@ function phoneFlag(el) { if (el.dataset.ccdone || el.closest('.phwrap') || el.cl
   const push = () => { const n = num.value.trim().replace(/^\+?0*/, m => (m.startsWith('+') ? '' : '')); const body = num.value.trim().startsWith('+') ? num.value.trim() : (sel.value ? `+${sel.value} ${num.value.trim().replace(/^0+/, '')}` : num.value.trim()); el.value = num.value.trim() ? body : ''; el.dispatchEvent(new Event('input', { bubbles: true })); el.dispatchEvent(new Event('change', { bubbles: true })); };
   num.addEventListener('change', push); sel.addEventListener('change', () => { if (num.value.trim()) push(); });
   num.addEventListener('input', () => { const v = num.value.trim(); if (v.startsWith('+')) { const c = ccOf(v); if (c) { sel.value = c; num.value = v.slice(1 + c.length).trim(); } } }); }
+// choosing a country puts its dialling code on the empty phone fields next to it
+async function countryToPhones(el) { if (/nationality/i.test(el.dataset.f || el.name || el.dataset.path || '')) return; const cc = countryCode(el.value).toUpperCase(); if (!cc) return; let dial = (CC.find(x => x[0] === cc) || [])[1];
+  if (!dial) { try { const { getCountryCallingCode } = await lpn(); dial = String(getCountryCallingCode(cc)); } catch (e) { return; } }
+  scopeOf(el).querySelectorAll('.phwrap').forEach(w => { const sel = w.querySelector('.ccsel'), num = w.querySelector('.phnum'); if (!sel || !num || num.value.trim()) return;
+    if (![...sel.options].some(o => o.value === dial)) { const o = document.createElement('option'); o.value = dial; o.textContent = `${flagOf(cc)} +${dial}`; sel.appendChild(o); } sel.value = dial; }); }
+document.addEventListener('change', e => { const el = e.target; if (el?.matches?.(SEL)) countryToPhones(el); });
 export function initPhoneFlags() { const run = () => document.querySelectorAll(PHONE_SEL).forEach(phoneFlag); run(); new MutationObserver(run).observe(document.body, { childList: true, subtree: true }); }
 export function initPickers() {
   initPhoneFlags();
