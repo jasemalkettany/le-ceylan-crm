@@ -5,7 +5,8 @@
 // 2. "Costing summary": one simple screen with cost, selling price and profit, easy to screenshot and approve.
 import { S, UI, esc, num, fmt, fx, coById, curCo, totals, flatLines, openModal, closeModal, save, toast, CURS, cfg } from './core.js';
 import { EDIT, isOldImport } from './staff.js';
-import { asHandler } from './docs.js';
+import { asHandler, receiptDoc, showDoc } from './docs.js';
+import { savePortalCopy, today } from './core.js';
 import { COUNTRIES } from './countries.js';
 const NATS = String(COUNTRIES).split('|').map(x => x.split(':')[1]).filter(Boolean);
 
@@ -14,6 +15,8 @@ const viewOnly = b => { const h = handlerOf(b); return !!h && curCo() !== h; };
 
 { const prev = EDIT.booking; if (prev) EDIT.booking = b => {
   let h = prev(b);
+  { const bal = totals(b).sell - (b.payments || []).reduce((x, p) => x + num(p.amount), 0) - (b.credits || []).reduce((x, c) => x + num(c.amount), 0);
+    h = h.replace('<button class="btn s" data-act="addItem" data-k="payments">+ Add payment</button>', `<button class="btn s p" data-act="bkPaid">✓ Mark as paid</button> <button class="btn s" data-act="addItem" data-k="payments">+ Add payment</button> <span class="note">${bal > 0.005 ? 'Balance ' + esc(fmt(bal, b.currency)) : '<b style="color:#1E7F4F">Invoice fully paid</b>'}</span>`); }
   const sumBtn = `<button class="btn" data-act="costSummary">📋 Costing summary</button>`;
   if (viewOnly(b)) {
     const hn = coById(handlerOf(b)).name || 'the operating company';
@@ -69,6 +72,22 @@ function summaryHtml(b0) {
 const fname = b => 'Costing - ' + String(b.no || 'quote').replace(/[\\/]/g, '-') + (b.lead ? ' - ' + b.lead : '');
 const dl = (blob, name) => { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 2000); };
 export const BV_A = {
+  bkPaid() { const b = UI.edit?.rec; if (!b) return; const bal = Math.round((totals(b).sell - (b.payments || []).reduce((x, p) => x + num(p.amount), 0) - (b.credits || []).reduce((x, c) => x + num(c.amount), 0)) * 100) / 100;
+    if (bal <= 0.005) return toast('This invoice is already fully paid.');
+    openModal('Mark as paid', `<p>Invoice <b>${esc(b.invoiceNo || b.no)}</b> · balance <b>${esc(fmt(bal, b.currency))}</b></p>
+      <div style="display:grid;gap:10px"><label class="row" style="gap:8px"><input type="radio" name="pdk" value="full" checked onchange="document.getElementById('pdAmtW').style.display='none'"> Fully paid (${esc(fmt(bal, b.currency))})</label>
+      <label class="row" style="gap:8px"><input type="radio" name="pdk" value="part" onchange="document.getElementById('pdAmtW').style.display='block'"> Partially paid</label>
+      <label id="pdAmtW" style="display:none">Amount received (${esc(b.currency)})<input id="pdAmt" type="number" step="any" max="${bal}"></label>
+      <div class="grid"><label>Date<input id="pdDate" type="date" value="${today()}"></label><label>Method<select id="pdMethod">${['Bank transfer', 'Cash', 'Card', 'Cheque', 'Payment link'].map(m => `<option>${m}</option>`).join('')}</select></label></div>
+      <label>Reference<input id="pdRef" placeholder="Bank ref, cheque no., link ID…"></label></div>`, `<button class="btn p" data-act="bkPaidGo">Save and issue receipt</button>`); },
+  async bkPaidGo() { const b = UI.edit?.rec; if (!b) return; const bal = Math.round((totals(b).sell - (b.payments || []).reduce((x, p) => x + num(p.amount), 0) - (b.credits || []).reduce((x, c) => x + num(c.amount), 0)) * 100) / 100;
+    const full = document.querySelector('input[name="pdk"]:checked')?.value !== 'part'; const amt = full ? bal : num(document.getElementById('pdAmt').value);
+    if (!(amt > 0)) return toast('Enter the amount received.'); if (amt > bal + 0.005) return toast('That is more than the balance of ' + fmt(bal, b.currency) + '.');
+    (b.payments = b.payments || []).push({ date: document.getElementById('pdDate').value || today(), amount: amt, method: document.getElementById('pdMethod').value, ref: document.getElementById('pdRef').value.trim() });
+    const i = b.payments.length - 1; const d = receiptDoc(b, i); if (d) b.payments[i].receiptNo = d.fn;
+    if (bal - amt <= 0.005) b.paidAt = b.payments[i].date;
+    const id = await save('bookings', b); if (!id) return; await savePortalCopy(b).catch(() => { }); if (UI.edit) UI.edit.dirty = false;
+    closeModal(); toast(bal - amt <= 0.005 ? 'Invoice closed – fully paid' : 'Part payment saved'); window.LC?.render(); if (d) showDoc(receiptDoc(b, i)); },
   qAgentNew(name) { const cos = (cfg().companies || []).filter(c => !/sri lanka|bali/i.test(c.name || '') || /curative/i.test(c.name || '')); const f = (k, l, t = 'text', v = '', ex = '') => `<label>${l}<input id="na_${k}" type="${t}" value="${esc(v)}" ${ex}></label>`;
     openModal('New agent', `<div class="grid">${f('name', 'Agency name', 'text', name)}${f('contact', 'Contact person')}${f('email', 'Email', 'email')}${f('phone', 'Phone / WhatsApp', 'tel')}${f('country', 'Country', 'text', '', 'data-country')}<label>Billing currency<select id="na_currency">${CURS.map(c => `<option ${c === 'AED' ? 'selected' : ''}>${c}</option>`).join('')}</select></label><label>Billed by<select id="na_company">${cos.map(c => `<option value="${esc(c.id)}" ${c.id === (UI.edit?.rec?.company || curCo()) ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}</select></label></div><p class="note">Saved to Travel Agents & Customers. Add the rest of the details there later.</p>`, `<button class="btn" data-act="closeModal">Cancel</button><button class="btn p" data-act="qAgentSave">Save & use</button>`); },
   async qAgentSave() { const g = k => (document.getElementById('na_' + k)?.value || '').trim(); if (!g('name')) { toast('Add the agency name'); return; }
