@@ -7,7 +7,7 @@ const logoOf = co => co?.logo ? ABS(co.logo) : /curative/i.test(co?.name || '') 
 
 /* the signature as email HTML (tables and inline styles, so every mail program shows it the same) */
 export function sigHtml(sg, opt = {}) {
-  if (!sg) return ''; const co = coById(sg.co) || (cfg().companies || [])[0] || {}; const c = '#111827'; // plain: no colours const f = `${sg.font || 'Arial'},Arial,sans-serif`;
+  if (!sg) return ''; const co = coById(sg.co) || (cfg().companies || [])[0] || {}; const c = '#111827'; const f = `${sg.font || 'Arial'},Arial,sans-serif`;
   const photo = ''; // signatures are text only: no photo, no logo image
   const line = (k, v, href) => v ? `<div style="font-size:12px;color:#4B5563;line-height:1.6">${k}: ${href ? `<a href="${esc(href)}" style="color:#4B5563;text-decoration:none">${esc(v)}</a>` : esc(v)}</div>` : '';
   return `<table cellpadding="0" cellspacing="0" border="0" style="font-family:${f};border-collapse:collapse;margin-top:14px"><tr>
