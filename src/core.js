@@ -228,7 +228,7 @@ export function payLinks(co, b, amount, cur) { co = co || {}; const out = []; co
 let coNamesDone = false;
 export async function coNames() { if (coNamesDone || !S.settings || S.settings.coNamesV2 || !['admin', 'manager'].includes(S.me?.role)) return; coNamesDone = true;
   const cos = JSON.parse(JSON.stringify(S.settings.companies || [])); const set = (c, name, country, group) => { c.name = name; c.legalName = name; if (!c.country) c.country = country; if (group && !c.group) c.group = group; };
-  cos.forEach(c => { const n = String(c.name || ''); if (/curative/i.test(n)) set(c, 'Curative Wellness & Vacations (PVT) LTD', 'Sri Lanka', 'Curative'); else if (/bali|indonesia/i.test(n)) set(c, 'PT LECEYLAN DESTINATION BALI', 'Indonesia'); else if (/sri lanka/i.test(n)) set(c, 'Le Ceylan Destinations (PVT) LTD', 'Sri Lanka'); else if (/uae|llc|emirates/i.test(n)) set(c, 'LE Ceylan LLC', 'UAE'); });
+  cos.forEach(c => { const n = String(c.name || ''); if (/curative/i.test(n)) set(c, 'Curative Wellness & Vacations (PVT) LTD', 'Sri Lanka', 'Curative'); else if (/bali|indonesia/i.test(n)) set(c, 'PT LECEYLAN DESTINATION BALI', 'Indonesia'); else if (/sri lanka/i.test(n)) set(c, 'Le Ceylan Destinations (PVT) LTD', 'Sri Lanka'); else if (/uae|llc|emirates/i.test(n)) set(c, 'Le Ceylan LLC', 'UAE'); });
   try { await setDoc(doc(db, 'settings', 'main'), { companies: cos, coNamesV2: true }, { merge: true }); } catch (e) { coNamesDone = false; } }
 export async function savePortalCopy(b) {
   if (!b.id) return;
