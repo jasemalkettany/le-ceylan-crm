@@ -14,7 +14,7 @@ const paxOf = r => num(r.adults) + num(r.children);
 V.dashboard = { title: 'Dashboard', render() {
   const qs = S.quotes.filter(inCo), bk = S.bookings.filter(inCo);
   const t = today();
-  const live = bk.filter(b => b.status !== 'Cancelled' && !b.hideDash);
+  const live = bk.filter(b => b.status !== 'Cancelled' && !b.hideDash && (b.status === 'Cancellation requested' || (b.departure || b.arrival || '9') >= t));
   const awaiting = live.filter(b => (b.status || 'Under process') === 'Under process');
   const confirmed = live.filter(b => b.status === 'Confirmed');
   const onTour = live.filter(b => b.arrival && b.arrival <= t && (b.departure || b.arrival) >= t);
@@ -53,10 +53,12 @@ V.quotes = { title: 'Quotations', render() {
   <div class="card"><div class="row" style="margin-bottom:10px">${sel('qst', [['', 'All statuses'], 'Draft', 'Sent', 'Booked', 'Lost'], st, 'data-filter="qst" style="width:auto"')}</div>
   ${table(['Ref', 'Agent', 'Destinations', 'Travel dates', 'Pax', 'Selling ', 'Status', 'By'], r.map(q => `<tr class="click" data-go="quote/${esc(q.id)}"><td><b class="ref">${esc(q.no)}</b>${q.option ? ' <span class="note">' + esc(q.option) + '</span>' : ''}</td><td>${esc(agentName(q.agent))}</td><td>${esc(destOf(q)) || '—'}</td><td>${q.arrival ? esc(q.arrival) + ' → ' + esc(q.departure || '') : '—'}</td><td>${paxOf(q)}</td><td class="num">${esc(fmt(totals(q).sell, q.currency))}</td><td>${tagFor(q.status || 'Draft')}</td><td class="note">${esc(userName(q.createdBy))}</td></tr>`), 'No quotations yet.')}</div>`;
 } };
+const isPast = b => (b.departure || b.arrival || '9') < today() && b.status !== 'Cancellation requested';
+V.pastbookings = { title: 'Past bookings', render() { UI.pastMode = true; try { return V.bookings.render(); } finally { UI.pastMode = false; } } };
 V.bookings = { title: 'Bookings', render() {
-  const st = UI.filter.bst || '';
-  const r = S.bookings.filter(inCo).filter(qMatch).filter(b => !st || (b.status || 'Under process') === st).sort((a, b) => (a.arrival || '').localeCompare(b.arrival || ''));
-  return `<div class="pagehead"><div><h1>Bookings</h1><p class="lead">Confirm each section in order — hotels, then transport, then the rest — and the vouchers fill in as you go.</p></div></div>
+  const st = UI.filter.bst || '', past = !!UI.pastMode;
+  const r = S.bookings.filter(inCo).filter(qMatch).filter(b => past ? isPast(b) : !isPast(b)).filter(b => !st || (b.status || 'Under process') === st).sort((a, b) => past ? (b.departure || b.arrival || '').localeCompare(a.departure || a.arrival || '') : (a.arrival || '').localeCompare(b.arrival || ''));
+  return `<div class="pagehead"><div><h1>${past ? 'Past bookings' : 'Bookings'}</h1><p class="lead">${past ? 'Tours that are over. Payments, invoices and costs stay in Finance.' : 'Current and upcoming tours. Finished tours move to Past bookings.'}</p></div><a class="btn" href="#/${past ? 'bookings' : 'pastbookings'}">${past ? 'Current bookings' : 'Past bookings'}</a></div>
   <div class="card"><div class="row" style="margin-bottom:10px">${sel('bst', [['', 'All statuses'], 'Under process', 'Confirmed', 'On tour', 'Completed', 'Cancellation requested', 'Cancelled'], st, 'data-filter="bst" style="width:auto"')}</div>
   ${table(['Ref', 'Agent', 'Lead guest', 'Arrival', 'Pax', 'Selling ', 'Balance ', 'Status'], r.map(b => { const t = totals(b), rc = received(b) + (b.credits || []).reduce((s, c) => s + num(c.amount), 0); return `<tr class="click" data-go="booking/${esc(b.id)}"><td><b class="ref">${esc(b.no)}</b><div class="note">${esc(b.invoiceNo)}</div></td><td>${esc(bkAgent(b))}</td><td>${esc(b.lead)}</td><td>${esc(b.arrival)}</td><td>${paxOf(b)}</td><td class="num">${esc(fmt(t.sell, b.currency))}</td><td class="num">${esc(fmt(t.sell - rc, b.currency))}</td><td>${tagFor(b.status || 'Under process')}</td></tr>`; }), '<b>No bookings yet</b><br>Book a quotation from its pricing step and it lands here.')}</div>`;
 } };
