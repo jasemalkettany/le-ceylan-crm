@@ -33,7 +33,7 @@ export const AGENTBK_A = {
   },
   abkCx(id) {
     const b = S.bookings.find(x => x.id === id); if (!b) return;
-    openModal(`<h2>Request cancellation</h2><p><b>${esc(b.no)}</b> · ${esc(b.lead)} · ${esc(b.arrival)} – ${esc(b.departure)}</p><p class="note">Our team will check the hotel and supplier cancellation policy and reply with any charges before the booking is cancelled.</p><label class="note">Reason</label><textarea id="abkWhy" rows="4" style="width:100%" placeholder="Why is the booking being cancelled?"></textarea><div class="row" style="margin-top:12px"><button class="btn p" data-act="abkCxSend" data-id="${esc(id)}">Send request</button><button class="btn" data-act="closeModal">Close</button></div>`);
+    openModal('Request cancellation', `<p><b>${esc(b.no)}</b> · ${esc(b.lead)} · ${esc(b.arrival)} – ${esc(b.departure)}</p><p class="note">Our team will check the hotel and supplier cancellation policy and reply with any charges before the booking is cancelled.</p><label class="note">Reason</label><textarea id="abkWhy" rows="4" style="width:100%" placeholder="Why is the booking being cancelled?"></textarea>`, `<button class="btn p" data-act="abkCxSend" data-id="${esc(id)}">Send request</button>`);
   },
   async abkCxSend(id) {
     const b = S.bookings.find(x => x.id === id); if (!b) return; const why = $('#abkWhy').value.trim(); if (!why) return toast('Please write the reason.');
