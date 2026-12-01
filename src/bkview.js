@@ -3,7 +3,7 @@
 //    supplier side read-only: no hotel vouchers, chauffeur log, airport sign or supplier emails. It still sends the invoice
 //    and the client voucher, and can add notes for the client on the voucher.
 // 2. "Costing summary": one simple screen with cost, selling price and profit, easy to screenshot and approve.
-import { S, UI, esc, num, fmt, fx, coById, curCo, totals, flatLines, openModal } from './core.js';
+import { S, UI, esc, num, fmt, fx, coById, curCo, totals, flatLines, openModal, closeModal, save, toast, CURS, cfg } from './core.js';
 import { EDIT, isOldImport } from './staff.js';
 import { asHandler } from './docs.js';
 import { COUNTRIES } from './countries.js';
@@ -69,6 +69,11 @@ function summaryHtml(b0) {
 const fname = b => 'Costing - ' + String(b.no || 'quote').replace(/[\\/]/g, '-') + (b.lead ? ' - ' + b.lead : '');
 const dl = (blob, name) => { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 2000); };
 export const BV_A = {
+  qAgentNew(name) { const cos = (cfg().companies || []).filter(c => !/sri lanka|bali/i.test(c.name || '') || /curative/i.test(c.name || '')); const f = (k, l, t = 'text', v = '', ex = '') => `<label>${l}<input id="na_${k}" type="${t}" value="${esc(v)}" ${ex}></label>`;
+    openModal('New agent', `<div class="grid">${f('name', 'Agency name', 'text', name)}${f('contact', 'Contact person')}${f('email', 'Email', 'email')}${f('phone', 'Phone / WhatsApp', 'tel')}${f('country', 'Country', 'text', '', 'data-country')}<label>Billing currency<select id="na_currency">${CURS.map(c => `<option ${c === 'AED' ? 'selected' : ''}>${c}</option>`).join('')}</select></label><label>Billed by<select id="na_company">${cos.map(c => `<option value="${esc(c.id)}" ${c.id === (UI.edit?.rec?.company || curCo()) ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}</select></label></div><p class="note">Saved to Travel Agents & Customers. Add the rest of the details there later.</p>`, `<button class="btn" data-act="closeModal">Cancel</button><button class="btn p" data-act="qAgentSave">Save & use</button>`); },
+  async qAgentSave() { const g = k => (document.getElementById('na_' + k)?.value || '').trim(); if (!g('name')) { toast('Add the agency name'); return; }
+    const a = { name: g('name'), contact: g('contact'), email: g('email').toLowerCase(), phone: g('phone'), country: g('country'), currency: g('currency') || 'AED', company: g('company'), type: 'Travel Agent', tier: 'A' };
+    const id = await save('agents', a, { silent: true }); if (!id) return; closeModal(); const q = UI.edit?.rec; if (q) { q.agent = id; q.direct = false; if (!q.currency || !q.items?.length) q.currency = a.currency; UI.edit.unsaved = true; } toast('Agent added – remember to save the quotation'); window.LC?.render?.(); },
   costSummary() { const b = UI.edit?.rec; if (!b) return; openModal('Costing summary', `<div id="csBox" style="background:#fff;padding:10px">${summaryHtml(b)}</div>`, `<button class="btn" data-act="csPdf">⬇ Save as PDF</button><button class="btn p" data-act="csPic">⬇ Save as picture</button>`); },
   async csPdf(_, btn) { const b = UI.edit?.rec; if (!b) return; if (btn) btn.disabled = true;
     try { const { docPdf } = await import('./docs.js'); const blob = await docPdf({ html: summaryHtml(b).replace('min-width:min(720px,90vw)', 'width:100%') }); dl(blob, fname(b) + '.pdf'); } catch (e) { console.error(e); } if (btn) btn.disabled = false; },

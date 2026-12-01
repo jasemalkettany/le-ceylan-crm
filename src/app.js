@@ -279,7 +279,7 @@ document.addEventListener('change', e => {
   if (el.dataset.actChange === 'copyItin' && UI.edit?.rec) { const it = S.itineraries.find(x => x.id === el.value); if (it) { const r = UI.edit.rec; r.program = clone(it.program || []); if (!r.program.length && it.days) r.itinerary = it.days; if (it.inclusions) r.inclusions = it.inclusions; if (it.exclusions) r.exclusions = it.exclusions; markDirty(); render(); toast('Copied: ' + it.title); } return; }
   if (el.classList?.contains('sheetIn') && el.files[0]) { routeSheet(el.files[0], el.dataset.kind); return; }
   if (el.classList?.contains('qbIn') && el.files[0]) { readQB(el.files[0], el.dataset.kind); return; }
-  if (UI.edit?.kind === 'quote' && el.id === 'agentPick') { if (pickAgentFromText(UI.edit.rec, el.value)) { markDirty(); render(); } else toast('Pick the agent from the list'); return; }
+  if (UI.edit?.kind === 'quote' && el.id === 'agentPick') { if (/^\+ New agent/.test(el.value)) { A.qAgentNew(''); return; } if (pickAgentFromText(UI.edit.rec, el.value)) { markDirty(); render(); } else if (String(el.value || '').trim().length > 1) A.qAgentNew(el.value.trim()); else toast('Pick the agent from the list'); return; }
   if (!UI.edit || !el.closest('#main')) return;
   store(el); markDirty();
   if (UI.edit.kind === 'quote' && Array.isArray(UI.edit.rec.route)) { const pth = el.dataset.path || ''; if (pth === 'veh.guide') UI.edit.rec.veh.guide = el.value === '1'; if (costHook(UI.edit.rec, pth)) { render(); return; } }
