@@ -363,10 +363,12 @@ export function buildDoc(kind, r) {
 /* statement of account: opening balance, debit / credit / running balance with DR and CR */
 export function statement(agentId, from = '', to = '') {
   const a = S.agents.find(x => x.id === agentId) || (S.myAgent?.id === agentId ? S.myAgent : {}) || {};
-  const bk = S.bookings.filter(b => b.agent === agentId && b.status !== 'Cancelled' && inCo(b)); const ev = [];
+  const bk = S.bookings.filter(b => b.agent === agentId && inCo(b)); const ev = []; const CXL = { refundable: 'Refundable', nonref: 'Non refundable', partial: 'Partially refunded', nocharge: 'Cancelled with no charge' };
   bk.forEach(b => { if (b.invoiceNo) ev.push({ d: b.invoiceDate || b.arrival || '', v: b.invoiceNo, t: `Invoice · ${b.no} · ${b.lead || ''}`, dr: totals(b).sell, cr: 0, c: b.currency });
     (b.payments || []).forEach((p, i) => ev.push({ d: p.date || '', v: p.receiptNo || `RC-${b.invoiceNo || b.no}-${i + 1}`, t: `Payment received${p.method ? ' · ' + p.method : ''}${p.ref ? ' · ' + p.ref : ''}`, dr: 0, cr: num(p.amount), c: b.currency }));
-    (b.credits || []).forEach((c, i) => ev.push({ d: c.date || '', v: c.no || `CN-${b.invoiceNo || b.no}-${i + 1}`, t: `Credit note · ${c.reason || b.no}`, dr: 0, cr: num(c.amount), c: b.currency })); });
+    (b.credits || []).forEach((c, i) => ev.push({ d: c.date || '', v: c.no || `CN-${b.invoiceNo || b.no}-${i + 1}`, t: `Credit note · ${c.reason || b.no}`, dr: 0, cr: num(c.amount), c: b.currency }));
+    if (b.status === 'Cancelled') { const x = b.cancel || {}, sell = b.invoiceNo ? totals(b).sell : 0, charge = x.outcome === 'nonref' ? num(x.amount) : x.outcome === 'partial' ? Math.max(0, sell - num(x.amount)) : 0;
+      ev.push({ d: (x.decidedAt || x.at || '').slice(0, 10), v: 'CX-' + (b.invoiceNo || b.no), t: `Cancelled · ${b.no} · ${CXL[x.outcome] || 'Cancelled'}${x.outcome === 'nonref' ? ' · charge ' + money(num(x.amount)) : (x.outcome === 'partial' || x.outcome === 'refundable') && num(x.amount) ? ' · refund ' + money(num(x.amount)) : ''}`, dr: 0, cr: Math.max(0, sell - charge), c: b.currency }); } });
   ev.sort((x, y) => x.d.localeCompare(y.d)); const curs = [...new Set(ev.map(e => e.c))];
   const co = coById(curCo() || bk[0]?.company || cfg().companies[0]?.id), b = brand(co);
   const drcr = v => `${money(Math.abs(v))} ${v >= 0 ? 'DR' : 'CR'}`;

@@ -4,7 +4,7 @@
 //    and the client voucher, and can add notes for the client on the voucher.
 // 2. "Costing summary": one simple screen with cost, selling price and profit, easy to screenshot and approve.
 import { S, UI, esc, num, fmt, fx, coById, curCo, totals, flatLines, openModal } from './core.js';
-import { EDIT } from './staff.js';
+import { EDIT, isOldImport } from './staff.js';
 import { asHandler } from './docs.js';
 import { COUNTRIES } from './countries.js';
 const NATS = String(COUNTRIES).split('|').map(x => x.split(':')[1]).filter(Boolean);
@@ -35,6 +35,7 @@ const viewOnly = b => { const h = handlerOf(b); return !!h && curCo() !== h; };
   const who = b.direct ? 'client' : 'agent';
   h = h.replace(/<div class="row" style="margin:-4px 0 10px;gap:8px">[\s\S]*?<\/div>/, `<div class="row" style="margin:-4px 0 10px;gap:8px"><button class="btn s p" data-act="emailDoc" data-id="confinv">✉ Email confirmation & invoice to ${who}</button><button class="btn s" data-act="emailDoc" data-id="tax">✉ Invoice only</button><button class="btn s" data-act="emailDoc" data-id="vouchers">✉ Confirmation only</button></div>`);
   if (b.direct) h = h.replace(/(<label[^>]*>Client phone)/, `<label>Client email<input data-path="clientEmail" type="email" value="${esc(b.clientEmail || '')}" placeholder="name@example.com"></label>$1`);
+  if (isOldImport(b) && b.status !== 'Cancelled') h = h.replace(/(<\/h1><p class="lead">)/, ` <button class="btn s" data-act="bkHideDash" data-id="${b.hideDash ? '0' : '1'}" style="vertical-align:middle;margin-left:6px">${b.hideDash ? 'Show on dashboard' : 'Remove from dashboard'}</button>$1`);
   h = h.replace('<button class="btn p" data-act="saveBooking">Save</button>', '<button class="btn p" data-act="saveBooking">Save</button>' + sumBtn);
   h = h.replace(/(<\/h1><p class="lead">)/, ` <button class="btn s" data-act="costSummary" style="vertical-align:middle;margin-left:8px">📋 Costing summary</button>$1`);
   return h;

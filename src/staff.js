@@ -14,7 +14,7 @@ const paxOf = r => num(r.adults) + num(r.children);
 V.dashboard = { title: 'Dashboard', render() {
   const qs = S.quotes.filter(inCo), bk = S.bookings.filter(inCo);
   const t = today();
-  const live = bk.filter(b => b.status !== 'Cancelled');
+  const live = bk.filter(b => b.status !== 'Cancelled' && !b.hideDash);
   const awaiting = live.filter(b => (b.status || 'Under process') === 'Under process');
   const confirmed = live.filter(b => b.status === 'Confirmed');
   const onTour = live.filter(b => b.arrival && b.arrival <= t && (b.departure || b.arrival) >= t);
@@ -40,6 +40,7 @@ V.dashboard = { title: 'Dashboard', render() {
       <a ${go('quotes')}><div><b>Open quotations</b><span>Draft, sent or awaiting approval</span></div><em>${openQ.length}</em></a>
       <a ${go('requests')} class="${reqs ? 'hot' : ''}"><div><b>Portal requests</b><span>New requests from agents</span></div><em>${reqs}</em></a>
       <a ${go('bookings')}><div><b>Under process</b><span>Confirmations outstanding</span></div><em>${awaiting.length}</em></a>
+      ${(() => { const cx = live.filter(b => b.status === 'Cancellation requested'); return `<a ${cx.length === 1 ? `href="#/booking/${esc(cx[0].id)}"` : go('bookings')} class="${cx.length ? 'hot' : ''}"><div><b>Cancellation requests</b><span>Waiting for the admin or a manager</span></div><em>${cx.length}</em></a>`; })()}
       <a ${go('bookings')} class="${onTour.length ? 'hot' : ''}"><div><b>On tour</b><span>Travelling right now</span></div><em>${onTour.length}</em></a></div>
   </div></div>`;
 } };
@@ -291,12 +292,14 @@ function icCard(b) { const op = b.opCompany ?? opCompanyFor(b); const cos = cfg(
   ${field('Operated by', `<select data-f="opCompany"><option value="">${esc(coById(b.company).name || 'Billing company')} (no local company)</option>${cos.filter(c => c.id !== b.company).map(c => `<option value="${esc(c.id)}" ${c.id === op ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}</select>`)}
   ${op ? field('Invoice to ' + esc(coById(b.company).name || ''), `<div style="padding-top:8px"><b>${esc(fmt(amt, b.currency))}</b> <span class="note">${ic.no ? esc(ic.no) + ' · ' + esc(ic.date || '') : 'not issued yet'} · net cost plus USD ${IC_PROFIT_USD} handling</span></div>`) : ''}</div>
   ${op ? `<div class="row" style="margin-top:8px">${ic.no ? `<button class="btn s" data-act="doc" data-id="icinv">Intercompany invoice PDF</button><button class="btn s" data-act="icPaid">${num(ic.paid) > 0 ? 'Paid ' + esc(ic.paidDate || '') + ' · undo' : 'Mark paid by ' + esc(coById(b.company).name || 'Le Ceylan LLC')}</button>` : `<button class="btn s" data-act="icIssue">Issue intercompany invoice</button>`}</div>` : ''}</div>`; }
+export const CX_LABEL = { refundable: 'Refundable', nonref: 'Non refundable', partial: 'Partially refunded', nocharge: 'Cancelled with no charge' };
+export const isOldImport = b => !!(b.tracker || b.qb || /^tt_/.test(b.id || '') || /quickbooks/i.test(b.source || ''));
 // cancelling: anyone on the file asks with a reason; only the admin or a manager confirms it
 function cancelCard(b) { const c = b.cancel; if (!c) return '';
   const who = id => userName(id) || 'Someone';
   if (b.status === 'Cancellation requested') return `<div class="card cxcard"><h2>Cancellation requested</h2><p><b>Reason:</b> ${esc(c.reason)}</p><p class="note">Asked by ${esc(who(c.by))} on ${esc((c.at || '').slice(0, 10))}. Status before: ${esc(c.prev || 'Under process')}.</p>
     ${isAdmin() ? `<div class="row" style="gap:8px"><button class="btn d" data-act="bkCancelDecide" data-id="yes">Confirm cancellation</button><button class="btn" data-act="bkCancelDecide" data-id="no">Reject, keep the booking</button></div>` : '<p class="note">Waiting for the admin or a manager to confirm.</p>'}</div>`;
-  if (b.status === 'Cancelled') return `<div class="card cxcard"><h2>Cancelled</h2><p><b>Reason:</b> ${esc(c.reason)}</p><p class="note">Asked by ${esc(who(c.by))} on ${esc((c.at || '').slice(0, 10))} · confirmed by ${esc(who(c.decidedBy))} on ${esc((c.decidedAt || '').slice(0, 10))}${c.note ? ' · ' + esc(c.note) : ''}</p></div>`;
+  if (b.status === 'Cancelled') return `<div class="card cxcard"><h2>Cancelled</h2><p><b>Reason:</b> ${esc(c.reason)}</p>${c.outcome ? `<p><b>${esc(CX_LABEL[c.outcome] || c.outcome)}</b>${c.outcome === 'nocharge' ? '' : ` · ${c.outcome === 'nonref' ? 'cancellation charge' : 'refunded'} ${esc(fmt(c.amount, b.currency))}`}</p>` : ''}<p class="note">Asked by ${esc(who(c.by))} on ${esc((c.at || '').slice(0, 10))} · confirmed by ${esc(who(c.decidedBy))} on ${esc((c.decidedAt || '').slice(0, 10))}${c.note ? ' · ' + esc(c.note) : ''}</p></div>`;
   if (c.decision === 'no') return `<div class="card"><p class="note">A cancellation was asked on ${esc((c.at || '').slice(0, 10))} (${esc(c.reason)}) and rejected by ${esc(who(c.decidedBy))}${c.note ? ': ' + esc(c.note) : ''}.</p></div>`;
   return ''; }
 
