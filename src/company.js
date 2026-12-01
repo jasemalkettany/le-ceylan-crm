@@ -51,5 +51,8 @@ export const CO_A = {
   async cfSave(id, btn) { const cos = JSON.parse(JSON.stringify(coList())); const co = cos.find(c => c.id === id); if (!co) return;
     document.querySelectorAll('#cfForm [data-cf]').forEach(el => { const k = el.dataset.cf; co[k] = el.type === 'checkbox' ? el.checked : el.type === 'number' ? (el.value === '' ? '' : Number(el.value)) : el.value.trim(); });
     if (!co.name) { toast('Add the company name'); return; }
-    btn.disabled = true; try { await setDoc(doc(db, 'settings', 'main'), { companies: cos }, { merge: true }); S.settings.companies = cos; toast('Company details saved'); window.LC?.render?.(); } catch (e) { btn.disabled = false; toast('Could not save: ' + (e.code || e.message)); } },
+    btn.disabled = true; try { await setDoc(doc(db, 'settings', 'main'), { companies: cos }, { merge: true }); S.settings.companies = cos; try { await setDoc(doc(db, 'settings', 'public'), { pay: publicPay(cos) }, { merge: true }); } catch (e) { } toast('Company details saved'); window.LC?.render?.(); } catch (e) { btn.disabled = false; toast('Could not save: ' + (e.code || e.message)); } },
 };
+
+/* payment links shown on the website (Le Ceylan companies only, never Curative) */
+export const publicPay = cos => (cos || []).filter(c => !/curative/i.test(c.name || '') && (c.paypalMe || c.ziinaLink || c.wioLink)).map(c => ({ name: c.legalName || c.name || '', paypal: String(c.paypalMe || '').replace(/^https?:\/\/(www\.)?paypal\.me\//i, '').replace(/\/.*$/, ''), ziina: /^https:\/\//.test(c.ziinaLink || '') ? c.ziinaLink : '', wio: /^https:\/\//.test(c.wioLink || '') ? c.wioLink : '', fee: c.cardFee || '' }));
