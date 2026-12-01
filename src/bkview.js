@@ -75,8 +75,8 @@ export const BV_A = {
   bkPaid() { const b = UI.edit?.rec; if (!b) return; const bal = Math.round((totals(b).sell - (b.payments || []).reduce((x, p) => x + num(p.amount), 0) - (b.credits || []).reduce((x, c) => x + num(c.amount), 0)) * 100) / 100;
     if (bal <= 0.005) return toast('This invoice is already fully paid.');
     openModal('Mark as paid', `<p>Invoice <b>${esc(b.invoiceNo || b.no)}</b> · balance <b>${esc(fmt(bal, b.currency))}</b></p>
-      <div style="display:grid;gap:10px"><label class="row" style="gap:8px"><input type="radio" name="pdk" value="full" checked onchange="document.getElementById('pdAmtW').style.display='none'"> Fully paid (${esc(fmt(bal, b.currency))})</label>
-      <label class="row" style="gap:8px"><input type="radio" name="pdk" value="part" onchange="document.getElementById('pdAmtW').style.display='block'"> Partially paid</label>
+      <div style="display:grid;gap:10px"><label style="display:flex;align-items:center;gap:8px;font-weight:600"><input type="radio" style="width:auto;margin:0" name="pdk" value="full" checked onchange="document.getElementById('pdAmtW').style.display='none'"> Fully paid (${esc(fmt(bal, b.currency))})</label>
+      <label style="display:flex;align-items:center;gap:8px;font-weight:600"><input type="radio" style="width:auto;margin:0" name="pdk" value="part" onchange="document.getElementById('pdAmtW').style.display='block'"> Partially paid</label>
       <label id="pdAmtW" style="display:none">Amount received (${esc(b.currency)})<input id="pdAmt" type="number" step="any" max="${bal}"></label>
       <div class="grid"><label>Date<input id="pdDate" type="date" value="${today()}"></label><label>Method<select id="pdMethod">${['Bank transfer', 'Cash', 'Card', 'Cheque', 'Payment link'].map(m => `<option>${m}</option>`).join('')}</select></label></div>
       <label>Reference<input id="pdRef" placeholder="Bank ref, cheque no., link ID…"></label></div>`, `<button class="btn p" data-act="bkPaidGo">Save and issue receipt</button>`); },
