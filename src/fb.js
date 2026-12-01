@@ -14,6 +14,8 @@ export const firebaseConfig = {
 
 export const app = initializeApp(firebaseConfig);
 export const auth = getAuth(app);
+/* emails sent by the system itself (Cloud Function with each company's mailbox) */
+export async function sysSend(payload) { const { getFunctions, httpsCallable } = await import('firebase/functions'); const r = await httpsCallable(getFunctions(app, 'us-central1'), 'sendMail')(payload); return r.data; }
 // Local cache: reloads only fetch what changed, which keeps us inside the daily read allowance.
 export const db = initializeFirestore(app, { localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() }) });
 

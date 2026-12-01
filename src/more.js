@@ -1,4 +1,4 @@
-import { db, doc, collection, updateDoc, setDoc, writeBatch, getDocs, getDoc } from './fb.js';
+import { db, doc, collection, updateDoc, setDoc, writeBatch, getDocs, getDoc, sysSend } from './fb.js';
 var parseKitFn; export function setKitParser(f) { parseKitFn = f; }
 import { S, UI, $, esc, num, fmt, today, cfg, coById, toast, openModal, closeModal, save, tagFor, table, field, inp, sel, CURS, photoTag, isAdmin, APPROVAL_COLS, flatLines, confirmBtn, userName } from './core.js';
 import { V, EDIT } from './staff.js';
@@ -290,13 +290,23 @@ export const MORE_A = {
     const d = mailDraft(b, el.dataset.k, idx); UI.mail = { ...d, k: el.dataset.k, idx };
     loadGIS().catch(() => { });
     openModal('Email ' + (d.supName || 'supplier'), `<div style="display:grid;gap:10px"><label>To<input id="mTo" type="email" value="${esc(d.to)}" placeholder="hotel reservations email"></label><label>Copy to<input id="mCc" value="${esc(d.cc)}"></label><label>Subject<input id="mSubj" value="${esc(d.subject)}"></label><label>Message<textarea id="mBody" style="min-height:280px">${esc(d.text)}</textarea></label>${el.dataset.k === 'hotels' ? `<label class="inl" style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="mAtt" checked style="width:auto"> Attach the hotel voucher as a PDF <span class="note">(${esc(hvName(b, idx))}.pdf, with ${esc(mailCo().name || '')} details)</span></label>` : ''}
-      <div class="row"><span class="note">${mailVia() === 'gmail' ? `Sends from Gmail as ${esc(mailFrom())}. ${d.threadId ? 'Goes in the same email thread as before.' : ''}` : `Opens your email app with this email ready, sent from ${esc(mailFrom() || 'your mailbox')}. Press Send there.`}</span><span class="sp"></span><button class="btn p" data-act="mailSend">${mailVia() === 'gmail' ? 'Send email' : 'Open in my email app'}</button></div></div>`);
+      <div class="row"><span class="note">${cfg().mailServer ? `Sent by the system from ${esc(mailCo().emailFrom || '')}.` : mailVia() === 'gmail' ? `Sends from Gmail as ${esc(mailFrom())}. ${d.threadId ? 'Goes in the same email thread as before.' : ''}` : `Opens your email app with this email ready, sent from ${esc(mailFrom() || 'your mailbox')}. Press Send there.`}</span><span class="sp"></span><button class="btn p" data-act="mailSend">${cfg().mailServer || mailVia() === 'gmail' ? 'Send email' : 'Open in my email app'}</button></div></div>`);
   },
   async mailSend(_, btn) {
     const m = UI.mail, b = UI.edit?.rec; if (!m || !b) return;
     const to = $('#mTo').value.trim(), cc = $('#mCc').value.trim(), subject = $('#mSubj').value.trim(), text = $('#mBody').value;
     if (!/.+@.+\..+/.test(to)) { toast('Add the supplier email'); return; }
     let pdf = null; if ($('#mAtt')?.checked) { btn.disabled = true; btn.textContent = 'Making the PDF…'; try { const blob = await docPdf(buildDoc('hotelv', { ...b, hotels: [b.hotels[+m.idx]], _hOff: +m.idx })); pdf = new File([blob], hvName(b, m.idx) + '.pdf', { type: 'application/pdf' }); } catch (e) { btn.disabled = false; btn.textContent = mailVia() === 'gmail' ? 'Send email' : 'Open in my email app'; toast('Could not make the PDF: ' + (e.message || e)); return; } btn.disabled = false; }
+    if (cfg().mailServer) { // sent by the system from the company's own mailbox – nothing opens
+      btn.disabled = true; btn.textContent = 'Sending…';
+      try { const atts = pdf ? [{ name: pdf.name, type: 'application/pdf', b64: await new Promise(res => { const fr = new FileReader(); fr.onload = () => res(String(fr.result).split(',')[1]); fr.readAsDataURL(pdf); }) }] : [];
+        const sg = mySig(mailCo().id); const html = `<div style="font:14px Arial,sans-serif;color:#1D2B38">${esc(text).replace(/\n/g, '<br>')}</div>${sg?.html || ''}<div style="margin-top:22px;border-top:1px solid #D0D5DD;padding-top:6px;font:10px Arial,sans-serif;letter-spacing:.1em;color:#9AA3AF">SYSTEM GENERATED EMAIL</div>`;
+        await sysSend({ co: mailCo().id, to, cc, subject, html, text: text + (sg ? '\n' + sigText(mailCo().id) : '') + '\n\n-----\nSYSTEM GENERATED EMAIL', attachments: atts });
+        const entry = { at: new Date().toISOString(), to, cc, subject, by: S.me?.name || S.me?.email || '', byUid: S.user.uid, supplier: m.key, supName: m.supName, sec: m.k, idx: +m.idx, via: 'system', files: atts.map(a => a.name) };
+        const list = [...((S.bookings.find(x => x.id === b.id) || {}).emails || []), entry];
+        await updateDoc(doc(db, 'bookings', b.id), { emails: list }); b.emails = list; closeModal(); toast('Email sent to ' + to); rerender();
+      } catch (e) { btn.disabled = false; btn.textContent = 'Send email'; toast('Not sent: ' + (e.message || e)); }
+      return; }
     if (mailVia() === 'app' && pdf) { // mail app: share the PDF straight into Mail where the computer allows it, otherwise download it to drag in
       if (navigator.canShare?.({ files: [pdf] })) { try { await navigator.share({ files: [pdf], title: subject, text }); } catch (e) { } } else { const a = document.createElement('a'); a.href = URL.createObjectURL(pdf); a.download = pdf.name; document.body.appendChild(a); a.click(); a.remove(); toast('Voucher PDF downloaded – drag it into the email'); } }
     if (mailVia() === 'app') { // Tasjeel mailboxes: hand the ready email to the person's own mail app
