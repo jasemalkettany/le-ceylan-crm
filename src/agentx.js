@@ -190,7 +190,8 @@ const kit = c => kits().find(d => (d.country || 'Sri Lanka') === (c || KC)) || n
 const inKC = d => { const x = String(d.destination || ''); return x === KC || (KC === 'Indonesia' && /bali|indonesia|lombok/i.test(x)); };
 const SAARC_RX = /india|pakistan|bangladesh|nepal|bhutan|maldiv|afghan|sri ?lanka/i;
 /* agents pick places and nights; the system puts them in the route order the admin set */
-export function orderStops(k, stops) { return stops.map((x, i) => ({ ...x, i, o: areaOf(k, x.area).order })).sort((a, b) => { const oa = a.o === undefined || a.o === '' ? 1e6 + a.i : num(a.o), ob = b.o === undefined || b.o === '' ? 1e6 + b.i : num(b.o); return oa - ob; }).map(({ area, nights }) => ({ area, nights })); }
+export function orderStops(k, stops, atEnd = {}) { const key = (x, i) => { const A = areaOf(k, x.area); const o = A.order === undefined || A.order === '' ? 1e6 + i : num(A.order); return A.flex ? (atEnd[x.area] ? 2e6 + o : -1e6 + o) : o; };
+  return stops.map((x, i) => ({ x, v: key(x, i) })).sort((a, b) => a.v - b.v).map(({ x }) => ({ area: x.area, nights: x.nights })); }
 const nightsOfStops = st => st.flatMap(x => Array(Math.max(1, num(x.nights))).fill(x.area));
 const areaOf = (k, n) => (k.areas || []).find(a => a.name === n) || { name: n };
 const kmKey = (a, b) => [a, b].sort().join('|');
@@ -305,7 +306,7 @@ P.slbuild = { title: 'Package builder', render() {
     <div class="card"><h2>Where do you want to go? <span class="sub">tap the places, then set the nights. We put them in the best travel order for you.</span></h2>
     <div class="slareas">${areaList.map(a => `<button class="chip ${chosen.has(a.name) ? 'on' : ''}" data-act="slArea" data-id="${esc(a.name)}">${chosen.has(a.name) ? '✓ ' : '+ '}${esc(a.name)}</button>`).join('')}</div>
     ${st.length ? `<div class="slroute" style="margin-top:12px">${st.map((x, i) => `<div class="slstop"><span class="sln">${i + 1}</span><b>${esc(x.area)}</b><span class="note">${s.start ? esc(niceD(addDays(s.start, x.first))) + ' – ' + esc(niceD(addDays(s.start, x.first + x.nights))) : ''}</span><span class="sp"></span>
-      <div class="stepper"><button data-act="slNights" data-id="${i}" data-k="-1" aria-label="One night less">−</button><b>${x.nights}</b><span>night${x.nights > 1 ? 's' : ''}</span><button data-act="slNights" data-id="${i}" data-k="1" aria-label="One night more">+</button></div><button class="icon d" data-act="slStopDel" data-id="${i}" aria-label="Remove">✕</button></div>`).join('')}</div>` : ''}
+      <div class="stepper"><button data-act="slNights" data-id="${i}" data-k="-1" aria-label="One night less">−</button><b>${x.nights}</b><span>night${x.nights > 1 ? 's' : ''}</span><button data-act="slNights" data-id="${i}" data-k="1" aria-label="One night more">+</button></div>${areaOf(k, x.area).flex && st.length > 1 ? `<button class="btn s" data-act="slEnd" data-id="${esc(x.area)}">${s.atEnd?.[x.area] ? 'Move to start' : 'Move to end'}</button>` : ''}<button class="icon d" data-act="slStopDel" data-id="${i}" aria-label="Remove">✕</button></div>`).join('')}</div>` : ''}
     ${want ? `<p class="${have === want ? 'note' : 'warn'}" style="margin-top:10px">${have === want ? `✓ ${have} nights planned, matching your dates.` : `${have} of ${want} nights planned. ${have < want ? 'Add ' + (want - have) + ' more.' : 'Remove ' + (have - want) + '.'}`}</p>` : ''}
     ${checks.filter(c => !c.fix).map(c => `<div class="${c.t === 'bad' ? 'errbox' : 'warn'}" style="margin-top:8px">${esc(c.m)}</div>`).join('')}</div>
     <div class="card"><h2>Entrance fees</h2><div class="segm"><button class="${s.feesSep ? '' : 'on'}" data-act="slFees" data-id="">Included in the package price</button><button class="${s.feesSep ? 'on' : ''}" data-act="slFees" data-id="1">Separate, guests pay on the spot</button></div><p class="note" style="margin-top:6px">${s.feesSep ? 'The itinerary shows each entrance fee per person as not included.' : 'Entrance fees for the activities you choose are added to the price.'}</p></div>`; }
@@ -425,8 +426,9 @@ export const AGENT_A = {
   slReset() { UI.sl = null; UI.slStep = 'plan'; redraw(); },
   slScratch() { UI.sl = { country: KC, title: 'My ' + KC + ' trip', nights: [], adults: 2, children: 0, cats: {}, hotels: {}, room: {}, acts: {}, tours: {}, start: '', end: '' }; UI.slStep = 'plan'; redraw(); },
   slArea(area) { const s = slState(), k = kit(); let st = stopsOf(s.nights).map(x => ({ area: x.area, nights: x.nights })); const i = st.findIndex(x => x.area === area);
-    if (i >= 0) st.splice(i, 1); else st.push({ area, nights: num(areaOf(k, area).defNights) || 2 });
-    st = orderStops(k, st); s.nights = nightsOfStops(st); s.hotels = {}; s.room = {}; s.cats = {}; s.option = ''; redraw(); },
+    s.atEnd = s.atEnd || {}; if (i >= 0) { st.splice(i, 1); delete s.atEnd[area]; } else { if (areaOf(k, area).flex) s.atEnd[area] = st.length > 0; st.push({ area, nights: 1 }); }
+    st = orderStops(k, st, s.atEnd); s.nights = nightsOfStops(st); s.hotels = {}; s.room = {}; s.cats = {}; s.option = ''; redraw(); },
+  slEnd(area) { const s = slState(), k = kit(); s.atEnd = s.atEnd || {}; s.atEnd[area] = !s.atEnd[area]; s.nights = nightsOfStops(orderStops(k, stopsOf(s.nights).map(x => ({ area: x.area, nights: x.nights })), s.atEnd)); s.hotels = {}; s.room = {}; s.cats = {}; s.option = ''; redraw(); },
   slFees(id) { const s = slState(); s.feesSep = !!id; redraw(); },
   slOpt(n) { const s = slState(), k = kit(); slOptPick(k, s, n); redraw(); },
   slStep(id) { UI.slStep = id; redraw(); scrollTo(0, 0); },
