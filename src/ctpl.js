@@ -2,7 +2,7 @@
 // {{...}} fields are filled from the contract. The admin can change any wording in Admin → Contract templates.
 
 export const CT_TYPES = ['Agent', 'Client', 'Hotel', 'Supplier', 'Driver', 'Employee'];
-export const CT_LABEL = { Agent: 'Travel agent agreement', Client: 'Direct client agreement', Hotel: 'Hotel agreement', Supplier: 'Supplier agreement', Driver: 'Driver service agreement', Employee: 'Employment contract' };
+export const CT_LABEL = { Agent: 'Travel agent agreement', Client: 'Direct client agreement', Hotel: 'Hotel agreement', Supplier: 'Supplier agreement', Driver: 'Chauffeur service agreement', Employee: 'Employment contract' };
 export const LANGS2 = { '': 'English only', ar: 'Arabic', si: 'Sinhala', ta: 'Tamil', id: 'Bahasa Indonesia', tl: 'Tagalog', ja: 'Japanese' };
 export const RTL = ['ar'];
 
@@ -72,7 +72,7 @@ T.Hotel = { title: { en: 'Hotel Agreement', ar: 'اتفاقية فندق' }, en:
   '5. Payment. The Company pays the Hotel\'s invoices within {{creditDays}} days of the guests\' departure. {{payment}}',
   '6. Commission. {{commission}}',
   '7. Guest service. The Hotel provides rooms and services as described, and tells the Company immediately about any problem with its guests.',
-  '8. Driver and guide rooms. Where agreed, the Hotel provides accommodation for drivers and guides travelling with the Company\'s guests.',
+  '8. Chauffeur and guide rooms. Where agreed, the Hotel provides accommodation for chauffeurs and guides travelling with the Company\'s guests.',
   '9. Special terms. {{special}}',
   '10. Law. This agreement is governed by the laws of {{party.country}}.',
 ], ar: [
@@ -112,13 +112,13 @@ T.Supplier = { title: { en: 'Supplier Agreement', ar: 'اتفاقية مورد' 
   '9. القانون. تخضع هذه الاتفاقية لقوانين {{party.country}}.',
 ] };
 T.Driver = { title: { en: 'Driver Service Agreement', ar: 'اتفاقية خدمات سائق' }, en: [
-  'This agreement is made on {{date}} between {{our.name}}, {{our.address}} ("the Company"), and {{party.name}}, {{party.country}} ("the Driver").',
-  '1. Services. The Driver drives the Company\'s guests on the tours and transfers the Company assigns, from {{start}} to {{end}}.',
-  '2. Licence and vehicle. The Driver holds a valid driving and tourist licence, and keeps the vehicle clean, safe, insured and air-conditioned.',
-  '3. Rates. The Driver is paid the agreed rates per km, day or transfer, as attached. {{payment}}',
-  '4. Conduct. The Driver is polite, on time, does not smoke or use alcohol while working, and follows the itinerary and the Company\'s log sheet.',
-  '5. Shopping and commissions. The Driver takes guests only to the shops and restaurants on the Company\'s list, and hands in stamped bills as requested.',
-  '6. Accommodation. Where the hotel does not provide a driver room, the Company arranges or pays for it as agreed.',
+  'This agreement is made on {{date}} between {{our.name}}, {{our.address}} ("the Company"), and {{party.name}}, {{party.country}} ("the Chauffeur").',
+  '1. Services. The Chauffeur drives the Company\'s guests on the tours and transfers the Company assigns, from {{start}} to {{end}}.',
+  '2. Licence and vehicle. The Chauffeur holds a valid driving and tourist licence, and keeps the vehicle clean, safe, insured and air-conditioned.',
+  '3. Rates. The Chauffeur is paid the agreed rates per km, day or transfer, as attached. {{payment}}',
+  '4. Conduct. The Chauffeur is polite, on time, does not smoke or use alcohol while working, and follows the itinerary and the Company\'s log sheet.',
+  '5. Shopping and commissions. The Chauffeur takes guests only to the shops and restaurants on the Company\'s list, and hands in stamped bills as requested.',
+  '6. Accommodation. Where the hotel does not provide a chauffeur room, the Company arranges or pays for it as agreed.',
   '7. Special terms. {{special}}',
   '8. Law. This agreement is governed by the laws of {{our.country}}.',
 ], ar: [

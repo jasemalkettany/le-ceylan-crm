@@ -227,7 +227,7 @@ P.tours = { title: 'Transfers & tours', render() {
     .sort((a, b) => f.sort === 'name' ? a.service.localeCompare(b.service) : a.price - b.price);
   const title = x => x.from ? `${esc(x.from)} → ${esc(x.to)}` : esc(x.service);
   const car = x => x.vehicle ? `${esc(x.vehicle)}<div class="note">${x.pax ? `Up to ${x.pax} guests` : ''}${x.bags ? ` · ${x.bags} large bags` : ''}</div>` : '';
-  return `<div class="pagehead"><div><h1>Tours & transfers</h1><p class="lead">Transfers, cars with driver and tours at your prices. Send a request and we confirm.</p></div></div>
+  return `<div class="pagehead"><div><h1>Tours & transfers</h1><p class="lead">Transfers, cars with chauffeur and tours at your prices. Send a request and we confirm.</p></div></div>
   <div class="card"><div class="grid">${sel('tf_dest', 'Destination', dests, f.dest, 'All')}${sel('tf_kind', 'Service', uniq('kind'), f.kind, 'All')}${sel('tf_from', 'From', uniq('from'), f.from)}${sel('tf_to', 'To', uniq('to'), f.to)}${sel('tf_car', 'Car type', uniq('vehicle'), f.car)}
   <label>Date<input id="tf_date" type="date" min="${today()}" value="${esc(f.date || '')}"></label><label>Guests<input id="tf_pax" type="number" min="1" value="${esc(f.pax)}" placeholder="2"></label><label>Large bags<input id="tf_bags" type="number" min="0" value="${esc(f.bags)}" placeholder="Any"></label>
   <label>Search<input id="tf_name" value="${esc(f.name)}" placeholder="Tour, area or hotel area"></label><label>Sort by<select id="tf_sort"><option value="price" ${f.sort === 'price' ? 'selected' : ''}>Lowest price</option><option value="name" ${f.sort === 'name' ? 'selected' : ''}>Name</option></select></label>

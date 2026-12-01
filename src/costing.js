@@ -127,7 +127,7 @@ function routing(q) {
 }
 
 /* ---------- step 3: hotels ---------- */
-const OCC = [['SGL', 'Single'], ['DBL', 'Double'], ['TPL', 'Triple'], ['QUAD', 'Quad'], ['EXB', 'Extra bed'], ['CWB', 'Child with bed'], ['CNB', 'Child no bed'], ['GUIDE', 'Guide / driver room']];
+const OCC = [['SGL', 'Single'], ['DBL', 'Double'], ['TPL', 'Triple'], ['QUAD', 'Quad'], ['EXB', 'Extra bed'], ['CWB', 'Child with bed'], ['CNB', 'Child no bed'], ['GUIDE', 'Guide / chauffeur room']];
 function hotelsOf(area, dest) { const cl = clusterOf(area).map(x => x.toLowerCase()); return (S.suppliers || []).filter(s => s.type === 'Hotel' && (!dest || s.destination === dest || (dest === 'Bali' && s.destination === 'Indonesia')) && cl.some(c => String(s.city || '').toLowerCase().includes(c) || c.includes(String(s.city || '').toLowerCase()) && s.city)).sort((a, b) => a.name.localeCompare(b.name)); }
 const catsOf = sid => [...new Set((S.rates || []).filter(r => r.supplierId === sid && !r.supplement && !/extra|supplement|surcharge|child/i.test(r.service || '')).map(r => String(r.service || '').replace(/ \((Q4 campaign|Low|High|Peak|Season \d)[^)]*\)$/i, '')))].sort();
 function hotels(q) {
@@ -195,7 +195,7 @@ Tips and porterage
 Travel insurance and personal expenses
 Early check-in and late check-out`;
 export const BALI_INC = `Accommodation in the hotels mentioned, on the meal plan shown
-Private air-conditioned vehicle with English-speaking driver
+Private air-conditioned vehicle with English-speaking chauffeur
 Airport arrival and departure transfers
 Tours and transfers as per the itinerary
 Mineral water in the vehicle
@@ -260,7 +260,7 @@ export function daysFromRoute(q) {
   return (q.route || []).map((r, i) => { const acts = (r.acts || []).filter(a => a.name).map(a => a.name);
     const title = i === 0 ? `Arrival – ${r.from === 'Airport' ? 'airport' : r.from || ''} to ${r.to || ''}`.replace(/ to $/, '') : i === n - 1 && /airport/i.test(r.to || '') ? `${r.from} to the airport – departure` : r.from === r.to || !r.to ? `${r.from} – full day` : `${r.from} to ${r.to}`;
     const ms = (q.misc || []).filter(m => m.date === addDays(q.arrival, i) && (m.desc || m.item)).map(m => (m.desc ? `${m.item && m.item !== 'Other' ? m.item + ': ' : ''}${m.desc}` : (m.item !== 'Other' ? m.item : '')).trim()).filter(Boolean);
-    const desc = [i === 0 ? (isBali(q) ? 'Welcome to Bali! Meet our driver at the airport.' : 'Welcome to Sri Lanka! Meet our chauffeur guide at the airport.') : '', isBali(q) && r.svc ? (baliRates().find(x => x.id === r.svc)?.name || '').replace(/\s*·[^·]*$/, '') + '.' : '', acts.length ? 'Today: ' + acts.join(', ') + '.' : '', txt(r.to) || txt(r.from), ms.length ? ms.join('. ') + '.' : '', i === n - 1 && /airport/i.test(r.to || '') ? 'Transfer to the airport for your flight home.' : ''].filter(Boolean).join(' ');
+    const desc = [i === 0 ? (isBali(q) ? 'Welcome to Bali! Meet our chauffeur at the airport.' : 'Welcome to Sri Lanka! Meet our chauffeur guide at the airport.') : '', isBali(q) && r.svc ? (baliRates().find(x => x.id === r.svc)?.name || '').replace(/\s*·[^·]*$/, '') + '.' : '', acts.length ? 'Today: ' + acts.join(', ') + '.' : '', txt(r.to) || txt(r.from), ms.length ? ms.join('. ') + '.' : '', i === n - 1 && /airport/i.test(r.to || '') ? 'Transfer to the airport for your flight home.' : ''].filter(Boolean).join(' ');
     return { title, description: desc, overnight: i < n - 1 ? (r.to || r.from || '') : '', meals: '', photos: [] }; });
 }
 

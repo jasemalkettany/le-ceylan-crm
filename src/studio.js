@@ -279,7 +279,7 @@ Yala | Ahungalla | Mirissa | 0 | 60 | 0 | Lunch stop at Mirissa beach on the way
   chargesText: `# Charge | how charged: expressway leg, per leg, per day, per tour or per person | amount | note
 Highway tolls | expressway leg | 0 | each drive on the Southern or Katunayake expressway
 Parking fees | per day | 0 |
-Driver meals and sundries | per day | 0 |`,
+Chauffeur meals and sundries | per day | 0 |`,
   vehiclesText: `# Vehicle | up to guests | rate per km
 Car | 2 | 0.40
 KDH van | 9 | 0.50
@@ -353,7 +353,7 @@ V.slkit = { title: 'Package builder', render() {
   <div class="card"><h2>Tours and excursions <span class="sub">${k.tours.length} tours · agents tick them in the builder</span></h2>${ta('k_tours', 'Area | tour | what is included | per person or per group | net | selling | currency | photo link | SAARC selling', t.toursText, 220)}<p class="note">Selling is the price to agents before their profit group; leave it empty to use net plus the Activity markup. The last column is the selling price for guests from SAARC countries (India, Pakistan, Bangladesh, Nepal, Bhutan, Maldives, Afghanistan), who pay lower entrance fees; leave it empty when it is the same. Example: <code>Kandy | Kandy city tour | Temple of the Tooth, Upper Lake drive, gem museum | per person | 25 | 35 | USD |</code></p></div>
   <div class="card"><h2>Our profit per person <span class="sub">added on top of the whole package</span></h2>${ta('k_tiers', 'Package price per person up to | add per person', t.tiersText || '500 | 30\nabove | 50', 90)}<p class="note">Example: up to ${esc(t.currency || 'USD')} 500 per person we add 30, above that 50. When empty, the service fee per person above is used.</p></div>
   <div class="card"><h2>Ready routes <span class="sub">${k.routes.length} routes</span></h2>${ta('k_routes', 'Title | style | stops (Area:nights, comma) | summary | photo link (optional)', t.routesText, 200)}</div>
-  <div class="card"><h2>Hotels and activities</h2><p class="note" style="margin:0">Hotels come from your Sri Lanka hotel rates (the City column must match the area name, the star rating from the supplier). Activities come from Sri Lanka tour and activity rates with the same City. Mark hotels that give a free driver room on the supplier page.</p></div>
+  <div class="card"><h2>Hotels and activities</h2><p class="note" style="margin:0">Hotels come from your Sri Lanka hotel rates (the City column must match the area name, the star rating from the supplier). Activities come from Sri Lanka tour and activity rates with the same City. Mark hotels that give a free chauffeur room on the supplier page.</p></div>
   <div class="row"><button class="btn p" data-act="saveKit">Save</button><a class="btn" ${go('portalset')}>Go to publishing</a></div>`;
 } };
 
