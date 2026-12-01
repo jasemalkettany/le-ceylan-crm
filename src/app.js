@@ -63,6 +63,7 @@ import { PEOPLE_A } from './people.js';
 import { FU_A } from './followups.js';
 import { ML_A } from './maillog.js';
 import { BV_A } from './bkview.js';
+import { HRPT_A } from './hotelreport.js';
 import { SIG_A, sigEditor, sigText, sigsToSave } from './sig.js';
 import { COST_A, costHook, pickAgentFromText, newCostingDefaults, syncCost, syncHotels, daysFromRoute, learnRates } from './costing.js';
 
@@ -79,7 +80,7 @@ const MODS_STAFF = [
   { k: 'dashboard', label: 'Dashboard', icon: 'dashboard', items: [['dashboard', 'Dashboard'], ['requests', 'Portal requests']] },
   { k: 'sales', label: 'Sales', icon: 'quotes', items: [['quotes', 'Quotations'], ['quote/new', 'New quotation'], ['agents', 'Travel Agents & Customers'], ['requests', 'Portal requests'], ['aquotes', 'Agent quotations'], ['visareq', 'Visa requests'], ['enquiries', 'Website enquiries'], ['registrations', 'Agent sign-ups']] },
   { k: 'operations', label: 'Operations', icon: 'bookings', items: [['bookings', 'Bookings'], ['arrivals', 'Arrivals & departures'], ['passengers', 'Passengers'], ['drivers', 'Chauffeurs']] },
-  { k: 'rates', label: 'Rates & supply', icon: 'hotelRates', items: [['rateSheet', 'Rate sheet'], ['rateUpload', 'Upload rates'], ['slkit', 'Package builder: areas & route order'], ['hotelRates', 'Hotels & Rates'], ['transportRates', 'Transport & Tours'], ['sldist', 'Sri Lanka distances'], ['activityRates', 'Activities'], ['guideRates', 'Guides'], ['hotels', 'Hotels'], ['suppliers', 'Suppliers'], ['dayplans', 'Day plans'], ['itineraries', 'Itineraries'], ['offers', 'Portal Offers'], ['approvals', 'Waiting approval']] },
+  { k: 'rates', label: 'Rates & supply', icon: 'hotelRates', items: [['rateSheet', 'Rate sheet'], ['rateUpload', 'Upload rates'], ['slkit', 'Package builder: areas & route order'], ['hotelRates', 'Hotels & Rates'], ['hotelReport', 'Hotels report'], ['transportRates', 'Transport & Tours'], ['sldist', 'Sri Lanka distances'], ['activityRates', 'Activities'], ['guideRates', 'Guides'], ['hotels', 'Hotels'], ['suppliers', 'Suppliers'], ['dayplans', 'Day plans'], ['itineraries', 'Itineraries'], ['offers', 'Portal Offers'], ['approvals', 'Waiting approval']] },
   { k: 'finance', label: 'Finance', icon: 'finance', items: [['finance/sales', 'Sales'], ['finance/recv', 'Invoices'], ['finance/customers', 'Customers'], ['finance/pay', 'Bills & expenses'], ['finance/aging', 'Reports'], ['books/home', 'Books (accounting)'], ['finance/qb', 'QuickBooks']] },
   { k: 'hr', label: 'HR', icon: 'users', items: [['employees', 'Employees'], ['leave', 'Leave'], ['attendance', 'Attendance'], ['hrCompany', 'Company'], ['hrDocs', 'Company documents'], ['hrRequests', 'Service requests'], ['expiries', 'Expiry alerts']] },
   { k: 'chat', label: 'Chat & tasks', icon: 'requests', items: [['chat', 'Team chat'], ['tasks', 'Tasks'], ['mysig', 'My email signature']] },
@@ -431,7 +432,7 @@ function readAccess(box, role) {
 
 /* ---------- actions ---------- */
 const A = MORE_A; UI.saveQuote = () => A.saveQuote(); UI.toBooking = () => A.toBooking();
-Object.assign(A, PEOPLE_A, SIG_A, FU_A, ML_A, BV_A);
+Object.assign(A, PEOPLE_A, SIG_A, FU_A, ML_A, BV_A, HRPT_A);
 Object.assign(A, {
   menu() { $('#sub').classList.toggle('open'); },
   logout() { signOut(auth); location.hash = ''; },
