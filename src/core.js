@@ -206,7 +206,8 @@ export function startData(onData) {
 
 export const nextAgentCode = () => 'AG-' + (Math.max(2300, ...(S.agents || []).map(a => +(String(a.code || '').match(/^AGT?-0*(\d+)$/i) || [])[1] || 0).filter(n => n < 100000)) + 1);
 export async function save(col, rec, { silent } = {}) {
-  if (col === 'agents' && !rec.id && !String(rec.code || '').trim()) rec.code = nextAgentCode();
+  if (col === 'agents' && !rec.id && (rec._autoCode || !String(rec.code || '').trim())) rec.code = nextAgentCode();
+  if (col === 'agents') delete rec._autoCode;
   const { id, ...data } = rec;
   const now = new Date().toISOString();
   if (S.me?.role === 'dataentry' && APPROVAL_COLS.includes(col)) { data.approved = false; data.published = false; }
