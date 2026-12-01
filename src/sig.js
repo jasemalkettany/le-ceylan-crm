@@ -19,7 +19,7 @@ export function sigHtml(sg, opt = {}) {
     ${sg.logo !== false ? `<img src="${esc(logoOf(co))}" alt="${esc(co.name || '')}" height="44" style="display:block;height:44px;margin-top:10px">` : ''}
   </td></tr>${sg.note ? `<tr><td colspan="2" style="padding-top:10px;font-size:10.5px;color:#9AA3AF;font-family:${f}">${esc(sg.note)}</td></tr>` : ''}</table>`;
 }
-const defSig = (u, coId) => { const co = coById(coId) || (cfg().companies || []).find(c => /llc/i.test(c.name)) || (cfg().companies || [])[0] || {}; return { on: true, name: u.name || '', title: u.title || '', mobile: u.phone || '', phone: co.phone || '', email: co.resEmail || u.sendFrom || u.email || '', web: co.web || 'www.leceylan.me', co: co.id, font: 'Arial', color: '#3F7BAB', bold: true, logo: true, round: true }; };
+const defSig = (u, coId) => { const co = coById(coId) || (cfg().companies || []).find(c => /llc/i.test(c.name)) || (cfg().companies || [])[0] || {}; return { on: true, name: u.name || '', title: u.title || '', mobile: u.phone || '', phone: co.phone || '', email: /curative/i.test(co.name || '') ? (/curative/i.test(u.email || '') ? u.email : (co.resEmail || co.emailFrom || co.email || u.email || '')) : 'reservation@leceylan.ae', web: co.web || (/curative/i.test(co.name || '') ? 'www.curativevacations.com' : 'www.leceylan.me'), co: co.id, font: 'Arial', color: '#3F7BAB', bold: true, logo: true, round: true }; };
 
 /* the editor, inside "Email & signature" */
 const cosOf = u => { const all = cfg().companies || []; const mine = (u.companies || []).length ? all.filter(c => u.companies.includes(c.id)) : all; return mine.length ? mine : all; };
