@@ -5,7 +5,7 @@ import { S, UI, $, esc, num, fmt, today, cfg, coById, toast, openModal, closeMod
 import { P } from './portal.js';
 import { visaForm, readVisaForm, VISA_TIPS, VISA_TIPS_AR, bl } from './visa.js';
 import { redraw } from './more.js';
-import { showDoc, arOf, arPrepList } from './docs.js';
+import { showDoc, arOf, arPrepList, buildDoc } from './docs.js';
 import { mapDiv, routeSvg } from './geo.js';
 import { parseDays, RTL } from './studio.js';
 // the chosen language of an itinerary: returns the translated copy, or the original
@@ -92,7 +92,7 @@ function bookBox(o, kind) { const off = pct(o);
   ${o.countdown && o.validTo ? `<div class="tc-cd" style="margin-top:8px">Offer ends in <span data-cd="${esc(o.validTo)}">${countdown(o.validTo)}</span></div>` : o.validTo ? `<div class="note" style="margin-top:6px">Book by ${esc(o.validTo)}</div>` : ''}
   <div class="mkbox"><b>Your markup</b><div class="row" style="gap:6px;margin-top:6px"><input id="amkV" type="number" step="any" value="${esc(amk().v)}" style="width:90px"><select id="amkT"><option value="pct" ${amk().t === 'pct' ? 'selected' : ''}>%</option><option value="amt" ${amk().t === 'amt' ? 'selected' : ''}>${esc(agentCur())}</option></select><button class="btn s" data-act="amkSet">Apply</button></div>${num(o.priceFrom) ? `<div class="note" style="margin-top:6px">Client price from <b>${esc(money(Math.ceil(withMk(conv(o.priceFrom, o.currency))), agentCur()))}</b></div>` : ''}<label class="inl" style="margin-top:6px"><input type="checkbox" id="amkShow" ${UI.amkShow ? 'checked' : ''} data-act-change="amkShow"> Show prices with my markup</label></div>
   <button class="btn p big" style="width:100%;margin-top:12px" data-act="pReq" data-k="${kind}" data-id="${esc(o.id)}">Check availability</button>
-  <div class="bb-links"><button class="link" data-act="pPdf" data-k="${kind}" data-id="${esc(o.id)}">⬇ Download for your client (your logo & markup)</button>${kind === 'itinerary' ? `<button class="link" data-act="agentItin" data-id="${esc(o.id)}">⬇ Le Ceylan brochure</button>` : ''}${kind === 'itinerary' && o.destination === 'Sri Lanka' ? `<a class="link" ${go('slbuild')}>✎ Customize this trip</a>` : ''}</div>
+  <div class="bb-links">${kind === 'itinerary' ? `<button class="link" data-act="itinDl" data-k="pub" data-id="${esc(o.id)}">⬇ Download itinerary</button>` : `<button class="link" data-act="pPdf" data-k="${kind}" data-id="${esc(o.id)}">⬇ Download for your client (your logo & markup)</button>`}${kind === 'itinerary' && o.destination === 'Sri Lanka' ? `<a class="link" ${go('slbuild')}>✎ Customize this trip</a>` : ''}</div>
   <p class="note" style="margin-top:10px">Hotels and services are subject to availability.</p></aside>`; }
 const days = list => list.length ? `<div class="card"><div class="row"><h2 style="margin:0">Itinerary</h2><span class="sp"></span><button class="link" data-act="daysAll">Expand all</button></div>${list.map((d, n) => `<details class="dacc" ${UI.daysOpen ? 'open' : ''}><summary><span class="dno">Day ${n + 1}</span>${esc(d.title || d.overnight || '')}</summary><div class="pday">${(d.photos || [])[0] ? photoTag(d.photos[0]) : ''}<div><div style="white-space:pre-line">${esc(d.description || '')}</div>${d.overnight ? `<div class="note" style="margin-top:6px">Overnight: ${esc(d.overnight)}</div>` : ''}</div></div></details>`).join('')}</div>` : '';
 /* offer text: intro, then each "Heading:" with its bullet points as a neat list, and the closing lines as a note */
@@ -332,7 +332,7 @@ P.slbuild = { title: 'Package builder', render() {
   <label style="margin-top:10px">Quote name<input data-act-change="slField" data-k="qname" value="${esc(s.qname || '')}" placeholder="e.g. Mr Ahmad family"></label>
   <button class="btn p big" style="width:100%;margin-top:10px" data-act="slSave">Save quotation${s.qid ? ' (new version)' : ''}</button>
   <button class="btn" style="width:100%;margin-top:8px" data-act="slSend">Check availability with us</button>
-  <label style="margin-top:10px">PDF language<select data-act-change="slField" data-k="lang"><option value="en">English</option><option value="ar" ${s.lang === 'ar' ? 'selected' : ''}>العربية (Arabic)</option></select></label><div class="bb-links"><button class="link" data-act="slPdf" data-k="client">⬇ Client PDF with your logo & profit</button><button class="link" data-act="slPdf" data-k="net">⬇ Net quote (your price)</button></div></aside>`;
+  <label style="margin-top:10px">PDF language<select data-act-change="slField" data-k="lang"><option value="en">English</option><option value="ar" ${s.lang === 'ar' ? 'selected' : ''}>العربية (Arabic)</option></select></label><div class="bb-links"><button class="link" data-act="itinDl" data-k="sl">⬇ Download itinerary (4 styles)</button><button class="link" data-act="slPdf" data-k="client">⬇ Simple client PDF</button><button class="link" data-act="slPdf" data-k="net">⬇ Net quote (your price)</button></div></aside>`;
   return `${head}<div class="pcols"><div>${body}${nav}</div>${box}</div>`;
 } };
 function slOptions(k, s, res) {
@@ -462,6 +462,20 @@ export const AGENT_A = {
     btn.disabled = false; redraw(); },
   slOpen(id) { const q = (S.agentQuotes || []).find(x => x.id === id); if (!q) return; UI.sl = { ...JSON.parse(JSON.stringify(q.state || {})), qid: q.id, no: q.no }; location.hash = '#/slbuild'; },
   slSend() { const s = slState(), k = kit(); const res = slPrice(k, s); req(s.title, slText(k, s, res), { arrival: s.start || '', destination: KC }); if (s.qid) updateDoc(doc(db, 'agentQuotes', s.qid), { status: 'Sent to us', sentAt: new Date().toISOString() }).catch(() => { }); },
+  itinDl(id, el) { UI.itinDl = { src: el.dataset.k, id };
+    openModal('Download itinerary', `<p class="note" style="margin-top:0">Same itinerary as ours: cover photo, contents, day by day, route map, hotels and the destination guide.</p><div style="display:grid;gap:8px">${[['lc', 'Le Ceylan logo & price', 'our logo, your selling price'], ['mine', 'Your logo & price', 'your logo and details, your selling price'], ['mineNP', 'Your logo, no price', 'your logo, no prices shown'], ['plain', 'No logo, no price', 'plain, nobody named']].map(([v, l, d]) => `<button class="btn" style="text-align:left" data-act="itinDlGo" data-id="${v}"><b>${l}</b><div class="note">${d}</div></button>`).join('')}</div>`); },
+  async itinDlGo(mode) { await loadProfile(); const x = UI.itinDl; if (!x) return; closeModal(); const p = prof(), a = me(); const to = agentCur();
+    const llc = (cfg().companies || []).find(c => /llc/i.test(c.name || '')) || {}; const company = a.company || llc.id || '';
+    let r;
+    if (x.src === 'pub') { const o = S.itineraries.find(i => i.id === x.id); if (!o) return; const pp = num(o.priceFrom) ? Math.ceil(withMk(conv(o.priceFrom, o.currency))) : 0;
+      r = { sellTotal: 0, company, title: o.title, destinations: [o.destination], destination: o.destination, program: o.program || [], inclusions: o.inclusions || '', exclusions: o.exclusions || '', hotels: [], _hotelsText: typeof o.hotels === 'string' ? o.hotels : '', currency: to, _priceFrom: pp, photos: o.photos || [] }; }
+    else { const s = slState(), k = kit(); const res = slPrice(k, s); const tot = conv(res.total, res.cur, to) * (1 + num(p.markupPct ?? 10) / 100);
+      const st = [k.startArea || 'Airport', ...res.stops.map(y => y.area), k.endArea || k.startArea || 'Airport'];
+      r = { sellTotal: 0, company, title: s.qname ? `${s.title} · ${s.qname}` : s.title, destinations: [KC], destination: KC, arrival: s.start || '', program: slDays(k, s, res).map(d => ({ title: d.title, description: d.description, overnight: d.overnight || '' })), route: st.slice(1).map((t, i) => ({ from: st[i], to: t })), hotelNames: res.stops.filter(y => y.hotel).map(y => ({ name: y.hotel.name, category: y.room?.service || '', meal: y.room?.meal || '' })), currency: to, _priceFrom: Math.ceil(tot / Math.max(1, res.pax)), no: s.no || '' }; }
+    if (mode === 'mine' || mode === 'mineNP') r._agentBrand = { name: p.name || a.name || '', logo: p.logo || '', phone: p.phone || a.phone || '', email: p.email || a.email || '' };
+    if (mode === 'mineNP') r._noPrice = true;
+    if (mode === 'plain') r._noLogo = true;
+    showDoc(buildDoc(mode === 'plain' ? 'itinPlain' : 'itinPrice', r)); },
   async slPdf(_, el) { await loadProfile(); const s = slState(), k = kit(); const res = slPrice(k, s); const client = el.dataset.k === 'client'; const to = agentCur();
     const tot = conv(res.total, res.cur, to) * (client ? 1 + num(prof().markupPct ?? 10) / 100 : 1);
     const ar = s.lang === 'ar'; const win = ar ? window.open('', '_blank') : null; if (win) win.document.write('<p style="font:16px Arial;padding:30px">Translating to Arabic…</p>');
