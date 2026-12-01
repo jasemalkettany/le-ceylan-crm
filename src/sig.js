@@ -55,3 +55,7 @@ const pick = co => { const m = S.me || {}; return (co && (m.sigs || {})[co]) || 
 export function sigText(co) { const sg = pick(co); if (!sg?.on) return S.me?.signature || ''; const cc = coById(sg.co) || {};
   return [sg.name, sg.title, cc.name, sg.mobile ? 'Mobile: ' + sg.mobile : '', sg.phone ? 'Tel: ' + sg.phone : '', sg.email ? 'Email: ' + sg.email : '', sg.web ? 'Web: ' + sg.web : '', sg.address].filter(Boolean).join('\n'); }
 export function mySig(co) { const sg = pick(co); if (!sg?.on) return null; return { html: sigHtml(sg), photo: '' }; }
+
+/* The CEO's emails go out signed by the company team, not with his personal details */
+export const signsAsTeam = () => /jasem|jean kettany/i.test(S.me?.name || '');
+export const teamSig = co => { const c = coById(co) || {}; return `Reservations Team\n${/curative/i.test(c.name || '') ? 'Curative Vacations' : 'Le Ceylan Destinations'}`; };

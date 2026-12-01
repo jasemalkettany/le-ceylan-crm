@@ -67,7 +67,9 @@ import { AGENTBK_A } from './agentbk.js';
 import { QM_A } from './quotemail.js';
 import { brandedMail } from './mailtpl.js';
 import { HRPT_A } from './hotelreport.js';
-import { SIG_A, sigEditor, sigText, sigsToSave, mySig } from './sig.js';
+import { SIG_A, sigEditor, sigText as sigText0, sigsToSave, mySig as mySig0, signsAsTeam, teamSig } from './sig.js';
+const mySig = co => signsAsTeam() ? null : mySig0(co);
+const sigText = co => signsAsTeam() ? teamSig(co) : sigText0(co);
 import { COST_A, costHook, pickAgentFromText, newCostingDefaults, syncCost, syncHotels, daysFromRoute, learnRates } from './costing.js';
 
 const root = $('#root');

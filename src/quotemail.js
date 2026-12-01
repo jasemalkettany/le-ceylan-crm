@@ -4,7 +4,9 @@ import { S, UI, $, esc, fmt, num, coById, totals, openModal, closeModal, toast, 
 import { sysSend } from './fb.js';
 import { buildDoc } from './docs.js';
 import { brandedMail } from './mailtpl.js';
-import { sigText, mySig } from './sig.js';
+import { sigText as sigText0, mySig as mySig0, signsAsTeam, teamSig } from './sig.js';
+const mySig = co => signsAsTeam() ? null : mySig0(co);
+const sigText = co => signsAsTeam() ? teamSig(co) : sigText0(co);
 
 const KINDS = [['itinPrice', 'Itinerary with price & logo', 'for you'], ['itinPlain', 'Itinerary without price & logo', 'ready to forward to your client'], ['quotePrice', 'Short quotation with prices', 'one page']];
 const nice = d => d ? new Date(d + 'T00:00:00Z').toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }) : '';
