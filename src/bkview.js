@@ -61,6 +61,12 @@ function summaryHtml(b0) {
   </tbody></table></div><p class="note" style="margin-top:6px">Exchange rates from the CRM settings.</p></div>`;
 }
 
+const fname = b => 'Costing - ' + String(b.no || 'quote').replace(/[\\/]/g, '-') + (b.lead ? ' - ' + b.lead : '');
+const dl = (blob, name) => { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 2000); };
 export const BV_A = {
-  costSummary() { const b = UI.edit?.rec; if (!b) return; openModal('Costing summary', summaryHtml(b)); },
+  costSummary() { const b = UI.edit?.rec; if (!b) return; openModal('Costing summary', `<div id="csBox" style="background:#fff;padding:10px">${summaryHtml(b)}</div>`, `<button class="btn" data-act="csPdf">⬇ Save as PDF</button><button class="btn p" data-act="csPic">⬇ Save as picture</button>`); },
+  async csPdf(_, btn) { const b = UI.edit?.rec; if (!b) return; if (btn) btn.disabled = true;
+    try { const { docPdf } = await import('./docs.js'); const blob = await docPdf({ html: summaryHtml(b).replace('min-width:min(720px,90vw)', 'width:100%') }); dl(blob, fname(b) + '.pdf'); } catch (e) { console.error(e); } if (btn) btn.disabled = false; },
+  async csPic(_, btn) { const el = document.getElementById('csBox'); const b = UI.edit?.rec; if (!el || !b) return; if (btn) btn.disabled = true;
+    try { const m = await import('html2canvas'); const h2c = m.default || m; const c = await h2c(el, { scale: 2, backgroundColor: '#ffffff', useCORS: true }); c.toBlob(bl => dl(bl, fname(b) + '.png'), 'image/png'); } catch (e) { console.error(e); } if (btn) btn.disabled = false; },
 };
