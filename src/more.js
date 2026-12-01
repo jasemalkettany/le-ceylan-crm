@@ -162,8 +162,8 @@ function linkCard(b) {
   return `<div class="card"><h2>Sri Lanka ground handling</h2><div class="row"><p class="note" style="margin:0;flex:1">Send this booking to ${esc(cv.name)}. They get the full file with the same guests, dates and services, so nothing is typed twice. You keep the invoice and payment.</p><button class="btn p" data-act="toCurative">Send to ${esc(cv.name)}</button></div></div>`;
 }
 function pullConf(b) {
-  if (!b.linkedTo) return; const x = S.bookings.find(y => y.id === b.linkedTo); if (!x) return;
-  for (const k of SECS4) (b[k] || []).forEach((it, i) => { const c = x[k]?.[i]?.conf; if (c && !it.conf) it.conf = c; });
+  const x = S.bookings.find(y => y.id && (y.id === b.linkedTo || y.id === b.linkedFrom)); if (!x) return;
+  for (const k of SECS4) (b[k] || []).forEach((it, i) => { const o = x[k]?.[i] || {}; for (const f of ['conf', 'confBy']) if (o[f] && !it[f]) it[f] = o[f]; });
 }
 const bookingEdit = EDIT.booking;
 /* history: when the booking was created and sent to the local company, every time their team opened it, emails to suppliers and confirmations */
