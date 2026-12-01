@@ -2,6 +2,7 @@ import { photoTag, hydratePhotos, dayDate, prettyDate, programText } from './cor
 import { rateTo, payLinks, curLabel, CUR_FONT, occPrices } from './core.js';
 import { S, esc, num, fmt, today, addDays, coById, supName, agentName, totals, flatLines, received, inCo, curCo, cfg, openModal, toast, ROOM_TYPES, nightsBetween } from './core.js';
 import { routeSvg, driveTime, routeStops } from './geo.js';
+import { KNOW } from './know.js';
 import { mediaFor } from './media.js';
 import { db as fdb, doc as fdoc, setDoc as fset } from './fb.js';
 
@@ -184,18 +185,18 @@ function itinDoc(r, priced, brochure, lang = 'en') {
   const hotels = brochure ? [] : (r.hotelNames || (r.hotelsIncluded === false ? [] : r.hotels || []));
   const C = b.color, BODY = AR ? 'font-family:CurSym,Tajawal,Arial,sans-serif;font-size:14px;line-height:1.7' : 'font-family:CurSym,Arial,Helvetica,sans-serif;font-size:13px;line-height:1.55';
   const keep = x => `<div style="page-break-inside:avoid;break-inside:avoid">${x}</div>`;
-  const sec = title => `<div style="margin:22px 0 8px;page-break-after:avoid;break-after:avoid;padding-bottom:5px;border-bottom:2px solid ${C};font-size:${AR ? 18 : 16}px;font-weight:700;color:${C}">${title}</div>`;
+  const secs = []; const sec = title => (secs.push(title), `<div style="margin:22px 0 8px;page-break-after:avoid;break-after:avoid;padding-bottom:5px;border-bottom:2px solid ${C};font-size:${AR ? 18 : 16}px;font-weight:700;color:${C}">${title}</div>`);
   let h = `<div dir="${AR ? 'rtl' : 'ltr'}" style="${BODY};color:#1F2A37">`;
   // cover page: a destination photo, our logo on it, and "<Destination> Offer" in the corner
   { const ctry0 = (r.destinations || [])[0] || r.destination || ''; const cov = coverFor(r, ctry0);
     if (priced && !brochure && cov) { const isCv = brand(coById(r.company)).cv; const lg = ABS(isCv ? 'brand/cv-logo-white.png' : 'brand/lc-logo-white.png');
       const bg = /^https?:/.test(cov) ? `<img src="${esc(cov)}" alt="" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover">` : photoTag(cov, 'position:absolute;inset:0;width:100%;height:100%;object-fit:cover');
-      h += `<div style="position:relative;height:268mm;border-radius:6px;overflow:hidden;background:#0F4C5C;page-break-after:always;break-after:page;margin-bottom:12px">${bg}
-        <div style="position:absolute;inset:0;background:linear-gradient(180deg,rgba(0,0,0,.38) 0%,rgba(0,0,0,0) 26%,rgba(0,0,0,0) 62%,rgba(0,0,0,.55) 100%)"></div>
-        <img src="${esc(lg)}" alt="" style="position:absolute;top:34px;${AR ? 'right' : 'left'}:36px;height:74px;filter:drop-shadow(0 2px 6px rgba(0,0,0,.35))">
+      h += `<div data-cover="1" dir="${AR ? 'rtl' : 'ltr'}" style="font-family:${AR ? 'Tajawal,' : ''}Poppins,Arial,sans-serif;position:relative;height:268mm;border-radius:6px;overflow:hidden;background:#0F4C5C;page-break-after:always;break-after:page;margin-bottom:12px">${bg}
+        <div style="position:absolute;inset:0;background:linear-gradient(180deg,rgba(0,0,0,.6) 0%,rgba(0,0,0,.25) 18%,rgba(0,0,0,0) 32%,rgba(0,0,0,0) 60%,rgba(0,0,0,.6) 100%)"></div>
+        <img src="${esc(lg)}" alt="" style="position:absolute;top:34px;left:36px;height:80px;filter:drop-shadow(0 1px 2px rgba(0,0,0,.6)) drop-shadow(0 3px 10px rgba(0,0,0,.45))">
         <div style="position:absolute;bottom:34px;${AR ? 'left' : 'right'}:36px;text-align:${AR ? 'left' : 'right'};color:#fff;text-shadow:0 2px 10px rgba(0,0,0,.4)">
           <div style="font-size:30px;font-weight:700;line-height:1.1">${esc(AR ? 'رحلة ' + arOf(ctry0) : ctry0 + ' Tour')}</div>
-          ${r.arrival ? `<div style="font-size:15px;margin-top:8px">${esc(pd(r.arrival))} – ${esc(pd(r.departure))}</div>` : ''}<div style="font-size:13px;opacity:.9;margin-top:3px">${nights ? esc(L.days(nights + 1, nights)) : ''}${r.no ? ` · ${AR ? 'رقم العرض' : 'Quotation'} <span dir="ltr">${esc(r.no)}</span>` : ''}</div></div></div>`; } }
+          ${r.arrival ? `<div style="font-size:15px;margin-top:8px">${esc(pd(r.arrival))} – ${esc(pd(r.departure))}</div>` : ''}<div style="font-size:13px;opacity:.9;margin-top:3px">${nights ? esc(L.days(nights + 1, nights)) : ''}${r.no ? ` · ${AR ? 'رقم العرض' : 'Quotation'} <span dir="ltr">${esc(r.no)}</span>` : ''}</div></div></div>%%TOC%%`; } }
   // header: logo and company on one side, trip title on the other
   const head = `<div style="margin:0 0 4px;font-size:12px;font-weight:700;letter-spacing:${AR ? 0 : '.08em'};color:${C};text-transform:${AR ? 'none' : 'uppercase'}">${nights ? L.days(nights + 1, nights) : ''}${dest ? ' · ' + esc(AR ? (r.destinations || [r.destination]).map(arOf).join(' و ') : dest) : ''}</div>
     <div style="font-size:${AR ? 26 : 24}px;font-weight:700;color:#111827;line-height:1.25">${esc(AR && !r.title && !r.titleAr ? 'رحلة ' + (r.destinations || [r.destination]).filter(Boolean).map(arOf).join(' و ') : T(r.title || dest + ' tour', r.titleAr))}</div>${r.subtitle ? `<div style="color:#4B5563;font-size:14px">${esc(T(r.subtitle, r.subtitleAr))}</div>` : ''}${!brochure && r.arrival ? `<div style="color:#4B5563;margin-top:2px">${esc(pd(r.arrival))} – ${esc(pd(r.departure))}</div>` : ''}`;
@@ -246,10 +247,18 @@ function itinDoc(r, priced, brochure, lang = 'en') {
   if (inc0 || incExtra) h += keep(sec(L.inc) + list((acts.length ? noFee(inc0) : (inc0 || '')) + incExtra, true));
   if (exc0 || excExtra) h += keep(sec(L.exc) + list((exc0 || '') + excExtra, false));
   const terms = T(r.terms, r.termsAr);
+  { const ctry1 = (r.destinations || [])[0] || r.destination || ''; const kn = KNOW[ctry1] || (/bali/i.test(dest) ? KNOW.Bali : null);
+    if (kn && !brochure) { const i = AR ? 1 : 0; const nm = AR ? arOf(ctry1) : ctry1; const al = AR ? 'right' : 'left';
+      h += `<div style="page-break-before:always;break-before:page"></div>` + sec(AR ? 'تعرّف على ' + nm : 'Know ' + nm)
+        + `<table style="width:100%;border-collapse:separate;border-spacing:6px;margin:0 -6px">${[0, 4].map(o => `<tr>${kn.facts.slice(o, o + 4).map(f => `<td style="background:#F5F1E8;border-radius:6px;padding:8px 10px;vertical-align:top;width:25%"><div style="font-size:9.5px;color:#8A6A35;text-transform:${AR ? 'none' : 'uppercase'};letter-spacing:${AR ? 0 : '.08em'}">${esc(AR ? f[2] : f[0])}</div><div style="font-size:11.5px;font-weight:700;margin-top:2px">${esc(AR ? f[3] : f[1])}</div></td>`).join('')}</tr>`).join('')}</table>`
+        + `<p style="font-size:12.5px;line-height:1.6;color:#374151;margin:10px 0 12px">${esc(kn.about[i])}</p>`
+        + `<table style="width:100%;border-collapse:separate;border-spacing:8px 0;margin:0 -8px 12px;page-break-inside:avoid"><tr><td style="background:#ECF7F1;border-radius:6px;padding:10px 14px;vertical-align:top;width:50%"><div style="font-weight:700;color:#0B7A4B;margin-bottom:4px">✓ ${AR ? 'افعل' : 'Do'}</div>${kn.dos.map(x => `<div style="font-size:12px;padding:2px 0">• ${esc(x[i])}</div>`).join('')}</td><td style="background:#FCEFEA;border-radius:6px;padding:10px 14px;vertical-align:top"><div style="font-weight:700;color:#B4441F;margin-bottom:4px">✗ ${AR ? 'لا تفعل' : "Don't"}</div>${kn.donts.map(x => `<div style="font-size:12px;padding:2px 0">• ${esc(x[i])}</div>`).join('')}</td></tr></table>`
+        + `<div style="page-break-inside:avoid"><div style="font-size:14px;font-weight:700;color:${C};margin:4px 0 6px">${AR ? 'كلمات مفيدة' : 'Words to learn'}</div><table style="width:100%;border-collapse:collapse;font-size:12px"><tr>${[AR ? 'العربية' : 'English', AR ? kn.lang[1] : kn.lang[0], AR ? 'النطق' : 'Say it'].map(x => `<th style="background:${C};color:#fff;text-align:${al};padding:6px 8px;font-weight:600">${x}</th>`).join('')}</tr>${kn.words.map(w => `<tr><td style="padding:5px 8px;border-bottom:1px solid #EEF0F3">${esc(AR ? w[1] : w[0])}</td><td style="padding:5px 8px;border-bottom:1px solid #EEF0F3;font-weight:600;color:${C}" dir="ltr">${esc(w[2])}</td><td style="padding:5px 8px;border-bottom:1px solid #EEF0F3;color:#6B7280;font-style:italic" dir="ltr">${esc(w[3])}</td></tr>`).join('')}</table></div>`; } }
   if (priced && terms) h += keep(sec(L.terms) + `<div style="white-space:pre-line;font-size:12.5px;color:#374151">${esc(terms)}</div>`);
   if (priced && t && r.validUntil) h += `<p style="color:#4B5563">${L.valid} <span dir="ltr">${esc(longDate(r.validUntil))}</span>.</p>`;
   if (priced) h += `<table style="width:100%;border-collapse:collapse;margin-top:22px;background:#F3F6F9;border-${AR ? 'right' : 'left'}:4px solid ${C}"><tr><td style="padding:12px 16px;font-size:15px;font-weight:700;color:${C}">${L.book}${AR && !b.cv ? ' · السيلان للوجهات' : ''}</td><td style="padding:12px 16px;text-align:${AR ? 'left' : 'right'};font-size:13px;line-height:1.6" dir="ltr"><b>${esc(co.phone || '')}</b><br>${esc(co.resEmail || (b.cv ? co.email : 'reservation@leceylan.me') || '')}${co.web ? '<br>' + esc(co.web) : ''}</td></tr></table>`;
-  return h + '</div>';
+  const toc = secs.length ? `<div style="page-break-after:always;break-after:page;padding-top:10px"><div style="font-size:${AR ? 26 : 28}px;font-weight:700;color:${C}">${AR ? 'محتويات رحلتك' : 'Your journey'}</div><div style="color:#6B7280;font-size:13px;margin:4px 0 18px">${AR ? 'كل ما يخص رحلتك في هذا الملف' : 'Everything about your trip, in this file'}</div>${secs.map((x, n) => `<div style="display:flex;align-items:baseline;gap:16px;padding:12px 0;border-bottom:1px solid #EEF0F3"><span style="font-size:24px;font-weight:700;color:#E8A33D;width:44px" dir="ltr">${String(n + 1).padStart(2, '0')}</span><span style="font-size:16px;font-weight:600;color:#1F2A37">${x}</span></div>`).join('')}</div>` : '';
+  return h.replace('%%TOC%%', toc) + '</div>';
 }
 
 /* ---------- airport paging sign and driver log sheet ---------- */
@@ -369,6 +378,9 @@ export function docLang(lang) { if (!cur?.kind || !cur.rec) return; showDoc(buil
 export function printDoc() {
   if (!cur) return; const w = window.open('', '_blank');
   if (!w) { toast('Allow pop-ups to print'); return; }
-  w.document.write(`<!DOCTYPE html><html><head><meta charset="utf-8"><title>${esc(cur.fn)}</title><link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;600;700&family=Tajawal:wght@400;700&display=swap" rel="stylesheet"><style>${CUR_FONT}@page{size:${cur.page || 'A4'};margin:0}body{margin:0;padding:${cur.margin === '0' ? '0' : '0 12mm'};-webkit-print-color-adjust:exact;print-color-adjust:exact}img{max-width:100%}</style></head><body>${(() => { const inner = document.querySelector('#mbody')?.innerHTML || cur.html; return cur.margin === '0' ? inner : `<table style="width:100%;border-collapse:collapse"><thead><tr><td style="height:12mm;padding:0"></td></tr></thead><tfoot><tr><td style="height:12mm;padding:0"></td></tr></tfoot><tbody><tr><td style="padding:0">${inner}</td></tr></tbody></table>`; })()}</body></html>`);
+  w.document.write(`<!DOCTYPE html><html><head><meta charset="utf-8"><title>${esc(cur.fn)}</title><link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;600;700&family=Tajawal:wght@400;700&display=swap" rel="stylesheet"><style>${CUR_FONT}@page{size:${cur.page || 'A4'};margin:0}body{margin:0;padding:0;-webkit-print-color-adjust:exact;print-color-adjust:exact}img{max-width:100%}</style></head><body>${(() => { const inner = document.querySelector('#mbody')?.innerHTML || cur.html; if (cur.margin === '0') return inner; const tmp = document.createElement('div'); tmp.innerHTML = inner; const cov = tmp.querySelector('[data-cover]'); let covH = '';
+      // the cover photo fills the whole first page, edge to edge
+      if (cov) { cov.style.height = '296.5mm'; cov.style.borderRadius = '0'; cov.style.margin = '0'; covH = cov.outerHTML; cov.remove(); }
+      return covH + `<table style="width:100%;border-collapse:collapse"><thead><tr><td style="height:12mm;padding:0"></td></tr></thead><tfoot><tr><td style="height:12mm;padding:0"></td></tr></tfoot><tbody><tr><td style="padding:0 12mm">${tmp.innerHTML}</td></tr></tbody></table>`; })()}</body></html>`);
   w.document.close(); setTimeout(() => { w.focus(); w.print(); }, 800);
 }
