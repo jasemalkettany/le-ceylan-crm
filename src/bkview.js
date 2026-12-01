@@ -31,6 +31,10 @@ const viewOnly = b => { const h = handlerOf(b); return !!h && curCo() !== h; };
   // nationality on the booking (printed on hotel vouchers)
   const nat = `<label>Nationality<input data-path="nationality" list="natDL" value="${esc(b.nationality || '')}" placeholder="e.g. United Arab Emirates"></label><datalist id="natDL">${NATS.map(n => `<option value="${esc(n)}">`).join('')}</datalist>`;
   h = h.replace(/(<div class="namegrp"><span class="nlab">Lead guest)/, nat + '$1');
+  // emails to the client (direct) or the agent
+  const who = b.direct ? 'client' : 'agent';
+  h = h.replace(/<div class="row" style="margin:-4px 0 10px;gap:8px">[\s\S]*?<\/div>/, `<div class="row" style="margin:-4px 0 10px;gap:8px"><button class="btn s p" data-act="emailDoc" data-id="confinv">✉ Email confirmation & invoice to ${who}</button><button class="btn s" data-act="emailDoc" data-id="tax">✉ Invoice only</button><button class="btn s" data-act="emailDoc" data-id="vouchers">✉ Confirmation only</button></div>`);
+  if (b.direct) h = h.replace(/(<label[^>]*>Client phone)/, `<label>Client email<input data-path="clientEmail" type="email" value="${esc(b.clientEmail || '')}" placeholder="name@example.com"></label>$1`);
   h = h.replace('<button class="btn p" data-act="saveBooking">Save</button>', '<button class="btn p" data-act="saveBooking">Save</button>' + sumBtn);
   h = h.replace(/(<\/h1><p class="lead">)/, ` <button class="btn s" data-act="costSummary" style="vertical-align:middle;margin-left:8px">📋 Costing summary</button>$1`);
   return h;
