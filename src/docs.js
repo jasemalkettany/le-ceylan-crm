@@ -332,7 +332,7 @@ export async function docPdf(d) {
   const mod = await import('html2pdf.js'); const h2p = mod.default || mod;
   const box = document.createElement('div'); box.style.cssText = 'width:186mm;background:#fff'; const sy = scrollY; box.innerHTML = d.html; document.body.appendChild(box);
   try { await hydratePhotos(box); await Promise.all([...box.querySelectorAll('img')].map(i => i.complete ? 0 : new Promise(r => { i.onload = i.onerror = r; })));
-    const opts = { margin: 12, image: { type: 'jpeg', quality: 0.95 }, html2canvas: { scale: 2, useCORS: true, backgroundColor: '#ffffff' }, jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' }, pagebreak: { mode: ['css', 'legacy'], avoid: ['tr', 'table', '[style*="page-break-inside:avoid"]'] } };
+    const opts = { margin: 12, image: { type: 'jpeg', quality: 0.98 }, html2canvas: { scale: 3.2, useCORS: true, backgroundColor: '#ffffff', letterRendering: true }, jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' }, pagebreak: { mode: ['css', 'legacy'], avoid: ['tr', 'table', '[style*="page-break-inside:avoid"]'] } };
     const cov = box.querySelector('[data-cover="1"]');
     if (!cov) return await h2p().set(opts).from(box).outputPdf('blob');
     // the cover photo fills the whole first page, edge to edge; the rest keeps its margins
