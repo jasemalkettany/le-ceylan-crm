@@ -10,11 +10,11 @@ const ABS = p => { try { return new URL(p, location.href).href; } catch (e) { re
 const isCv = co => /curative/i.test((co.group || '') + ' ' + (co.name || ''));
 /* default cover photos per destination (free Unsplash licence); Settings can replace them */
 const UNS = id => `https://images.unsplash.com/${id}?fm=jpg&q=70&w=1600&auto=format&fit=crop`;
-const SL_COVERS = [[/sigiriya|dambulla|habarana|polonnaruwa|anuradhapura/i, 'photo-1627895457805-c7bf42cb9873'], [/\bella\b|haputale|bandarawela/i, 'photo-1566296314736-6eaac1ca0cb9'], [/nuwara eliya|hatton|kitulgala|kithulgala/i, 'photo-1559038300-07cb5d6c3d27'], [/kandy/i, 'photo-1665849050430-5e8c16bacf7e'], [/galle|bentota|mirissa|hikkaduwa|weligama|unawatuna|tangalle|koggala|ahungalla|kalutara|beruwala/i, 'photo-1783125561402-394c07ffff95']];
+const SL_COVERS = [[/sigiriya|dambulla|habarana|polonnaruwa|anuradhapura/i, 'photo-1711797750174-c3750dd9d7c9'], [/yala|udawalawe|wilpattu|minneriya|kaudulla/i, 'photo-1728455470905-156f4278056a'], [/\bella\b|haputale|bandarawela/i, 'photo-1574611122955-5baa61496637'], [/nuwara eliya|hatton|kitulgala|kithulgala/i, 'photo-1559038300-07cb5d6c3d27'], [/kandy|pinnawala/i, 'photo-1778439802644-729d965c6418'], [/mirissa|weligama|tangalle|unawatuna|galle|hikkaduwa|koggala/i, 'photo-1569670380685-4582bf29a24a'], [/bentota|kalutara|beruwala|ahungalla|negombo|wadduwa|trincomalee|pasikudah|arugam/i, 'photo-1772791615983-c13f6e773082']];
 /* the cover photo follows the places on the tour; Colombo / city tours get the Lotus Tower */
 function coverFor(r, ctry) { const own = (cfg().covers || {})[ctry]; if (own) return own;
   if (ctry !== 'Sri Lanka') return ''; const pl = [...(r.route || []).flatMap(x => [x.from, x.to]), ...(r.program || []).map(d => d.overnight), ...(r.hotels || []).map(h => h.area || '')].join(' ');
-  const hit = SL_COVERS.find(([re]) => re.test(pl)); return UNS(hit ? hit[1] : 'photo-1763757699909-f212d60d5050'); }
+  const hit = SL_COVERS.find(([re]) => re.test(pl)); return UNS(hit ? hit[1] : 'photo-1623595289196-007a22dd8560'); }
 export function brand(co) {
   const cv = isCv(co);
   return { cv, color: co.color || (cv ? '#4F7942' : '#3F7BAB'), soft: cv ? '#EEF3EA' : '#EDF3F8', logo: co.logo || ABS(cv ? 'brand/cv-logo.png' : 'brand/lc-logo.png'),
