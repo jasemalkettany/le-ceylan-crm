@@ -534,6 +534,7 @@ table.rs tr.dirty td{background:#FFF8E1}
 .tag.warn{background:#FFF4D6;color:#8A5A00}
 @media(max-width:800px){.hrco .hrco-stats{grid-template-columns:repeat(3,1fr)}.hrco .kv2{grid-template-columns:1fr 1fr}}
 /* RezLive-style compact list */
+.qb-more-d{grid-column:1/-1}.qb-more-d>summary{cursor:pointer;font-size:13px;color:var(--sea,#3C79A9);margin:2px 0 8px}
 .qb-more{grid-column:1/-1;display:grid;grid-template-columns:220px 200px 110px;gap:10px}
 .qb-more select{height:42px;border:1px solid var(--line,#DDE4EC);border-radius:8px;padding:0 8px}
 .rz-list{padding:0;overflow:hidden}

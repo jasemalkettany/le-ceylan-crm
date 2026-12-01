@@ -192,8 +192,11 @@ function route() {
   if (!S.me) return; current = parseHash(); UI.edit = null; UI.multiDest = false; UI.step = 0; UI.agentQ = ''; closeModal(); if (current.name !== 'chat') closeThread();
   $('#sub')?.classList.remove('open');
   if (isStaff() && EDIT_COL[current.name]) startEdit();
-  render(); scrollTo(0, 0);
+  render(); const back = NAVSTACK.length > 1 && NAVSTACK[NAVSTACK.length - 2] === location.hash;
+  if (back) { NAVSTACK.pop(); const y = SCROLLS[location.hash] || 0; requestAnimationFrame(() => scrollTo(0, y)); setTimeout(() => scrollTo(0, y), 250); } else { if (NAVSTACK[NAVSTACK.length - 1] !== location.hash) NAVSTACK.push(location.hash); scrollTo(0, 0); }
 }
+const NAVSTACK = [location.hash], SCROLLS = {};
+window.addEventListener('scroll', () => { SCROLLS[location.hash] = scrollY; }, { passive: true });
 let LAST_HASH = location.hash;
 window.addEventListener('beforeunload', e => { if (UI.edit?.dirty) { e.preventDefault(); e.returnValue = ''; } });
 function askLeave(to) { const kind = UI.edit?.kind || '';
