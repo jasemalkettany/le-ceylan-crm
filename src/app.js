@@ -228,7 +228,7 @@ function onData() {
   render();
 }
 const EDIT_TITLE = { passenger: 'Passengers', employee: 'Employees', dayplan: 'Day plans', quote: 'Quotations', booking: 'Bookings', agent: 'Travel Agents & Customers', supplier: 'Suppliers', rate: 'Rates', itinerary: 'Itineraries', offer: 'Portal Offers', request: 'Portal requests' };
-function setCrumbs(t) { const c = $('#crumbs'); if (c) c.innerHTML = `<span>Workspace</span><span class="sep">›</span><b>${esc(t)}</b>`; document.title = t + ' · Le Ceylan'; }
+function setCrumbs(t) { const c = $('#crumbs'); if (c) c.innerHTML = `<span>Workspace</span><span class="sep">›</span><b>${esc(t)}</b>`; document.title = t + (document.body.classList.contains('cv') ? ' · Curative' : ' · Le Ceylan'); }
 setRender(() => render());
 window.LC = { S, UI, save, importRates: () => importRates(), render: () => render(), buildDoc, docPdf: d => import('./docs.js').then(m => m.docPdf(d)) };
 /* the CRM takes the look of the company chosen at the top: Curative logo and green, Le Ceylan logo and blue */
@@ -237,7 +237,7 @@ function applyTheme() { if (!isStaff()) return; coNames(); const al = S.me?.comp
   const R = document.documentElement.style; const set = (k, v) => v ? R.setProperty(k, v) : R.removeProperty(k);
   const c = co.color && cv ? co.color : cv ? '#4F7942' : '';
   set('--indigo', c); set('--orange', c); set('--indigo-d', cv ? '#3B5E31' : ''); set('--orange-d', cv ? '#3B5E31' : ''); set('--indigo2', cv ? '#EEF3EA' : ''); set('--orange2', cv ? '#EEF3EA' : '');
-  document.body.classList.toggle('cv', cv); document.documentElement.classList.toggle('cv', cv); document.querySelectorAll('.hdr .brand img').forEach(img => { const want = cv ? (co.logo || 'brand/cv-logo.png') : 'logo.png'; if (img.getAttribute('src') !== want) { img.setAttribute('src', want); img.alt = cv ? (co.name || 'Curative') : 'Le Ceylan Destinations'; } }); }
+  document.body.classList.toggle('cv', cv); document.documentElement.classList.toggle('cv', cv); { const fi = document.getElementById('favicon'); if (fi) fi.href = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23" + (cv ? '4F7942' : '3F7BAB') + "'/%3E%3Ctext x='16' y='22' text-anchor='middle' font-family='Georgia,serif' font-size='16' font-weight='700' font-style='italic' fill='white'%3E" + (cv ? 'CV' : 'LC') + "%3C/text%3E%3C/svg%3E"; } document.querySelectorAll('.hdr .brand img').forEach(img => { const want = cv ? (co.logo || 'brand/cv-logo.png') : 'logo.png'; if (img.getAttribute('src') !== want) { img.setAttribute('src', want); img.alt = cv ? (co.name || 'Curative') : 'Le Ceylan Destinations'; } }); }
 // full text on hover for cells cut with …
 document.addEventListener('mouseover', e => { const td = e.target.closest?.('table.stack td'); if (td && !td.title && td.scrollWidth > td.clientWidth) td.title = td.innerText.trim(); });
 function render() {
