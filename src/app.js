@@ -147,7 +147,7 @@ finishEmailLink().catch(() => {}).finally(() => onAuthStateChanged(auth, async u
 /* ---------- shell and routing ---------- */
 function shell() {
   const initials = (S.me.name || S.me.email || '?').split(/\s+/).map(w => w[0]).slice(0, 2).join('').toUpperCase();
-  root.innerHTML = `<header class="hdr"><button class="btn s menu-btn" data-act="menu" aria-label="Menu">☰</button><div class="brand"><img src="logo.png" alt="Le Ceylan Destinations" class="lclogo"><div class="brand-sub"><b id="brandName">${isStaff() ? 'CRM' : 'Agents'}</b><span>${isStaff() ? '' : esc(S.myAgent?.name || '')}</span></div></div><span class="sp"></span>
+  root.innerHTML = `<header class="hdr"><button class="btn s menu-btn" data-act="menu" aria-label="Menu">☰</button><div class="brand"><img src="${document.documentElement.classList.contains('cv') && isStaff() ? 'brand/cv-logo.png' : 'logo.png'}" alt="Le Ceylan Destinations" class="lclogo"><div class="brand-sub"><b id="brandName">${isStaff() ? 'CRM' : 'Agents'}</b><span>${isStaff() ? '' : esc(S.myAgent?.name || '')}</span></div></div><span class="sp"></span>
     ${isStaff() && ['admin', 'manager'].includes(S.me.role) ? `<button class="btn s" data-act="previewAgent">View agent portal</button>` : ''}${isStaff() ? `<select id="coSel" aria-label="Company"></select>` : ''}<input id="q" placeholder="Search…" aria-label="Search">
     <div class="me"><i>${esc(initials)}</i><div><b>${esc(S.me.name || S.me.email)}</b><span>${esc(isStaff() ? roleName(S.me.role) : 'Travel agent')}</span></div><button class="link" data-act="logout">Sign out</button></div></header>${S.me._preview ? `<div class="pvbar">Preview: you are seeing the agent portal as <b>${esc(S.myAgent?.name || '')}</b> sees it. Saving and sending are switched off. <button class="btn s" data-act="exitPreview">Back to the CRM</button></div>` : ''}
   <nav class="mods" id="mods">${mods().map(m => `<a href="#/${m.k === 'hr' && !UI.canHR ? 'leave' : m.items[0][0]}" data-mod="${m.k}">${ico(m.icon)}<span>${m.label}</span>${m.k === 'dashboard' && isStaff() ? '<em class="badge" id="reqBadge" hidden></em>' : m.k === 'chat' ? '<em class="badge" id="chatBadge" hidden></em>' : ''}</a>`).join('')}</nav>
@@ -221,11 +221,12 @@ function setCrumbs(t) { const c = $('#crumbs'); if (c) c.innerHTML = `<span>Work
 setRender(() => render());
 window.LC = { S, UI, save, importRates: () => importRates(), render: () => render(), buildDoc, docPdf: d => import('./docs.js').then(m => m.docPdf(d)) };
 /* the CRM takes the look of the company chosen at the top: Curative logo and green, Le Ceylan logo and blue */
-function applyTheme() { if (!isStaff()) return; coNames(); const al = S.me?.companies || []; const id = curCo() || (al.length === 1 ? al[0] : ''); const co = id ? coById(id) : {}; const cv = /curative/i.test((co.group || '') + ' ' + (co.name || ''));
+function applyTheme() { if (!isStaff()) return; coNames(); const al = S.me?.companies || []; const id = curCo() || (al.length === 1 ? al[0] : ''); const co = id ? coById(id) : {}; let cv = /curative/i.test((co.group || '') + ' ' + (co.name || ''));
+  try { if (co.name) localStorage.setItem('lc_cv', cv ? '1' : '0'); else cv = !!id && localStorage.getItem('lc_cv') === '1'; } catch (e) { }
   const R = document.documentElement.style; const set = (k, v) => v ? R.setProperty(k, v) : R.removeProperty(k);
   const c = co.color && cv ? co.color : cv ? '#4F7942' : '';
   set('--indigo', c); set('--orange', c); set('--indigo-d', cv ? '#3B5E31' : ''); set('--orange-d', cv ? '#3B5E31' : ''); set('--indigo2', cv ? '#EEF3EA' : ''); set('--orange2', cv ? '#EEF3EA' : '');
-  document.body.classList.toggle('cv', cv); document.querySelectorAll('.hdr .brand img').forEach(img => { const want = cv ? (co.logo || 'brand/cv-logo.png') : 'logo.png'; if (img.getAttribute('src') !== want) { img.setAttribute('src', want); img.alt = cv ? (co.name || 'Curative') : 'Le Ceylan Destinations'; } }); }
+  document.body.classList.toggle('cv', cv); document.documentElement.classList.toggle('cv', cv); document.querySelectorAll('.hdr .brand img').forEach(img => { const want = cv ? (co.logo || 'brand/cv-logo.png') : 'logo.png'; if (img.getAttribute('src') !== want) { img.setAttribute('src', want); img.alt = cv ? (co.name || 'Curative') : 'Le Ceylan Destinations'; } }); }
 // full text on hover for cells cut with …
 document.addEventListener('mouseover', e => { const td = e.target.closest?.('table.stack td'); if (td && !td.title && td.scrollWidth > td.clientWidth) td.title = td.innerText.trim(); });
 function render() {
