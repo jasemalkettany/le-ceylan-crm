@@ -23,6 +23,15 @@ P.bookings = { title: 'My bookings', render() {
 } };
 
 export const AGENTBK_A = {
+  agLoginEdit(id) { const u = S.users.find(x => x.id === id); if (!u) return;
+    openModal('Edit agency login', `<div style="display:grid;gap:10px"><label>Full name<input id="alName" value="${esc(u.name || '')}"></label>
+      <label>Agent company<select id="alAgent">${S.agents.slice().sort((a, b) => (a.name || '').localeCompare(b.name || '')).map(a => `<option value="${esc(a.id)}" ${a.id === u.agentId ? 'selected' : ''}>${esc(a.name)}</option>`).join('')}</select></label>
+      <label>Login email<input value="${esc(u.email || '')}" readonly></label>
+      <p class="note" style="margin:0">The login email can't be changed. To use a new email, suspend this login and create a new one. Company details (address, currency, emails, phone) are edited under Agency details.</p></div>`, `<button class="btn p" data-act="agLoginSave" data-id="${esc(id)}">Save</button>`); },
+  async agLoginSave(id) { const u = S.users.find(x => x.id === id); if (!u) return; const name = $('#alName').value.trim(); if (!name) return toast('Enter the name.');
+    const agentId = $('#alAgent').value; const ok = await save('users', { ...u, name, agentId }, { silent: true }); if (ok === false) return;
+    S.users.filter(x => x.role === 'agent' && x.agentAdmin === false && x.agentId === u.agentId && agentId !== u.agentId).forEach(x => save('users', { ...x, agentId }, { silent: true }));
+    closeModal(); toast('Saved'); window.LC?.render(); },
   abkTab(_, el) { UI.abk.tab = el.dataset.k; P.bookings && window.LC?.render(); },
   abkFilter() { Object.assign(UI.abk, { q: $('#abkQ').value, from: $('#abkFrom').value, to: $('#abkTo').value }); window.LC?.render(); },
   abkClear() { Object.assign(UI.abk, { q: '', from: '', to: '' }); window.LC?.render(); },
