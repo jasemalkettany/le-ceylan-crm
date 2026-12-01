@@ -14,7 +14,7 @@ const paxOf = r => num(r.adults) + num(r.children);
 V.dashboard = { title: 'Dashboard', render() {
   const qs = S.quotes.filter(inCo), bk = S.bookings.filter(inCo);
   const t = today();
-  const live = bk.filter(b => b.status !== 'Cancelled' && !b.hideDash && (b.status === 'Cancellation requested' || (b.departure || b.arrival || '9') >= t));
+  const live = bk.filter(b => b.status !== 'Cancelled' && !b.hideDash && (b.status === 'Cancellation requested' || (b.status !== 'Completed' && (b.departure || b.arrival || '9') >= t)));
   const awaiting = live.filter(b => (b.status || 'Under process') === 'Under process');
   const confirmed = live.filter(b => b.status === 'Confirmed');
   const onTour = live.filter(b => b.arrival && b.arrival <= t && (b.departure || b.arrival) >= t);
@@ -53,7 +53,7 @@ V.quotes = { title: 'Quotations', render() {
   <div class="card"><div class="row" style="margin-bottom:10px">${sel('qst', [['', 'All statuses'], 'Draft', 'Sent', 'Booked', 'Lost'], st, 'data-filter="qst" style="width:auto"')}</div>
   ${table(['Ref', 'Agent', 'Destinations', 'Travel dates', 'Pax', 'Selling ', 'Status', 'By'], r.map(q => `<tr class="click" data-go="quote/${esc(q.id)}"><td><b class="ref">${esc(q.no)}</b>${q.option ? ' <span class="note">' + esc(q.option) + '</span>' : ''}</td><td>${esc(agentName(q.agent))}</td><td>${esc(destOf(q)) || '—'}</td><td>${q.arrival ? esc(q.arrival) + ' → ' + esc(q.departure || '') : '—'}</td><td>${paxOf(q)}</td><td class="num">${esc(fmt(totals(q).sell, q.currency))}</td><td>${tagFor(q.status || 'Draft')}</td><td class="note">${esc(userName(q.createdBy))}</td></tr>`), 'No quotations yet.')}</div>`;
 } };
-const isPast = b => (b.departure || b.arrival || '9') < today() && b.status !== 'Cancellation requested';
+const isPast = b => b.status !== 'Cancellation requested' && (b.status === 'Completed' || (b.departure || b.arrival || '9') < today());
 V.pastbookings = { title: 'Past bookings', render() { UI.pastMode = true; try { return V.bookings.render(); } finally { UI.pastMode = false; } } };
 V.bookings = { title: 'Bookings', render() {
   const st = UI.filter.bst || '', past = !!UI.pastMode;
