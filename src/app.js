@@ -233,7 +233,7 @@ function onData() {
 const EDIT_TITLE = { passenger: 'Passengers', employee: 'Employees', dayplan: 'Day plans', quote: 'Quotations', booking: 'Bookings', agent: 'Travel Agents & Customers', supplier: 'Suppliers', rate: 'Rates', itinerary: 'Itineraries', offer: 'Portal Offers', request: 'Portal requests' };
 function setCrumbs(t) { const c = $('#crumbs'); if (c) c.innerHTML = `<span>Workspace</span><span class="sep">›</span><b>${esc(t)}</b>`; document.title = t + (document.body.classList.contains('cv') ? ' · Curative' : ' · Le Ceylan'); }
 setRender(() => render());
-window.LC = { S, UI, save, importRates: () => importRates(), render: () => render(), buildDoc, docPdf: d => import('./docs.js').then(m => m.docPdf(d)),
+window.LC = { S, UI, save, del: (c, id) => isAdmin() ? remove(c, id) : false, importRates: () => importRates(), render: () => render(), buildDoc, docPdf: d => import('./docs.js').then(m => m.docPdf(d)),
   // tutorial filming: a picture of what is on screen now, saved as a JPG download
   snap: async name => { const m = await import('html2canvas'); const h2c = m.default || m; const c = await h2c(document.body, { scale: 1.5, useCORS: true, backgroundColor: '#ffffff', x: scrollX, y: scrollY, width: innerWidth, height: innerHeight, windowWidth: innerWidth, windowHeight: innerHeight }); const a = document.createElement('a'); a.href = c.toDataURL('image/jpeg', 0.92); a.download = name + '.jpg'; document.body.appendChild(a); a.click(); a.remove(); return [c.width, c.height]; } };
 /* the CRM takes the look of the company chosen at the top: Curative logo and green, Le Ceylan logo and blue */
