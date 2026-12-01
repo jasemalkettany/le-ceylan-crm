@@ -87,8 +87,8 @@ V.requests = { title: 'Portal requests', render() {
 EDIT.request = r => `<div class="card"><h2>${esc(r.title || 'Availability request')} ${tagFor(r.status || 'New request')}</h2>
   <div class="grid"><div><span class="note">Agent</span><div><b>${esc(agentName(r.agentId))}</b> · ${esc(r.byName)}</div></div><div><span class="note">Dates</span><div>${esc(r.arrival)} → ${esc(r.departure)}</div></div><div><span class="note">Pax</span><div>${num(r.adults)} adults${num(r.children) ? ', ' + num(r.children) + ' children' : ''}</div></div><div><span class="note">Nationality</span><div>${esc(r.nationality)}</div></div></div>
   <p style="white-space:pre-line">${esc(r.notes)}</p>
-  <div class="grid">${field('Status', sel('status', ['New request', 'In progress', 'Quoted', 'Confirmed', 'Declined'], r.status || 'New request'))}</div><div style="margin-top:10px">${field('Reply shown to the agent', area('reply', r.reply))}</div></div>
-  <div class="row"><button class="btn p" data-act="saveRequest">Save</button>${r.quote ? `<a class="btn" ${go('quote/' + esc(r.quote))}>Open quotation</a>` : `<button class="btn a" data-act="reqToQuote">Create quotation</button>`}<a class="btn" href="#/requests">Back</a></div>`;
+  <div class="grid">${field('Status', sel('status', ['New request', 'In progress', 'Quoted', 'Confirmed', 'Declined', ...(r.kind === 'cancel' ? ['Cancellation requested', 'Cancelled'] : [])], r.status || 'New request'))}</div><div style="margin-top:10px">${field('Reply shown to the agent', area('reply', r.reply))}</div></div>
+  <div class="row"><button class="btn p" data-act="saveRequest">Save</button>${r.kind === 'cancel' && r.booking ? `<a class="btn a" ${go('booking/' + esc(r.booking))}>Open booking</a>` : r.quote ? `<a class="btn" ${go('quote/' + esc(r.quote))}>Open quotation</a>` : `<button class="btn a" data-act="reqToQuote">Create quotation</button>`}<a class="btn" href="#/requests">Back</a></div>`;
 
 /* ---------- users and logins ---------- */
 export const SECS = [['sales', 'Sales'], ['operations', 'Operations'], ['rates', 'Rates & supply'], ['finance', 'Finance'], ['hr', 'HR'], ['admin', 'Admin']];

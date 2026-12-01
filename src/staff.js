@@ -40,7 +40,7 @@ V.dashboard = { title: 'Dashboard', render() {
       <a ${go('quotes')}><div><b>Open quotations</b><span>Draft, sent or awaiting approval</span></div><em>${openQ.length}</em></a>
       <a ${go('requests')} class="${reqs ? 'hot' : ''}"><div><b>Portal requests</b><span>New requests from agents</span></div><em>${reqs}</em></a>
       <a ${go('bookings')}><div><b>Under process</b><span>Confirmations outstanding</span></div><em>${awaiting.length}</em></a>
-      ${(() => { const cx = live.filter(b => b.status === 'Cancellation requested'); return `<a ${cx.length === 1 ? `href="#/booking/${esc(cx[0].id)}"` : go('bookings')} class="${cx.length ? 'hot' : ''}"><div><b>Cancellation requests</b><span>Waiting for the admin or a manager</span></div><em>${cx.length}</em></a>`; })()}
+      ${(() => { const cx = live.filter(b => b.status === 'Cancellation requested'); const cq = (S.requests || []).filter(q => q.kind === 'cancel' && q.status === 'Cancellation requested'); const n = cx.length + cq.length; return `<a ${cx.length === 1 && !cq.length ? `href="#/booking/${esc(cx[0].id)}"` : cq.length === 1 && !cx.length ? `href="#/request/${esc(cq[0].id)}"` : go(cq.length ? 'requests' : 'bookings')} class="${n ? 'hot' : ''}"><div><b>Cancellation requests</b><span>Waiting for the admin or a manager</span></div><em>${n}</em></a>`; })()}
       <a ${go('bookings')} class="${onTour.length ? 'hot' : ''}"><div><b>On tour</b><span>Travelling right now</span></div><em>${onTour.length}</em></a></div>
   </div></div>`;
 } };
