@@ -1,7 +1,7 @@
 import { auth, db, doc, getDoc, setDoc, writeBatch, collection, onAuthStateChanged, signInWithEmailAndPassword, signOut, sendPasswordResetEmail, createLogin, sysSend } from './fb.js';
 import { uploadPhotos, hydratePhotos, programText } from './core.js';
 import { S, UI, $, esc, num, fmt, today, addDays, toast, clone, cfg, coById, agentName, supName, isStaff, isAdmin, curCo, totals, flatLines, save, remove, nextNo, savePortalCopy, startData, stopAll,
-  openModal, closeModal, confirmBtn, download, csv, LINE_TYPES, DEST, CURS, tagFor, destsOk, destCur, dailyFx, tourNo, opCompanyFor, icAmount, countryCur, payLinks, received, nameSync, coNames } from './core.js';
+  openModal, closeModal, confirmBtn, download, csv, LINE_TYPES, DEST, CURS, tagFor, destsOk, destCur, dailyFx, tourNo, opCompanyFor, icAmount, countryCur, payLinks, received, nameSync, coNames, nextAgentCode } from './core.js';
 import { V, EDIT, ratePicker, calcText, crumbs, DEFAULT_TERMS, DEFAULT_INC, DEFAULT_EXC } from './staff.js';
 import { RATE_COLS, RATE_PAGES, accessFields, ROLE_PRESETS, SHEET_COLS, dayPicker } from './admin.js';
 import { P } from './portal.js';
@@ -208,7 +208,7 @@ function startEdit() {
 function blank(kind) {
   const co = curCo() || cfg().companies[0]?.id || ''; const cur = coById(co).currency || 'AED';
   return ({ quote: { company: co, currency: cur, status: 'Draft', option: 'Option A', adults: 2, children: 0, destinations: [], hotelsIncluded: true, transportIncluded: true, hotels: [], transport: [], activities: [], misc: [], markupMethod: 'percent', markup: cfg().markup ?? 15, discountPct: 0, terms: DEFAULT_TERMS, inclusions: DEFAULT_INC, exclusions: DEFAULT_EXC, fx: {} },
-    agent: { company: co, currency: 'USD', creditDays: 0, type: 'Travel Agent' }, supplier: (() => { const t = UI.nextSupType || 'Hotel'; UI.nextSupType = ''; return { type: t, currency: destCur('Sri Lanka', t === 'Driver' ? 'Transfer' : t), destination: 'Sri Lanka' }; })(), passenger: { docs: [] },
+    agent: { company: co, currency: 'USD', creditDays: 0, type: 'Travel Agent', code: nextAgentCode() }, supplier: (() => { const t = UI.nextSupType || 'Hotel'; UI.nextSupType = ''; return { type: t, currency: destCur('Sri Lanka', t === 'Driver' ? 'Transfer' : t), destination: 'Sri Lanka' }; })(), passenger: { docs: [] },
     rate: { type: (UI.rateTypes || ['Hotel'])[0], currency: destCur('Sri Lanka', (UI.rateTypes || ['Hotel'])[0]), unit: (UI.rateTypes || ['Hotel'])[0] === 'Hotel' ? 'per room per night' : 'per person', meal: (UI.rateTypes || ['Hotel'])[0] === 'Hotel' ? 'BB' : '', destination: 'Sri Lanka' },
     itinerary: { destination: 'Sri Lanka', currency: 'USD', published: false, program: [], photos: [] }, offer: { destination: 'Sri Lanka', currency: 'AED', published: false, photos: [] }, dayplan: { destination: 'Sri Lanka', photos: [] }, employee: { status: 'Active', branch: 'UAE', company: co, annualLeave: 30, contractType: 'Full time', salaryCur: 'AED' }, hrdoc: { kind: 'companyDoc', company: co, category: 'Trade licence' }, hrco: { kind: 'company', company: UI.hrcoNew || co } })[kind] || {};
 }
@@ -580,7 +580,7 @@ Object.assign(A, {
   async leaveSave(to) { closeModal(); const btn = document.querySelector('#main [data-act="saveQuote"], #main [data-act="saveBooking"], #main [data-act="saveSimple"]'); if (!btn) { A.leaveDiscard(to); return; }
     const e = UI.edit; await A[btn.dataset.act](btn.dataset.id, btn); if (UI.edit === e && e?.rec && !e.rec.id) return; if (UI.edit) UI.edit.dirty = false; UI.leaving = true; location.hash = to; },
   async saveSimple(col) { if (!UI.edit.rec.name) { toast('Name is needed'); return; } if (badPhones()) { toast('Please correct the phone number marked in red'); return; }
-    if (col === 'agents' && !UI.edit.rec.code) UI.edit.rec.code = 'AGT-' + String(await nextNo('agentNo', '', 0)).padStart(6, '0');
+    if (col === 'agents' && !UI.edit.rec.code) UI.edit.rec.code = nextAgentCode();
     const id = await save(col, UI.edit.rec); if (id) location.hash = '#/' + col; },
   async delRec(col, btn) { if (!confirmBtn(btn, 'Click again to delete')) return; const id = UI.edit.rec.id; if (await remove(col, id)) { if (col === 'bookings') remove('portalBookings', id); location.hash = '#/' + col; } },
   async saveRate() { const r = UI.edit.rec; if (!r.supplier || !r.service) { toast('Supplier and service are needed'); return; } const s = S.suppliers.find(x => (x.name || '').toLowerCase() === r.supplier.toLowerCase()); if (s) r.supplierId = s.id; else { const sid = await save('suppliers', { name: r.supplier, type: r.type === 'Hotel' ? 'Hotel' : 'Other', destination: r.destination, currency: r.currency }, { silent: true }); r.supplierId = sid; } r.cost = num(r.cost); if (await save('rates', r)) location.hash = '#/' + (UI.ratePage || 'hotelRates'); },
