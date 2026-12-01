@@ -175,7 +175,7 @@ export async function dailyFx(force) {
 }
 export function startData(onData) {
   stopAll();
-  unsubs.push(onSnapshot(doc(db, 'settings', 'main'), s => { S.settings = s.exists() ? s.data() : null; S.loaded.settings = true; onData(); dailyFx(); }, e => { S.loaded.settings = true; onData(); }));
+  unsubs.push(onSnapshot(doc(db, 'settings', 'main'), s => { S.settings = s.exists() ? s.data() : null; S.loaded.settings = true; onData(); dailyFx(); coNames(); }, e => { S.loaded.settings = true; onData(); }));
   if (isStaff()) {
     const own = S.me.role === 'salesexec';
     for (const c of ['agents', 'suppliers', 'rates', 'itineraries', 'offers', 'dayplans', 'inquiries', 'quotes', 'bookings', 'requests', 'users', 'tasks', 'agentQuotes', 'visaRequests', 'registrations', 'contacts', 'campaigns', 'accounts']) sub(c, own && ['quotes', 'bookings'].includes(c) ? query(collection(db, c), where('createdBy', '==', S.user.uid)) : collection(db, c), onData);
@@ -224,6 +224,12 @@ export function payLinks(co, b, amount, cur) { co = co || {}; const out = []; co
   if (co.ziinaLink) out.push({ label: 'Ziina (card, Apple Pay, Google Pay)', url: co.ziinaLink });
   if (co.wioLink) out.push({ label: 'Wio payment link', url: co.wioLink });
   return out.filter(x => /^https?:\/\//i.test(x.url)); }
+/* the four companies carry their legal names (renamed once, by the first admin who opens the CRM) */
+let coNamesDone = false;
+export async function coNames() { if (coNamesDone || !S.settings || S.settings.coNamesV2 || !['admin', 'manager'].includes(S.me?.role)) return; coNamesDone = true;
+  const cos = JSON.parse(JSON.stringify(S.settings.companies || [])); const set = (c, name, country, group) => { c.name = name; c.legalName = name; if (!c.country) c.country = country; if (group && !c.group) c.group = group; };
+  cos.forEach(c => { const n = String(c.name || ''); if (/curative/i.test(n)) set(c, 'Curative Wellness & Vacations (PVT) LTD', 'Sri Lanka', 'Curative'); else if (/bali|indonesia/i.test(n)) set(c, 'PT LECEYLAN DESTINATION BALI', 'Indonesia'); else if (/sri lanka/i.test(n)) set(c, 'Le Ceylan Destinations (PVT) LTD', 'Sri Lanka'); else if (/uae|llc|emirates/i.test(n)) set(c, 'LE Ceylan LLC', 'UAE'); });
+  try { await setDoc(doc(db, 'settings', 'main'), { companies: cos, coNamesV2: true }, { merge: true }); } catch (e) { coNamesDone = false; } }
 export async function savePortalCopy(b) {
   if (!b.id) return;
   const qc = b.currency || 'AED';

@@ -1,7 +1,7 @@
 import { auth, db, doc, getDoc, setDoc, writeBatch, collection, onAuthStateChanged, signInWithEmailAndPassword, signOut, sendPasswordResetEmail, createLogin } from './fb.js';
 import { uploadPhotos, hydratePhotos, programText } from './core.js';
 import { S, UI, $, esc, num, fmt, today, addDays, toast, clone, cfg, coById, agentName, supName, isStaff, isAdmin, curCo, totals, flatLines, save, remove, nextNo, savePortalCopy, startData, stopAll,
-  openModal, closeModal, confirmBtn, download, csv, LINE_TYPES, DEST, CURS, tagFor, destsOk, destCur, dailyFx, tourNo, opCompanyFor, icAmount, countryCur, payLinks, received, nameSync } from './core.js';
+  openModal, closeModal, confirmBtn, download, csv, LINE_TYPES, DEST, CURS, tagFor, destsOk, destCur, dailyFx, tourNo, opCompanyFor, icAmount, countryCur, payLinks, received, nameSync, coNames } from './core.js';
 import { V, EDIT, ratePicker, calcText, crumbs, DEFAULT_TERMS, DEFAULT_INC, DEFAULT_EXC } from './staff.js';
 import { RATE_COLS, RATE_PAGES, accessFields, ROLE_PRESETS, SHEET_COLS, dayPicker } from './admin.js';
 import { P } from './portal.js';
@@ -217,7 +217,7 @@ function setCrumbs(t) { const c = $('#crumbs'); if (c) c.innerHTML = `<span>Work
 setRender(() => render());
 window.LC = { S, UI, save, importRates: () => importRates(), render: () => render() };
 /* the CRM takes the look of the company chosen at the top: Curative logo and green, Le Ceylan logo and blue */
-function applyTheme() { if (!isStaff()) return; const al = S.me?.companies || []; const id = curCo() || (al.length === 1 ? al[0] : ''); const co = id ? coById(id) : {}; const cv = /curative/i.test((co.group || '') + ' ' + (co.name || ''));
+function applyTheme() { if (!isStaff()) return; coNames(); const al = S.me?.companies || []; const id = curCo() || (al.length === 1 ? al[0] : ''); const co = id ? coById(id) : {}; const cv = /curative/i.test((co.group || '') + ' ' + (co.name || ''));
   const R = document.documentElement.style; const set = (k, v) => v ? R.setProperty(k, v) : R.removeProperty(k);
   const c = co.color && cv ? co.color : cv ? '#4F7942' : '';
   set('--indigo', c); set('--orange', c); set('--indigo-d', cv ? '#3B5E31' : ''); set('--orange-d', cv ? '#3B5E31' : ''); set('--indigo2', cv ? '#EEF3EA' : ''); set('--orange2', cv ? '#EEF3EA' : '');
