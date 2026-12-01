@@ -55,3 +55,26 @@ exports.mailQueue = onDocumentCreated({ document: 'mailQueue/{id}', secrets: [LC
     await ref.update({ status: 'sent', sentAt: new Date().toISOString(), from, messageId: info.messageId || '' });
   } catch (e) { await ref.update({ status: 'error', error: String(e.response || e.message || e).slice(0, 500), at2: new Date().toISOString() }); }
 });
+
+/* the same sender as a plain CloudEvent handler: reads the queued email by its id (no event decoding needed) */
+const ff = require('@google-cloud/functions-framework');
+ff.cloudEvent('mailQueueRaw', async ce => {
+  const id = String(ce.subject || '').split('/').pop(); if (!id) return; const db = admin.firestore(); const ref = db.doc('mailQueue/' + id);
+  const d = (await ref.get()).data(); if (!d || d.status !== 'queued') return;
+  await ref.update({ status: 'sending' });
+  try {
+    const me = (await db.doc('users/' + d.by).get()).data() || {};
+    if (!STAFF.includes(me.role) || me.active === false) throw new Error('Only the team can send emails');
+    const cos = ((await db.doc('settings/main').get()).data() || {}).companies || [];
+    const co = cos.find(c => c.id === d.co) || cos[0] || {}; const cv = /curative/i.test(co.name || '');
+    const host = co.smtpHost || (cv ? 'mail.curativevacations.com' : 'mail.leceylan.me'); const port = +(co.smtpPort || 465);
+    const user = co.smtpUser || co.emailFrom || (cv ? 'reservation@curativevacations.com' : 'reservation@leceylan.me');
+    const pass = (cv ? process.env.CV_SMTP_PASS : process.env.LC_SMTP_PASS) || '';
+    const atts = [];
+    for (const f of (d.files || []).slice(0, 10)) { const m = (await db.doc('files/' + f.id).get()).data(); if (!m) continue; let data = ''; for (let i = 0; i < m.parts; i++) data += ((await db.doc(`files/${f.id}/parts/${i}`).get()).data() || {}).d || ''; atts.push({ filename: f.name || m.name, content: Buffer.from(data.split(',')[1] || '', 'base64'), contentType: m.type || 'application/pdf' }); }
+    const t = nodemailer.createTransport({ host, port, secure: port === 465, auth: { user, pass }, connectionTimeout: 20000 });
+    const from = `"${(co.name || '').replace(/"/g, '')}" <${co.emailFrom || user}>`;
+    const info = await t.sendMail({ from, to: d.to, cc: d.cc || undefined, bcc: [d.bcc, co.emailBcc].filter(Boolean).join(',') || undefined, subject: d.subject, html: d.html, text: d.text, attachments: atts });
+    await ref.update({ status: 'sent', sentAt: new Date().toISOString(), from, messageId: info.messageId || '' });
+  } catch (e) { console.error('mail error', e); await ref.update({ status: 'error', error: String(e.response || e.message || e).slice(0, 500), at2: new Date().toISOString() }); }
+});
