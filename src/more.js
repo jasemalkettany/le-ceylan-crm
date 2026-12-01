@@ -6,7 +6,7 @@ import { P } from './portal.js';
 import { mediaFor } from './media.js';
 import { money } from './agentx.js';
 import { buildDoc, docPdf } from './docs.js';
-import { mySig, sigEditor, SIG_A, sigText } from './sig.js';
+import { mySig, sigEditor, SIG_A, sigText, sigsToSave } from './sig.js';
 
 let rerender = () => { };
 export const setRender = f => { rerender = f; UI.redraw = () => redraw(); };
@@ -146,7 +146,7 @@ function mailDraft(b, k, idx) {
   const co = mailCo(); const ref = b.tourNo || b.no || b.invoiceNo || '';
   const subject = prev ? (/^re:/i.test(prev.subject) ? prev.subject : 'Re: ' + prev.subject) : `Booking request ${ref} – ${b.lead || 'Guest'} – ${line.date || b.arrival || ''}`;
   const pax = `${num(b.adults)} adults${num(b.children) ? `, ${num(b.children)} children${b.childAges ? ' (' + b.childAges + ')' : ''}` : ''}`;
-  const text = `Dear ${sup?.contact || 'Reservations team'},\n\n${prev ? 'Following up on our booking below.' : 'Kindly book and confirm the following:'}\n\nOur reference: ${ref}\nGuest name: ${b.lead || ''}${b.nationality ? '\nNationality: ' + b.nationality : ''}\nService: ${line.desc || it.name || ''}\nDate: ${line.date || ''}${line.meal ? '\nMeal plan: ' + line.meal : ''}\nPax: ${pax}${it.notes ? '\nNotes: ' + it.notes : ''}\n\nPlease reply with the confirmation number.\n\n${mySig() ? `Best regards,` : S.me?.signature || `Best regards,\n${S.me?.name || ''}\n${co.legalName || co.name || ''}${co.address ? '\n' + String(co.address).replace(/\n/g, ', ') : ''}${co.phone ? '\nTel ' + co.phone : ''}\n${co.resEmail || co.emailFrom || S.me?.sendFrom || S.me?.email || ''}${co.web ? '\n' + co.web : ''}`}`;
+  const text = `Dear ${sup?.contact || 'Reservations team'},\n\n${prev ? 'Following up on our booking below.' : 'Kindly book and confirm the following:'}\n\nOur reference: ${ref}\nGuest name: ${b.lead || ''}${b.nationality ? '\nNationality: ' + b.nationality : ''}\nService: ${line.desc || it.name || ''}\nDate: ${line.date || ''}${line.meal ? '\nMeal plan: ' + line.meal : ''}\nPax: ${pax}${it.notes ? '\nNotes: ' + it.notes : ''}\n\nPlease reply with the confirmation number.\n\n${mySig(co.id) ? `Best regards,` : S.me?.signature || `Best regards,\n${S.me?.name || ''}\n${co.legalName || co.name || ''}${co.address ? '\n' + String(co.address).replace(/\n/g, ', ') : ''}${co.phone ? '\nTel ' + co.phone : ''}\n${co.resEmail || co.emailFrom || S.me?.sendFrom || S.me?.email || ''}${co.web ? '\n' + co.web : ''}`}`;
   return { to: sup?.email || (sup?.contacts || []).find(c => /reserv/i.test(c.role || ''))?.email || (sup?.contacts || [])[0]?.email || '', cc: mailFrom(), subject, text, key, threadId: prev?.threadId || '', supName: sup?.name || it.supplierName || it.name || '' };
 }
 const emailLog = b => (b.emails || []).length ? `<div class="card"><h2>Emails sent to suppliers</h2>${table(['Sent', 'To', 'Subject', 'By'], b.emails.slice().reverse().map(e => `<tr><td class="note">${esc((e.at || '').slice(0, 16).replace('T', ' '))}</td><td>${esc(e.supName || '')}<div class="note">${esc(e.to)}</div></td><td>${esc(e.subject)}</td><td>${esc(e.by)}</td></tr>`))}</div>` : '';
@@ -300,7 +300,7 @@ export const MORE_A = {
     if (mailVia() === 'app' && pdf) { // mail app: share the PDF straight into Mail where the computer allows it, otherwise download it to drag in
       if (navigator.canShare?.({ files: [pdf] })) { try { await navigator.share({ files: [pdf], title: subject, text }); } catch (e) { } } else { const a = document.createElement('a'); a.href = URL.createObjectURL(pdf); a.download = pdf.name; document.body.appendChild(a); a.click(); a.remove(); toast('Voucher PDF downloaded – drag it into the email'); } }
     if (mailVia() === 'app') { // Tasjeel mailboxes: hand the ready email to the person's own mail app
-      location.href = `mailto:${encodeURIComponent(to)}?cc=${encodeURIComponent(cc)}&subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(text + (mySig() ? '\n' + sigText() : '') + '\n\n-----\nSYSTEM GENERATED EMAIL')}`;
+      location.href = `mailto:${encodeURIComponent(to)}?cc=${encodeURIComponent(cc)}&subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(text + (mySig(mailCo().id) ? '\n' + sigText(mailCo().id) : '') + '\n\n-----\nSYSTEM GENERATED EMAIL')}`;
       const entry = { at: new Date().toISOString(), to, cc, subject, by: S.me?.name || S.me?.email || '', byUid: S.user.uid, supplier: m.key, supName: m.supName, sec: m.k, idx: +m.idx, via: 'mail app' };
       const list = [...((S.bookings.find(x => x.id === b.id) || {}).emails || []), entry];
       try { await updateDoc(doc(db, 'bookings', b.id), { emails: list }); b.emails = list; } catch (e) { }
@@ -309,7 +309,7 @@ export const MORE_A = {
     try {
       const fa = mailFrom(); const sf = fa && fa.toLowerCase() !== (S.me?.email || '').toLowerCase() ? `${mailCo().name || S.me?.name || ''} <${fa}>` : ''; // Gmail "send mail as" address, e.g. reservation@leceylan.ae
       const atts = pdf ? [{ name: pdf.name, type: 'application/pdf', b64: await new Promise(res => { const fr = new FileReader(); fr.onload = () => res(String(fr.result).split(',')[1]); fr.readAsDataURL(pdf); }) }] : [];
-      const r = await gmailSend({ to, cc, subject, text, from: sf, atts, sig: mySig() }, m.threadId);
+      const r = await gmailSend({ to, cc, subject, text, from: sf, atts, sig: mySig(mailCo().id) }, m.threadId);
       const entry = { at: new Date().toISOString(), to, cc, subject, by: S.me?.name || S.me?.email || '', byUid: S.user.uid, supplier: m.key, supName: m.supName, sec: m.k, idx: +m.idx, threadId: r.threadId || '' };
       const list = [...((S.bookings.find(x => x.id === b.id) || {}).emails || []), entry];
       await updateDoc(doc(db, 'bookings', b.id), { emails: list }); b.emails = list;
@@ -350,5 +350,5 @@ export const MORE_A = {
 };
 
 V.mysig = { title: 'My email signature', render() { if (!S.me) return ''; return `<div class="pagehead"><div><h1>My email signature</h1><p class="lead">Your name, photo, company logo, font and colour. It goes at the bottom of every email you send from the CRM.</p></div></div>${sigEditor(S.me)}<div class="row" style="margin-top:12px"><button class="btn p" data-act="sigSaveMe">Save</button></div>`; } };
-Object.assign(SIG_A, { async sigSaveMe() { try { await updateDoc(doc(db, 'users', S.user.uid), { sig: UI.sigDraft }); S.me.sig = UI.sigDraft; toast('Signature saved'); } catch (e) { toast(e.code === 'permission-denied' ? 'Ask Jasem to publish the new database rules, then save again' : 'Could not save: ' + (e.code || e.message)); } } });
+Object.assign(SIG_A, { async sigSaveMe() { try { const v = sigsToSave(S.me); await updateDoc(doc(db, 'users', S.user.uid), v); S.me.sigs = v.sigs; toast('Signature saved'); } catch (e) { toast(e.code === 'permission-denied' ? 'Ask Jasem to publish the new database rules, then save again' : 'Could not save: ' + (e.code || e.message)); } } });
 export { SIG_A };

@@ -19,13 +19,18 @@ export function sigHtml(sg, opt = {}) {
     ${sg.logo !== false ? `<img src="${esc(logoOf(co))}" alt="${esc(co.name || '')}" height="44" style="display:block;height:44px;margin-top:10px">` : ''}
   </td></tr>${sg.note ? `<tr><td colspan="2" style="padding-top:10px;font-size:10.5px;color:#9AA3AF;font-family:${f}">${esc(sg.note)}</td></tr>` : ''}</table>`;
 }
-const defSig = u => { const co = (cfg().companies || []).find(c => /llc/i.test(c.name)) || (cfg().companies || [])[0] || {}; return { on: true, name: u.name || '', title: u.title || '', mobile: u.phone || '', phone: co.phone || '', email: u.sendFrom || u.email || '', web: co.web || 'www.leceylan.me', co: co.id, font: 'Arial', color: '#3F7BAB', bold: true, logo: true, round: true }; };
+const defSig = (u, coId) => { const co = coById(coId) || (cfg().companies || []).find(c => /llc/i.test(c.name)) || (cfg().companies || [])[0] || {}; return { on: true, name: u.name || '', title: u.title || '', mobile: u.phone || '', phone: co.phone || '', email: co.resEmail || u.sendFrom || u.email || '', web: co.web || 'www.leceylan.me', co: co.id, font: 'Arial', color: '#3F7BAB', bold: true, logo: true, round: true }; };
 
 /* the editor, inside "Email & signature" */
-export function sigEditor(u) { const sg = UI.sigDraft = { ...defSig(u), ...(u.sig || {}) };
+const cosOf = u => { const all = cfg().companies || []; const mine = (u.companies || []).length ? all.filter(c => u.companies.includes(c.id)) : all; return mine.length ? mine : all; };
+const sigFor = (u, co) => (u.sigs || {})[co] || (u.sig?.co === co ? u.sig : null);
+export function sigEditor(u, coId) { UI.sigUser = u; UI.sigDrafts = UI.sigDrafts && UI.sigDrafts._u === u.id ? UI.sigDrafts : { _u: u.id };
+  const cos = cosOf(u); const co = coId || UI.sigCo && cos.some(c => c.id === UI.sigCo) && UI.sigCo || (cos.find(c => sigFor(u, c.id)) || cos[0] || {}).id; UI.sigCo = co;
+  const sg = UI.sigDraft = UI.sigDrafts[co] = UI.sigDrafts[co] || { ...defSig(u, co), ...(sigFor(u, co) || {}), co };
   const ch = (k, l) => `<label class="inl" style="display:flex;gap:6px;align-items:center"><input type="checkbox" data-sig="${k}" ${sg[k] !== false && sg[k] ? 'checked' : ''} style="width:auto"> ${l}</label>`;
   const tx = (k, l, ph = '') => `<label>${l}<input data-sig="${k}" value="${esc(sg[k] || '')}" placeholder="${esc(ph)}"></label>`;
-  return `<div class="card" style="margin:0;padding:14px"><h2 style="margin-top:0">Signature design ${ch('on', 'Use it')}</h2>
+  return `<div id="sigEd" class="card" style="margin:0;padding:14px"><h2 style="margin-top:0">Signature design ${ch('on', 'Use it')}</h2>
+  ${cos.length > 1 ? `<div class="segm" style="margin-bottom:10px;flex-wrap:wrap">${cos.map(c => `<button type="button" class="${c.id === co ? 'on' : ''}" data-act="sigCo" data-id="${esc(c.id)}">${esc(c.name)}${sigFor(u, c.id) || UI.sigDrafts[c.id] ? ' ✓' : ''}</button>`).join('')}</div><p class="note" style="margin:-4px 0 10px">One signature per company. Emails for a ${esc(cos.map(c => c.name.split(' ')[0]).filter((x, i, a) => a.indexOf(x) === i).join(' / '))} booking use that company's signature.</p>` : ''}
   <div class="grid">${tx('name', 'Name')}${tx('title', 'Job title', 'Reservations Manager')}${tx('mobile', 'Mobile', '+971 …')}${tx('phone', 'Office phone')}${tx('email', 'Email')}${tx('web', 'Website', 'www.leceylan.me')}${tx('address', 'Address (optional)')}
    <label>Company logo<select data-sig="co">${(cfg().companies || []).map(c => `<option value="${esc(c.id)}" ${c.id === sg.co ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}</select></label>
    <label>Font<select data-sig="font">${SIG_FONTS.map(f => `<option ${f === sg.font ? 'selected' : ''} style="font-family:${f}">${f}</option>`).join('')}</select></label>
@@ -40,11 +45,14 @@ document.addEventListener('input', e => { const k = e.target?.dataset?.sig; if (
 document.addEventListener('change', async e => { const el = e.target; if (el?.dataset?.sig && UI.sigDraft) { UI.sigDraft[el.dataset.sig] = el.type === 'checkbox' ? el.checked : el.value; redraw(); }
   if (el?.dataset?.sigphoto && el.files?.[0] && UI.sigDraft) { const bmp = await createImageBitmap(el.files[0]); const s = Math.min(bmp.width, bmp.height); const cv = document.createElement('canvas'); cv.width = cv.height = 180; cv.getContext('2d').drawImage(bmp, (bmp.width - s) / 2, (bmp.height - s) / 2, s, s, 0, 0, 180, 180); UI.sigDraft.photo = cv.toDataURL('image/jpeg', .85); redraw(); toast('Photo added – press Save'); } });
 export const SIG_A = {
+  sigCo(id) { const ed = document.getElementById('sigEd'); if (!ed || !UI.sigUser) return; ed.outerHTML = sigEditor(UI.sigUser, id); },
   sigNoPhoto() { if (UI.sigDraft) { UI.sigDraft.photo = ''; redraw(); } },
   async sigCopy() { const h = sigHtml(UI.sigDraft); try { await navigator.clipboard.write([new ClipboardItem({ 'text/html': new Blob([h], { type: 'text/html' }), 'text/plain': new Blob([document.getElementById('sigPrev')?.innerText || ''], { type: 'text/plain' }) })]); toast('Signature copied – paste it in your email settings'); } catch (e) { toast('Copy did not work in this browser'); } },
 };
 /* for sending: the signature of the person sending, with the photo as an inline attachment */
 /* the same signature as plain text, for emails that open in Gmail or the mail app */
-export function sigText() { const sg = S.me?.sig; if (!sg?.on) return S.me?.signature || ''; const co = coById(sg.co) || {};
-  return [sg.name, sg.title, co.name, sg.mobile ? 'M ' + sg.mobile : '', sg.phone ? 'T ' + sg.phone : '', sg.email ? 'E ' + sg.email : '', sg.web ? 'W ' + sg.web : '', sg.address].filter(Boolean).join('\n'); }
-export function mySig() { const sg = S.me?.sig; if (!sg?.on) return null; return { html: sigHtml(sg, { cid: true }), photo: sg.photo || '' }; }
+export const sigsToSave = u => { const d = { ...(UI.sigDrafts || {}) }; delete d._u; return { sigs: { ...(u.sigs || {}), ...d } }; };
+const pick = co => { const m = S.me || {}; return (co && (m.sigs || {})[co]) || (co && m.sig?.co === co ? m.sig : null) || Object.values(m.sigs || {})[0] || m.sig || null; };
+export function sigText(co) { const sg = pick(co); if (!sg?.on) return S.me?.signature || ''; const cc = coById(sg.co) || {};
+  return [sg.name, sg.title, cc.name, sg.mobile ? 'M ' + sg.mobile : '', sg.phone ? 'T ' + sg.phone : '', sg.email ? 'E ' + sg.email : '', sg.web ? 'W ' + sg.web : '', sg.address].filter(Boolean).join('\n'); }
+export function mySig(co) { const sg = pick(co); if (!sg?.on) return null; return { html: sigHtml(sg, { cid: true }), photo: sg.photo || '' }; }

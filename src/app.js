@@ -60,7 +60,7 @@ import { taskForm, myOpenTasks } from './tasks.js';
 import './geo.js';
 import { RS_A } from './ratesheet.js';
 import { PEOPLE_A } from './people.js';
-import { SIG_A, sigEditor, sigText } from './sig.js';
+import { SIG_A, sigEditor, sigText, sigsToSave } from './sig.js';
 import { COST_A, costHook, pickAgentFromText, newCostingDefaults, syncCost, syncHotels, daysFromRoute, learnRates } from './costing.js';
 
 const root = $('#root');
@@ -519,8 +519,8 @@ Object.assign(A, {
   emailDoc(kind) { const b = UI.edit?.rec; if (!b) return; const co = coById(b.company) || {}; const ag = S.agents.find(a => a.id === b.agent) || {}; const t = totals(b), bal = t.sell - received(b);
     const to = b.direct ? (b.clientEmail || '') : (ag.accountsEmail || ag.email || ''); const pl = payLinks(co, b, bal, b.currency);
     const su = kind === 'tax' ? `Invoice ${b.invoiceNo || b.no} – ${b.lead || ''} – ${co.name || ''}` : `Vouchers ${b.no} – ${b.lead || ''}`;
-    const body = kind === 'tax' ? [`Dear ${ag.contact || ag.name || b.clientName || 'partner'},`, '', `Please find attached invoice ${b.invoiceNo || b.no} for ${b.lead || 'your guests'} (${b.arrival || ''} to ${b.departure || ''}).`, `Amount due: ${fmt(bal, b.currency)}${b.dueDate ? ', due on ' + b.dueDate : ''}.`, '', pl.length ? 'Pay online:\n' + pl.map(x => `${x.label}: ${x.url}`).join('\n') : '', co.bankName ? `Bank transfer: ${co.bankName}, ${co.accName || co.legalName || co.name}${co.iban ? ', IBAN ' + co.iban : co.accNo ? ', account ' + co.accNo : ''}${co.swift ? ', SWIFT ' + co.swift : ''}` : '', '', (sigText() ? 'Best regards,\n' + sigText() : co.emailSign || `Best regards,\n${co.name || ''}`)].filter((x, i, a) => x !== '' || a[i - 1] !== '').join('\n')
-      : [`Dear ${ag.contact || ag.name || b.clientName || 'partner'},`, '', `Please find attached the vouchers for ${b.lead || 'your guests'}, tour ${b.no} (${b.arrival || ''} to ${b.departure || ''}).`, '', (sigText() ? 'Best regards,\n' + sigText() : co.emailSign || `Best regards,\n${co.name || ''}`)].join('\n');
+    const body = kind === 'tax' ? [`Dear ${ag.contact || ag.name || b.clientName || 'partner'},`, '', `Please find attached invoice ${b.invoiceNo || b.no} for ${b.lead || 'your guests'} (${b.arrival || ''} to ${b.departure || ''}).`, `Amount due: ${fmt(bal, b.currency)}${b.dueDate ? ', due on ' + b.dueDate : ''}.`, '', pl.length ? 'Pay online:\n' + pl.map(x => `${x.label}: ${x.url}`).join('\n') : '', co.bankName ? `Bank transfer: ${co.bankName}, ${co.accName || co.legalName || co.name}${co.iban ? ', IBAN ' + co.iban : co.accNo ? ', account ' + co.accNo : ''}${co.swift ? ', SWIFT ' + co.swift : ''}` : '', '', (sigText(co.id) ? 'Best regards,\n' + sigText(co.id) : co.emailSign || `Best regards,\n${co.name || ''}`)].filter((x, i, a) => x !== '' || a[i - 1] !== '').join('\n')
+      : [`Dear ${ag.contact || ag.name || b.clientName || 'partner'},`, '', `Please find attached the vouchers for ${b.lead || 'your guests'}, tour ${b.no} (${b.arrival || ''} to ${b.departure || ''}).`, '', (sigText(co.id) ? 'Best regards,\n' + sigText(co.id) : co.emailSign || `Best regards,\n${co.name || ''}`)].join('\n');
     const u = new URL('https://mail.google.com/mail/'); u.searchParams.set('view', 'cm'); u.searchParams.set('fs', '1'); const from = co.emailFrom || (/curative/i.test(co.name || '') ? '' : 'reservation@leceylan.ae'); if (from) u.searchParams.set('authuser', from); if (to) u.searchParams.set('to', to); if (co.emailBcc) u.searchParams.set('bcc', co.emailBcc); u.searchParams.set('su', su); u.searchParams.set('body', body + '\n\n-----\nSYSTEM GENERATED EMAIL');
     if (co.mailVia === 'app') { location.href = `mailto:${encodeURIComponent(to)}?${co.emailBcc ? 'bcc=' + encodeURIComponent(co.emailBcc) + '&' : ''}subject=${encodeURIComponent(su)}&body=${encodeURIComponent(body + '\n\n-----\nSYSTEM GENERATED EMAIL')}`; return; }
     window.open(u.href, '_blank', 'noopener'); },
@@ -564,7 +564,7 @@ Object.assign(A, {
       <div class="row"><span class="sp"></span><button class="btn" data-act="closeModal">Cancel</button><button class="btn p" data-act="mailSetSave" data-id="${esc(id)}">Save</button></div></div>`); },
   async mailSetSave(id) { const u = S.users.find(x => x.id === id); if (!u) return; const sendFrom = $('#msFrom').value.trim();
     if (sendFrom && !/.+@.+\..+/.test(sendFrom)) { toast('Check the send-from address'); return; }
-    if (await save('users', { ...u, mailVia: $('#msVia').value, sendFrom, signature: $('#msSig').value.trim(), sig: UI.sigDraft || u.sig || null }, { silent: true })) { closeModal(); toast('Email settings saved'); } },
+    if (await save('users', { ...u, mailVia: $('#msVia').value, sendFrom, signature: $('#msSig').value.trim(), ...sigsToSave(u) }, { silent: true })) { closeModal(); toast('Email settings saved'); } },
   editAccess(id) { const u = S.users.find(x => x.id === id); if (!u) return;
     openModal('Access — ' + (u.name || u.email), `<div style="display:grid;gap:14px"><label style="max-width:240px">Role<select id="roleEdit">${ROLES.map(([v, l]) => `<option value="${v}" ${u.role === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label><div id="accessEdit">${accessFields(u)}</div>
       <div class="row"><span class="sp"></span><button class="btn" data-act="closeModal">Cancel</button><button class="btn p" data-act="saveAccess" data-id="${esc(id)}">Save access</button></div></div>`); },
