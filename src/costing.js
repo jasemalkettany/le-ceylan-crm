@@ -49,10 +49,25 @@ export function baliRates() {
   });
 }
 const baliVeh = () => [...new Set(baliRates().map(r => r.vehicle).filter(Boolean))].sort();
+/* Bali places in the rate sheet are written in different ways ("Uluwatu / Ungasan", "Padma Resort Ubud", "Karengasem").
+   A place matches when one name contains the other. When the exact route is missing we use the same route the other way,
+   then a nearby area in the same zone, and mark the price as an estimate. */
+const BALI_ALIAS = { karengasem: 'karangasem', 'sanur harbour': 'sanur', 'padang bai': 'karangasem', candidasa: 'karangasem', sidemen: 'karangasem', lempuyang: 'karangasem', amed: 'amed', singaraja: 'lovina', munduk: 'bedugul', 'hanging garden': 'ubud', kintamani: 'ubud' };
+const BALI_ZONE = [['uluwatu', 'ungasan', 'jimbaran', 'nusa dua', 'bukit'], ['kuta', 'legian', 'seminyak', 'airport', 'tuban'], ['canggu', 'tanah lot', 'kerobokan'], ['ubud', 'kintamani', 'hanging garden', 'gianyar', 'taman safari'], ['bedugul', 'munduk', 'singaraja', 'lovina'], ['karangasem', 'amed', 'candidasa', 'sidemen', 'padang bai', 'lempuyang'], ['sanur']];
+const bnorm = x => { const v = lc(x).replace(/\s+/g, ' '); return BALI_ALIAS[v] || v; };
+const bparts = x => lc(x).split('/').map(t => bnorm(t.trim())).filter(Boolean);
+const bmatch = (rateName, place) => { const p = bnorm(place); return !!p && bparts(rateName).some(t => t === p || t.includes(p) || p.includes(t)); };
+const bzone = place => { const p = bnorm(place); return BALI_ZONE.find(z => z.some(t => t === p || p.includes(t) || t.includes(p))) || [p]; };
 function baliPick(q, r) { const v = q.veh?.type; const all = baliRates().filter(x => !v || lc(x.vehicle) === lc(v));
+  r.svcEst = '';
   if (!r.from || !r.to) return null;
-  if (lc(r.from) !== lc(r.to)) return all.find(x => lc(x.from) === lc(r.from) && lc(x.to) === lc(r.to)) || all.find(x => lc(x.name).includes(lc(r.from)) && lc(x.name).includes(lc(r.to))) || null;
-  return all.find(x => !x.to && /full ?day|tour/i.test(x.name) && lc(x.name).includes(lc(r.to))) || all.find(x => /full ?day/i.test(x.name)) || null; }
+  if (lc(r.from) !== lc(r.to)) {
+    const leg = (a, b) => all.find(x => x.from && x.to && bmatch(x.from, a) && bmatch(x.to, b));
+    let hit = leg(r.from, r.to) || leg(r.to, r.from); if (hit) return hit;
+    for (const a of bzone(r.from)) for (const b of bzone(r.to)) { hit = leg(a, b) || leg(b, a); if (hit) { r.svcEst = `estimate – no rate for ${r.from} → ${r.to}, using ${hit.name}`; return hit; } }
+    return null;
+  }
+  return all.find(x => !x.to && /full ?day|tour/i.test(x.name) && bmatch(x.name, r.to)) || all.find(x => /full ?day/i.test(x.name) && bmatch(x.name, r.to)) || all.find(x => /full ?day/i.test(x.name)) || null; }
 
 /* ---------- money lines from routing, hotels and misc ---------- */
 export function syncCost(q) {
@@ -62,7 +77,7 @@ export function syncCost(q) {
   const tr = [];
   if (q.transportIncluded !== false && isBali(q)) {
     q.route.forEach((r, i) => { if (!r.svc && !r.svcNone) { const p = baliPick(q, r); if (p) r.svc = p.id; } const x = r.svc && baliRates().find(y => y.id === r.svc);
-      if (x) tr.push({ auto: true, desc: `Day ${i + 1}: ${x.name}`, vehicle: x.vehicle, method: 'fixed', qty: num(r.cars) || 1, price: x.cost, currency: x.currency, date: r.date }); });
+      if (x) tr.push({ auto: true, desc: `Day ${i + 1}: ${r.svcEst ? `${r.from} → ${r.to} (${r.svcEst})` : x.name}`, vehicle: x.vehicle, method: 'fixed', qty: num(r.cars) || 1, price: x.cost, currency: x.currency, date: r.date }); });
   } else if (q.transportIncluded !== false) {
     if (v.type) tr.push({ auto: true, desc: `${v.type} · ${km} km · ${n} day${n === 1 ? '' : 's'}`, vehicle: v.type, method: 'mileage', km, perKm: num(v.perKm), days: 0, perDay: 0, extras: 0, currency: v.cur || 'USD', date: q.arrival });
     if (num(v.bata)) tr.push({ auto: true, desc: 'Chauffeur bata (allowance)', method: 'fixed', qty: num(v.bataDays) || n, price: num(v.bata), currency: v.bataCur || 'LKR', date: q.arrival });
@@ -370,7 +385,7 @@ export function costHook(q, path) {
   let m = path.match(/^route\.(\d+)\.(from|to|trip)$/);
   if (m) { const r = q.route[+m[1]]; if (isBali(q)) { r.svc = ''; r.svcManual = false; r.svcNone = false; } const k = kmOf(r.from, r.to, (q.destinations || [])[0]); r.km = k === '' ? (r.from === r.to ? 0 : r.km) : k; if (r.trip) { const t = kmOf(r.to || r.from, r.trip, (q.destinations || [])[0]); if (t !== '') r.km = num(r.km) + 2 * num(t); } if (m[2] === 'to') { const nx = q.route[+m[1] + 1]; if (nx && !nx.from) nx.from = r.to; } return true; }
   if (path === 'veh.type' && isBali(q)) { (q.route || []).forEach(r => { if (!r.svcManual) r.svc = ''; }); return true; }
-  m = path.match(/^route\.(\d+)\.svc$/); if (m) { const r = q.route[+m[1]]; r.svcManual = true; r.svcNone = !r.svc; return true; }
+  m = path.match(/^route\.(\d+)\.svc$/); if (m) { const r = q.route[+m[1]]; r.svcEst = ''; r.svcManual = true; r.svcNone = !r.svc; return true; }
   m = path.match(/^route\.(\d+)\.cars$/); if (m) return true;
   if (path === 'veh.type') { const v = VEH().find(x => x.name === q.veh.type); if (v) { q.veh.perKm = v.perKm; q.veh.cur = 'USD'; } return true; }
   if (path === 'veh.guide') { q.veh.guide = !!q.veh.guide; return true; }
