@@ -8,6 +8,8 @@ import { db as fdb, doc as fdoc, setDoc as fset } from './fb.js';
 /* ---------- brand per company (Le Ceylan blue / Curative green), from the formats Jasem sent ---------- */
 const ABS = p => { try { return new URL(p, location.href).href; } catch (e) { return p; } };
 const isCv = co => /curative/i.test((co.group || '') + ' ' + (co.name || ''));
+/* default cover photos per destination (free Unsplash licence); Settings can replace them */
+const COVERS = { 'Sri Lanka': 'https://images.unsplash.com/photo-1627895457805-c7bf42cb9873?fm=jpg&q=70&w=1600&auto=format&fit=crop' };
 export function brand(co) {
   const cv = isCv(co);
   return { cv, color: co.color || (cv ? '#4F7942' : '#3F7BAB'), soft: cv ? '#EEF3EA' : '#EDF3F8', logo: co.logo || ABS(cv ? 'brand/cv-logo.png' : 'brand/lc-logo.png'),
@@ -178,6 +180,16 @@ function itinDoc(r, priced, brochure, lang = 'en') {
   const C = b.color, BODY = AR ? 'font-family:CurSym,Tajawal,Arial,sans-serif;font-size:14px;line-height:1.7' : 'font-family:CurSym,Arial,Helvetica,sans-serif;font-size:13px;line-height:1.55';
   const sec = title => `<div style="margin:22px 0 8px;padding-bottom:5px;border-bottom:2px solid ${C};font-size:${AR ? 18 : 16}px;font-weight:700;color:${C}">${title}</div>`;
   let h = `<div dir="${AR ? 'rtl' : 'ltr'}" style="${BODY};color:#1F2A37">`;
+  // cover page: a destination photo, our logo on it, and "<Destination> Offer" in the corner
+  { const ctry0 = (r.destinations || [])[0] || r.destination || ''; const cov = (cfg().covers || {})[ctry0] || COVERS[ctry0];
+    if (priced && !brochure && cov) { const isCv = brand(coById(r.company)).cv; const lg = ABS(isCv ? 'brand/cv-logo-white.png' : 'brand/lc-logo-white.png');
+      const bg = /^https?:/.test(cov) ? `<img src="${esc(cov)}" alt="" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover">` : photoTag(cov, 'position:absolute;inset:0;width:100%;height:100%;object-fit:cover');
+      h += `<div style="position:relative;height:268mm;border-radius:6px;overflow:hidden;background:#0F4C5C;page-break-after:always;break-after:page;margin-bottom:12px">${bg}
+        <div style="position:absolute;inset:0;background:linear-gradient(180deg,rgba(0,0,0,.38) 0%,rgba(0,0,0,0) 26%,rgba(0,0,0,0) 62%,rgba(0,0,0,.55) 100%)"></div>
+        <img src="${esc(lg)}" alt="" style="position:absolute;top:34px;${AR ? 'right' : 'left'}:36px;height:74px;filter:drop-shadow(0 2px 6px rgba(0,0,0,.35))">
+        <div style="position:absolute;bottom:34px;${AR ? 'left' : 'right'}:36px;text-align:${AR ? 'left' : 'right'};color:#fff;text-shadow:0 2px 10px rgba(0,0,0,.4)">
+          <div style="font-size:30px;font-weight:700;line-height:1.1">${esc(AR ? 'عرض ' + arOf(ctry0) : ctry0 + ' Offer')}</div>
+          <div style="font-size:13px;opacity:.92;margin-top:6px">${nights ? esc(L.days(nights + 1, nights)) : ''}${r.arrival ? ' · <span dir="ltr">' + esc(pd(r.arrival)) + ' – ' + esc(pd(r.departure)) + '</span>' : ''}</div></div></div>`; } }
   // header: logo and company on one side, trip title on the other
   const head = `<div style="margin:0 0 4px;font-size:12px;font-weight:700;letter-spacing:${AR ? 0 : '.08em'};color:${C};text-transform:${AR ? 'none' : 'uppercase'}">${nights ? L.days(nights + 1, nights) : ''}${dest ? ' · ' + esc(AR ? (r.destinations || [r.destination]).map(arOf).join(' و ') : dest) : ''}</div>
     <div style="font-size:${AR ? 26 : 24}px;font-weight:700;color:#111827;line-height:1.25">${esc(AR && !r.title && !r.titleAr ? 'رحلة ' + (r.destinations || [r.destination]).filter(Boolean).map(arOf).join(' و ') : T(r.title || dest + ' tour', r.titleAr))}</div>${r.subtitle ? `<div style="color:#4B5563;font-size:14px">${esc(T(r.subtitle, r.subtitleAr))}</div>` : ''}${!brochure && r.arrival ? `<div style="color:#4B5563;margin-top:2px">${esc(pd(r.arrival))} – ${esc(pd(r.departure))}</div>` : ''}`;
