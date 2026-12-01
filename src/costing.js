@@ -63,7 +63,7 @@ function baliPick(q, r) { const v = q.veh?.type; const all = baliRates().filter(
   r.svcEst = '';
   if (!r.from || !r.to) return null;
   if (lc(r.from) !== lc(r.to)) {
-    const tf = all.filter(x => !/full ?day|tour/i.test(x.name)), legIn = (L, a, b) => L.find(x => x.from && x.to && bmatch(x.from, a) && bmatch(x.to, b)), leg = (a, b) => legIn(tf, a, b);
+    const tf = all.filter(x => !/full ?day|tour/i.test(x.name)), bexact = (n, p) => bparts(n).includes(bnorm(p)), legIn = (L, a, b) => L.find(x => x.from && x.to && bexact(x.from, a) && bexact(x.to, b)) || L.find(x => x.from && x.to && bmatch(x.from, a) && bmatch(x.to, b)), leg = (a, b) => legIn(tf, a, b);
     let hit = leg(r.from, r.to) || leg(r.to, r.from); if (hit) return hit;
     for (const a of bzone(r.from)) for (const b of bzone(r.to)) { hit = leg(a, b) || leg(b, a); if (hit) { r.svcEst = `estimate – no rate for ${r.from} → ${r.to}, using ${hit.name}`; return hit; } }
     return null;
