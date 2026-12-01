@@ -97,8 +97,8 @@ const MODS_AGENT = [
   { k: 'offerlist', label: 'Offers', icon: 'offers', items: [['offerlist', 'Hotel & resort offers']] },
   { k: 'packages', label: 'Full packages', icon: 'itineraries', items: [['packages', 'Full packages'], ['slbuild', 'Build a package']] },
   { k: 'requests', label: 'Requests', icon: 'requests', items: [['requests', 'My requests'], ['myquotes', 'My quotations'], ['request/new', 'Request availability']] },
-  { k: 'bookings', label: 'Bookings', icon: 'bookings', items: [['bookings', 'My bookings']] },
-  { k: 'accounts', label: 'Accounts', icon: 'finance', items: [['invoices', 'Invoices'], ['statement', 'Statement of account']] },
+  { k: 'bookings', label: 'Bookings', icon: 'bookings', items: [['bookings', 'My bookings'], ['cxreqs', 'Cancellation requests']] },
+  { k: 'accounts', label: 'Accounts', icon: 'finance', items: [['invoices', 'Invoices'], ['credit', 'Credit statement'], ['statement', 'Statement of account']] },
   { k: 'visa', label: 'Visa', icon: 'requests', items: [['visa', 'Visa requests']] },
   { k: 'account', label: 'My account', icon: 'account', items: [['account', 'Profile & branding'], ['myteam', 'My team'], ['help', 'Help & tutorials']] },
 ];
