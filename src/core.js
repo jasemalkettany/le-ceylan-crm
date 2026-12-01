@@ -219,7 +219,7 @@ export async function save(col, rec, { silent } = {}) {
 /* people's names: title, first, middle (optional) and last name; the full name is kept in lead / clientName for everything else */
 export const TITLES = ['Mr.', 'Mrs.', 'Ms.', 'Miss', 'Dr.', 'Master'];
 const NAME_FULL = { lead: 'lead', client: 'clientName' };
-export function splitName(full) { const w = String(full || '').trim().split(/\s+/).filter(Boolean); let t = ''; if (w.length && TITLES.some(x => x.replace('.', '').toLowerCase() === w[0].replace('.', '').toLowerCase())) t = TITLES.find(x => x.replace('.', '').toLowerCase() === w.shift().replace('.', '').toLowerCase());
+export function splitName(full) { const w = String(full || '').trim().split(/\s+/).filter(Boolean); let t = ''; const w0 = (w[0] || '').replace('.', '').toLowerCase(); const hit = w.length ? TITLES.find(x => x.replace('.', '').toLowerCase() === w0) : null; if (hit) { t = hit; w.shift(); }
   return { Title: t, First: w.length ? w[0] : '', Middle: w.length > 2 ? w.slice(1, -1).join(' ') : '', Last: w.length > 1 ? w[w.length - 1] : '' }; }
 export function nameSync(r, path) { const m = /^(lead|client)(Title|First|Middle|Last)$/.exec(path || ''); if (!m) return false; const k = m[1], d = splitName(r[NAME_FULL[k]]);
   ['Title', 'First', 'Middle', 'Last'].forEach(x => { if (r[k + x] === undefined) r[k + x] = d[x]; }); r[NAME_FULL[k]] = ['Title', 'First', 'Middle', 'Last'].map(x => String(r[k + x] || '').trim()).filter(Boolean).join(' '); return true; }
