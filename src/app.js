@@ -60,6 +60,7 @@ import { taskForm, myOpenTasks } from './tasks.js';
 import './geo.js';
 import { RS_A } from './ratesheet.js';
 import { PEOPLE_A } from './people.js';
+import { SIG_A, sigEditor } from './sig.js';
 import { COST_A, costHook, pickAgentFromText, newCostingDefaults, syncCost, syncHotels, daysFromRoute, learnRates } from './costing.js';
 
 const root = $('#root');
@@ -78,7 +79,7 @@ const MODS_STAFF = [
   { k: 'rates', label: 'Rates & supply', icon: 'hotelRates', items: [['rateSheet', 'Rate sheet'], ['rateUpload', 'Upload rates'], ['slkit', 'Package builder: areas & route order'], ['hotelRates', 'Hotels & Rates'], ['transportRates', 'Transport & Tours'], ['sldist', 'Sri Lanka distances'], ['activityRates', 'Activities'], ['guideRates', 'Guides'], ['hotels', 'Hotels'], ['suppliers', 'Suppliers'], ['dayplans', 'Day plans'], ['itineraries', 'Itineraries'], ['offers', 'Portal Offers'], ['approvals', 'Waiting approval']] },
   { k: 'finance', label: 'Finance', icon: 'finance', items: [['finance/sales', 'Sales'], ['finance/recv', 'Invoices'], ['finance/customers', 'Customers'], ['finance/pay', 'Bills & expenses'], ['finance/aging', 'Reports'], ['books/home', 'Books (accounting)'], ['finance/qb', 'QuickBooks']] },
   { k: 'hr', label: 'HR', icon: 'users', items: [['employees', 'Employees'], ['leave', 'Leave'], ['attendance', 'Attendance'], ['hrCompany', 'Company'], ['hrDocs', 'Company documents'], ['hrRequests', 'Service requests'], ['expiries', 'Expiry alerts']] },
-  { k: 'chat', label: 'Chat & tasks', icon: 'requests', items: [['chat', 'Team chat'], ['tasks', 'Tasks']] },
+  { k: 'chat', label: 'Chat & tasks', icon: 'requests', items: [['chat', 'Team chat'], ['tasks', 'Tasks'], ['mysig', 'My email signature']] },
   { k: 'contracts', label: 'Contracts', icon: 'contracts', items: [['contracts', 'All contracts'], ['ctemplates', 'Contract templates']] },
   { k: 'admin', label: 'Admin', icon: 'settings', items: [['users', 'Team & Users'], ['teams', 'Teams & permissions'], ['company', 'Company details'], ['approvals', 'Approvals'], ['settings', 'Settings'], ['portalset', 'Agent portal'], ['website', 'Website'], ['contacts', 'Agent contacts'], ['campaigns', 'Email campaigns']] },
 ];
@@ -424,7 +425,7 @@ function readAccess(box, role) {
 
 /* ---------- actions ---------- */
 const A = MORE_A; UI.saveQuote = () => A.saveQuote(); UI.toBooking = () => A.toBooking();
-Object.assign(A, PEOPLE_A);
+Object.assign(A, PEOPLE_A, SIG_A);
 Object.assign(A, {
   menu() { $('#sub').classList.toggle('open'); },
   logout() { signOut(auth); location.hash = ''; },
@@ -557,12 +558,13 @@ Object.assign(A, {
   mailSet(id) { const u = S.users.find(x => x.id === id); if (!u) return; const via = u.mailVia || (/@leceylan\.ae$/i.test(u.email || '') ? 'gmail' : 'app');
     openModal('Email & signature — ' + (u.name || u.email), `<div style="display:grid;gap:12px"><label>Send emails through<select id="msVia"><option value="gmail" ${via === 'gmail' ? 'selected' : ''}>Gmail: one click from the CRM (Google accounts, @leceylan.ae)</option><option value="app" ${via === 'app' ? 'selected' : ''}>Their email app: the CRM writes the email, they press Send (Tasjeel accounts, .me and curativevacations.com)</option></select></label>
       <label>Send from (shown to hotels and agents)<input id="msFrom" type="email" value="${esc(u.sendFrom || u.email || '')}" placeholder="reservation@leceylan.me"></label>
-      <label>Signature<textarea id="msSig" style="min-height:140px" placeholder="Best regards,&#10;Name&#10;Reservations · Le Ceylan Destinations&#10;+971 …">${esc(u.signature || '')}</textarea></label>
+      ${sigEditor(u)}
+      <label>Plain text signature (used when the design is off)<textarea id="msSig" style="min-height:100px" placeholder="Best regards,&#10;Name&#10;Reservations · Le Ceylan Destinations&#10;+971 …">${esc(u.signature || '')}</textarea></label>
       <p class="note">For the shared reservations mailbox, put reservation@leceylan.me in "Send from" for each person who uses it. Their own name and signature go at the bottom.</p>
       <div class="row"><span class="sp"></span><button class="btn" data-act="closeModal">Cancel</button><button class="btn p" data-act="mailSetSave" data-id="${esc(id)}">Save</button></div></div>`); },
   async mailSetSave(id) { const u = S.users.find(x => x.id === id); if (!u) return; const sendFrom = $('#msFrom').value.trim();
     if (sendFrom && !/.+@.+\..+/.test(sendFrom)) { toast('Check the send-from address'); return; }
-    if (await save('users', { ...u, mailVia: $('#msVia').value, sendFrom, signature: $('#msSig').value.trim() }, { silent: true })) { closeModal(); toast('Email settings saved'); } },
+    if (await save('users', { ...u, mailVia: $('#msVia').value, sendFrom, signature: $('#msSig').value.trim(), sig: UI.sigDraft || u.sig || null }, { silent: true })) { closeModal(); toast('Email settings saved'); } },
   editAccess(id) { const u = S.users.find(x => x.id === id); if (!u) return;
     openModal('Access — ' + (u.name || u.email), `<div style="display:grid;gap:14px"><label style="max-width:240px">Role<select id="roleEdit">${ROLES.map(([v, l]) => `<option value="${v}" ${u.role === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label><div id="accessEdit">${accessFields(u)}</div>
       <div class="row"><span class="sp"></span><button class="btn" data-act="closeModal">Cancel</button><button class="btn p" data-act="saveAccess" data-id="${esc(id)}">Save access</button></div></div>`); },

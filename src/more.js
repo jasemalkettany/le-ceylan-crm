@@ -6,6 +6,7 @@ import { P } from './portal.js';
 import { mediaFor } from './media.js';
 import { money } from './agentx.js';
 import { buildDoc, docPdf } from './docs.js';
+import { mySig, sigEditor, SIG_A } from './sig.js';
 
 let rerender = () => { };
 export const setRender = f => { rerender = f; UI.redraw = () => redraw(); };
@@ -117,11 +118,16 @@ function gToken() {
 }
 const b64 = s => btoa(unescape(encodeURIComponent(s)));
 const b64url = s => b64(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
-export function mime({ to, cc, subject, text, from, atts }) {
-  const html = `<div style="font:14px Arial,sans-serif;color:#1D2B38">${esc(text).replace(/\n/g, '<br>')}</div>`;
-  if ((atts || []).length) { const bd = 'lc' + Date.now().toString(36); const wrapB = x => x.match(/.{1,76}/g).join('\r\n');
-    return [from ? 'From: ' + from : '', 'To: ' + to, cc ? 'Cc: ' + cc : '', 'Subject: =?UTF-8?B?' + b64(subject) + '?=', 'MIME-Version: 1.0', `Content-Type: multipart/mixed; boundary="${bd}"`, '', `--${bd}`, 'Content-Type: text/html; charset=UTF-8', 'Content-Transfer-Encoding: base64', '', wrapB(b64(html)), ...atts.flatMap(a => [`--${bd}`, `Content-Type: ${a.type}; name="${a.name}"`, `Content-Disposition: attachment; filename="${a.name}"`, 'Content-Transfer-Encoding: base64', '', wrapB(a.b64)]), `--${bd}--`, ''].filter((l, i) => l || i > 4).join('\r\n'); }
-  return [from ? 'From: ' + from : '', 'To: ' + to, cc ? 'Cc: ' + cc : '', 'Subject: =?UTF-8?B?' + b64(subject) + '?=', 'MIME-Version: 1.0', 'Content-Type: text/html; charset=UTF-8', 'Content-Transfer-Encoding: base64', '', b64(html)].filter((l, i, a) => l || i > a.indexOf('Content-Transfer-Encoding: base64')).join('\r\n');
+export function mime({ to, cc, subject, text, from, atts, sig }) {
+  const html = `<div style="font:14px Arial,sans-serif;color:#1D2B38">${esc(text).replace(/\n/g, '<br>')}</div>${sig?.html || ''}`;
+  const wrapB = x => (x.match(/.{1,76}/g) || ['']).join('\r\n'); const id = () => 'lc' + Math.random().toString(36).slice(2, 10);
+  const head = [from ? 'From: ' + from : '', 'To: ' + to, cc ? 'Cc: ' + cc : '', 'Subject: =?UTF-8?B?' + b64(subject) + '?=', 'MIME-Version: 1.0'].filter(Boolean);
+  const htmlPart = ['Content-Type: text/html; charset=UTF-8', 'Content-Transfer-Encoding: base64', '', wrapB(b64(html))];
+  // the signature photo travels inside the email (cid), so it shows without loading anything
+  let body = htmlPart; const ph = sig?.photo && /^data:image\/(\w+);base64,/.exec(sig.photo);
+  if (ph) { const bd = id(); body = [`Content-Type: multipart/related; boundary="${bd}"`, '', `--${bd}`, ...htmlPart, `--${bd}`, `Content-Type: image/${ph[1]}; name="photo.${ph[1]}"`, 'Content-Transfer-Encoding: base64', 'Content-ID: <sigphoto>', 'Content-Disposition: inline; filename="photo.' + ph[1] + '"', '', wrapB(sig.photo.split(',')[1]), `--${bd}--`]; }
+  if ((atts || []).length) { const bd = id(); body = [`Content-Type: multipart/mixed; boundary="${bd}"`, '', `--${bd}`, ...body, ...atts.flatMap(a => [`--${bd}`, `Content-Type: ${a.type}; name="${a.name}"`, `Content-Disposition: attachment; filename="${a.name}"`, 'Content-Transfer-Encoding: base64', '', wrapB(a.b64)]), `--${bd}--`]; }
+  return [...head, ...body, ''].join('\r\n');
 }
 export async function gmailSend(msg, threadId) {
   const tok = await gToken();
@@ -140,7 +146,7 @@ function mailDraft(b, k, idx) {
   const co = mailCo(); const ref = b.tourNo || b.no || b.invoiceNo || '';
   const subject = prev ? (/^re:/i.test(prev.subject) ? prev.subject : 'Re: ' + prev.subject) : `Booking request ${ref} – ${b.lead || 'Guest'} – ${line.date || b.arrival || ''}`;
   const pax = `${num(b.adults)} adults${num(b.children) ? `, ${num(b.children)} children${b.childAges ? ' (' + b.childAges + ')' : ''}` : ''}`;
-  const text = `Dear ${sup?.contact || 'Reservations team'},\n\n${prev ? 'Following up on our booking below.' : 'Kindly book and confirm the following:'}\n\nOur reference: ${ref}\nGuest name: ${b.lead || ''}${b.nationality ? '\nNationality: ' + b.nationality : ''}\nService: ${line.desc || it.name || ''}\nDate: ${line.date || ''}${line.meal ? '\nMeal plan: ' + line.meal : ''}\nPax: ${pax}${it.notes ? '\nNotes: ' + it.notes : ''}\n\nPlease reply with the confirmation number.\n\n${S.me?.signature || `Best regards,\n${S.me?.name || ''}\n${co.legalName || co.name || ''}${co.address ? '\n' + String(co.address).replace(/\n/g, ', ') : ''}${co.phone ? '\nTel ' + co.phone : ''}\n${co.resEmail || co.emailFrom || S.me?.sendFrom || S.me?.email || ''}${co.web ? '\n' + co.web : ''}`}`;
+  const text = `Dear ${sup?.contact || 'Reservations team'},\n\n${prev ? 'Following up on our booking below.' : 'Kindly book and confirm the following:'}\n\nOur reference: ${ref}\nGuest name: ${b.lead || ''}${b.nationality ? '\nNationality: ' + b.nationality : ''}\nService: ${line.desc || it.name || ''}\nDate: ${line.date || ''}${line.meal ? '\nMeal plan: ' + line.meal : ''}\nPax: ${pax}${it.notes ? '\nNotes: ' + it.notes : ''}\n\nPlease reply with the confirmation number.\n\n${mySig() ? `Best regards,` : S.me?.signature || `Best regards,\n${S.me?.name || ''}\n${co.legalName || co.name || ''}${co.address ? '\n' + String(co.address).replace(/\n/g, ', ') : ''}${co.phone ? '\nTel ' + co.phone : ''}\n${co.resEmail || co.emailFrom || S.me?.sendFrom || S.me?.email || ''}${co.web ? '\n' + co.web : ''}`}`;
   return { to: sup?.email || (sup?.contacts || []).find(c => /reserv/i.test(c.role || ''))?.email || (sup?.contacts || [])[0]?.email || '', cc: mailFrom(), subject, text, key, threadId: prev?.threadId || '', supName: sup?.name || it.supplierName || it.name || '' };
 }
 const emailLog = b => (b.emails || []).length ? `<div class="card"><h2>Emails sent to suppliers</h2>${table(['Sent', 'To', 'Subject', 'By'], b.emails.slice().reverse().map(e => `<tr><td class="note">${esc((e.at || '').slice(0, 16).replace('T', ' '))}</td><td>${esc(e.supName || '')}<div class="note">${esc(e.to)}</div></td><td>${esc(e.subject)}</td><td>${esc(e.by)}</td></tr>`))}</div>` : '';
@@ -303,7 +309,7 @@ export const MORE_A = {
     try {
       const fa = mailFrom(); const sf = fa && fa.toLowerCase() !== (S.me?.email || '').toLowerCase() ? `${mailCo().name || S.me?.name || ''} <${fa}>` : ''; // Gmail "send mail as" address, e.g. reservation@leceylan.ae
       const atts = pdf ? [{ name: pdf.name, type: 'application/pdf', b64: await new Promise(res => { const fr = new FileReader(); fr.onload = () => res(String(fr.result).split(',')[1]); fr.readAsDataURL(pdf); }) }] : [];
-      const r = await gmailSend({ to, cc, subject, text, from: sf, atts }, m.threadId);
+      const r = await gmailSend({ to, cc, subject, text, from: sf, atts, sig: mySig() }, m.threadId);
       const entry = { at: new Date().toISOString(), to, cc, subject, by: S.me?.name || S.me?.email || '', byUid: S.user.uid, supplier: m.key, supName: m.supName, sec: m.k, idx: +m.idx, threadId: r.threadId || '' };
       const list = [...((S.bookings.find(x => x.id === b.id) || {}).emails || []), entry];
       await updateDoc(doc(db, 'bookings', b.id), { emails: list }); b.emails = list;
@@ -342,3 +348,7 @@ export const MORE_A = {
     try { await setDoc(doc(db, 'settings', 'main'), { companies: cos }, { merge: true }); toast('Companies set up. Fill in their details and save.'); } catch (e) { toast('Could not save: ' + (e.code || '')); }
   },
 };
+
+V.mysig = { title: 'My email signature', render() { if (!S.me) return ''; return `<div class="pagehead"><div><h1>My email signature</h1><p class="lead">Your name, photo, company logo, font and colour. It goes at the bottom of every email you send from the CRM.</p></div></div>${sigEditor(S.me)}<div class="row" style="margin-top:12px"><button class="btn p" data-act="sigSaveMe">Save</button></div>`; } };
+Object.assign(SIG_A, { async sigSaveMe() { try { await updateDoc(doc(db, 'users', S.user.uid), { sig: UI.sigDraft }); S.me.sig = UI.sigDraft; toast('Signature saved'); } catch (e) { toast(e.code === 'permission-denied' ? 'Ask Jasem to publish the new database rules, then save again' : 'Could not save: ' + (e.code || e.message)); } } });
+export { SIG_A };

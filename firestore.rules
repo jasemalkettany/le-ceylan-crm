@@ -24,7 +24,7 @@ service cloud.firestore {
       allow read: if signedIn() && (request.auth.uid == uid || isStaff());
       allow create, update, delete: if isAdmin();
       // each person may only stamp their own security dates (email check, password change)
-      allow update: if signedIn() && request.auth.uid == uid && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['emailVerifiedAt', 'pwChangedAt']);
+      allow update: if signedIn() && request.auth.uid == uid && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['emailVerifiedAt', 'pwChangedAt', 'sig', 'signature']);
       // a travel agency's main login manages its own staff: same agency, agent role only, never another main login
       allow read: if agencyAdmin() && resource.data.role == 'agent' && resource.data.agentId == me().agentId;
       allow create: if agencyAdmin() && request.resource.data.role == 'agent' && request.resource.data.agentId == me().agentId && request.resource.data.agentAdmin == false;
