@@ -64,6 +64,7 @@ import { FU_A } from './followups.js';
 import { ML_A } from './maillog.js';
 import { BV_A } from './bkview.js';
 import { AGENTBK_A } from './agentbk.js';
+import { QM_A } from './quotemail.js';
 import { brandedMail } from './mailtpl.js';
 import { HRPT_A } from './hotelreport.js';
 import { SIG_A, sigEditor, sigText, sigsToSave } from './sig.js';
@@ -438,7 +439,7 @@ function readAccess(box, role) {
 
 /* ---------- actions ---------- */
 const A = MORE_A; UI.saveQuote = () => A.saveQuote(); UI.toBooking = () => A.toBooking();
-Object.assign(A, PEOPLE_A, SIG_A, FU_A, ML_A, BV_A, HRPT_A, AGENTBK_A, CHAT_A);
+Object.assign(A, PEOPLE_A, SIG_A, FU_A, ML_A, BV_A, HRPT_A, AGENTBK_A, CHAT_A, QM_A);
 for (const k of ['saveQuote', 'saveBooking', 'saveSimple']) { const f = A[k]; if (f) A[k] = async function (...a) { const e = UI.edit; const before = e?.rec ? JSON.stringify(e.rec).length : 0; const r = await f.apply(this, a); if (e && (e.rec?.id || !before)) e.dirty = false; return r; }; }
 Object.assign(A, {
   menu() { $('#sub').classList.toggle('open'); },
