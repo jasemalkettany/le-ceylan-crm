@@ -77,7 +77,7 @@ export function syncCost(q) {
   const v = q.veh = q.veh || {}; const km = q.route.reduce((s, r) => s + num(r.km), 0);
   const tr = [];
   if (q.transportIncluded !== false && isBali(q)) {
-    q.route.forEach((r, i) => { if (!r.svc && !r.svcNone) { const p = baliPick(q, r); if (p) r.svc = p.id; } const x = r.svc && baliRates().find(y => y.id === r.svc);
+    q.route.forEach((r, i) => { if (!r.svcManual && !r.svcNone) { const p = baliPick(q, r); r.svc = p ? p.id : ''; } const x = r.svc && baliRates().find(y => y.id === r.svc);
       if (x) tr.push({ auto: true, desc: `Day ${i + 1}: ${r.svcEst ? `${r.from} → ${r.to} (${r.svcEst})` : x.name}`, vehicle: x.vehicle, method: 'fixed', qty: num(r.cars) || 1, price: x.cost, currency: x.currency, date: r.date }); });
   } else if (q.transportIncluded !== false) {
     if (v.type) tr.push({ auto: true, desc: `${v.type} · ${km} km · ${n} day${n === 1 ? '' : 's'}`, vehicle: v.type, method: 'mileage', km, perKm: num(v.perKm), days: 0, perDay: 0, extras: 0, currency: v.cur || 'USD', date: q.arrival });
