@@ -12,7 +12,7 @@ const F = {
   tax: [['taxLabel', 'Tax number name', ['TRN', 'VAT No.', 'TIN', 'NPWP', 'Tax ID']], ['trn', 'Tax / VAT registration number'], ['vat', 'VAT %', 'number'], ['vatFrom', 'VAT registered since', 'date']],
   bank: [['bankName', 'Bank name'], ['accName', 'Account name'], ['accNo', 'Account number'], ['iban', 'IBAN'], ['swift', 'SWIFT / BIC'], ['bankBranch', 'Branch'], ['bankCur', 'Account currency'], ['bank', 'Other bank accounts (free text)', 'area']],
   forms: [['invoiceTitle', 'Invoice title', ['Tax Invoice', 'Invoice', 'Commercial Invoice']], ['payTerms', 'Default payment terms, e.g. Due on receipt'], ['invoiceNotes', 'Notes printed under every invoice', 'area'], ['hideTourNo', 'Hide the tour number on invoices', 'check'], ['hideAgentRef', 'Hide the agent reference on invoices', 'check'], ['hideVatSummary', 'Hide the VAT summary', 'check']],
-  pay: [['paypalMe', 'PayPal.me name (e.g. LeCeylan) – the amount is added for each invoice'], ['ziinaLink', 'Ziina payment link (from the Ziina app)'], ['wioLink', 'Wio Business payment link'], ['cardFee', 'Card / PayPal fee note, e.g. 3.5% added for card payments'], ['emailFrom', 'Send invoices and vouchers from (email)'], ['emailBcc', 'Copy every email to (BCC)'], ['emailSign', 'Email signature', 'area']],
+  pay: [['paypalMe', 'PayPal.me name (e.g. LeCeylan) – the amount is added for each invoice'], ['ziinaLink', 'Ziina payment link (from the Ziina app)'], ['wioLink', 'Wio Business payment link'], ['cardFee', 'Card / PayPal fee note, e.g. 3.5% added for card payments'], ['emailFrom', 'Company email that sends bookings, invoices and vouchers'], ['mailVia', 'How it sends', [['gmail', 'Gmail (Google Workspace)'], ['app', 'Mail app (Tasjeel, Outlook)']]], ['emailBcc', 'Copy every email to (BCC)'], ['emailSign', 'Email signature', 'area']],
   numbers: [['short', 'Tour and invoice number prefix, e.g. LCD/{YY}/ ({YY} = year)']],
 };
 const coList = () => cfg().companies || [];
@@ -21,6 +21,7 @@ const field = (co, [k, l, t]) => { const v = co[k] ?? '', a = `data-cf="${k}"`;
   if (t === 'area') return `<label class="full">${l}<textarea ${a} rows="3">${esc(v)}</textarea></label>`;
   if (t === 'check') return `<label class="rh-chk full"><input type="checkbox" ${a} ${v ? 'checked' : ''}> ${l}</label>`;
   if (t === 'cur') return `<label>${l}<select ${a}>${CURS.map(x => `<option ${x === v ? 'selected' : ''}>${x}</option>`).join('')}</select></label>`;
+  if (Array.isArray(t) && Array.isArray(t[0])) return `<label>${l}<select ${a}>${t.map(([v, n]) => `<option value="${esc(v)}" ${String(co[k] || t[0][0]) === v ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select></label>`;
   if (Array.isArray(t)) return `<label>${l}<input ${a} list="cf_${k}" value="${esc(v)}"><datalist id="cf_${k}">${t.map(x => `<option value="${esc(x)}">`).join('')}</datalist></label>`;
   if (t === 'color') return `<label>${l}<input ${a} type="color" value="${esc(v || '#3F7BAB')}" style="height:38px;padding:2px"></label>`;
   return `<label>${l}<input ${a} type="${t || 'text'}" value="${esc(v)}"></label>`; };
