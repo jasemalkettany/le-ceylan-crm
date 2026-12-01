@@ -62,6 +62,7 @@ import { RS_A } from './ratesheet.js';
 import { PEOPLE_A } from './people.js';
 import { FU_A } from './followups.js';
 import { ML_A } from './maillog.js';
+import { BV_A } from './bkview.js';
 import { SIG_A, sigEditor, sigText, sigsToSave } from './sig.js';
 import { COST_A, costHook, pickAgentFromText, newCostingDefaults, syncCost, syncHotels, daysFromRoute, learnRates } from './costing.js';
 
@@ -153,7 +154,7 @@ function shell() {
   <nav class="mods" id="mods">${mods().map(m => `<a href="#/${m.k === 'hr' && !UI.canHR ? 'leave' : m.items[0][0]}" data-mod="${m.k}">${ico(m.icon)}<span>${m.label}</span>${m.k === 'dashboard' && isStaff() ? '<em class="badge" id="reqBadge" hidden></em>' : m.k === 'chat' ? '<em class="badge" id="chatBadge" hidden></em>' : ''}</a>`).join('')}</nav>
   <div class="body"><aside class="sub" id="sub"></aside><main id="main"><div class="empty">Opening the register…</div></main></div>${isStaff() ? '' : '<footer class="pfoot" id="pfoot"></footer>'}`;
   $('#q').addEventListener('input', () => { if (!UI.edit) render(); });
-  $('#coSel')?.addEventListener('change', e => { try { localStorage.setItem('lc_co', e.target.value); } catch (x) { } render(); });
+  $('#coSel')?.addEventListener('change', e => { try { localStorage.setItem('lc_co', e.target.value); } catch (x) { } if (/^#\/(booking|quote|supplier|agent|passenger|employee|contract|offer|itinerary|rate)\//.test(location.hash)) { location.hash = '#/dashboard'; return; } render(); });
 }
 function drawNav(routeKey) {
   const m = ROUTE_MOD(routeKey);
@@ -430,7 +431,7 @@ function readAccess(box, role) {
 
 /* ---------- actions ---------- */
 const A = MORE_A; UI.saveQuote = () => A.saveQuote(); UI.toBooking = () => A.toBooking();
-Object.assign(A, PEOPLE_A, SIG_A, FU_A, ML_A);
+Object.assign(A, PEOPLE_A, SIG_A, FU_A, ML_A, BV_A);
 Object.assign(A, {
   menu() { $('#sub').classList.toggle('open'); },
   logout() { signOut(auth); location.hash = ''; },
