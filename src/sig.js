@@ -44,4 +44,7 @@ export const SIG_A = {
   async sigCopy() { const h = sigHtml(UI.sigDraft); try { await navigator.clipboard.write([new ClipboardItem({ 'text/html': new Blob([h], { type: 'text/html' }), 'text/plain': new Blob([document.getElementById('sigPrev')?.innerText || ''], { type: 'text/plain' }) })]); toast('Signature copied – paste it in your email settings'); } catch (e) { toast('Copy did not work in this browser'); } },
 };
 /* for sending: the signature of the person sending, with the photo as an inline attachment */
+/* the same signature as plain text, for emails that open in Gmail or the mail app */
+export function sigText() { const sg = S.me?.sig; if (!sg?.on) return S.me?.signature || ''; const co = coById(sg.co) || {};
+  return [sg.name, sg.title, co.name, sg.mobile ? 'M ' + sg.mobile : '', sg.phone ? 'T ' + sg.phone : '', sg.email ? 'E ' + sg.email : '', sg.web ? 'W ' + sg.web : '', sg.address].filter(Boolean).join('\n'); }
 export function mySig() { const sg = S.me?.sig; if (!sg?.on) return null; return { html: sigHtml(sg, { cid: true }), photo: sg.photo || '' }; }

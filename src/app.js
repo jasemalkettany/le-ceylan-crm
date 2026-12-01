@@ -60,7 +60,7 @@ import { taskForm, myOpenTasks } from './tasks.js';
 import './geo.js';
 import { RS_A } from './ratesheet.js';
 import { PEOPLE_A } from './people.js';
-import { SIG_A, sigEditor } from './sig.js';
+import { SIG_A, sigEditor, sigText } from './sig.js';
 import { COST_A, costHook, pickAgentFromText, newCostingDefaults, syncCost, syncHotels, daysFromRoute, learnRates } from './costing.js';
 
 const root = $('#root');
@@ -519,8 +519,8 @@ Object.assign(A, {
   emailDoc(kind) { const b = UI.edit?.rec; if (!b) return; const co = coById(b.company) || {}; const ag = S.agents.find(a => a.id === b.agent) || {}; const t = totals(b), bal = t.sell - received(b);
     const to = b.direct ? (b.clientEmail || '') : (ag.accountsEmail || ag.email || ''); const pl = payLinks(co, b, bal, b.currency);
     const su = kind === 'tax' ? `Invoice ${b.invoiceNo || b.no} – ${b.lead || ''} – ${co.name || ''}` : `Vouchers ${b.no} – ${b.lead || ''}`;
-    const body = kind === 'tax' ? [`Dear ${ag.contact || ag.name || b.clientName || 'partner'},`, '', `Please find attached invoice ${b.invoiceNo || b.no} for ${b.lead || 'your guests'} (${b.arrival || ''} to ${b.departure || ''}).`, `Amount due: ${fmt(bal, b.currency)}${b.dueDate ? ', due on ' + b.dueDate : ''}.`, '', pl.length ? 'Pay online:\n' + pl.map(x => `${x.label}: ${x.url}`).join('\n') : '', co.bankName ? `Bank transfer: ${co.bankName}, ${co.accName || co.legalName || co.name}${co.iban ? ', IBAN ' + co.iban : co.accNo ? ', account ' + co.accNo : ''}${co.swift ? ', SWIFT ' + co.swift : ''}` : '', '', co.emailSign || `Best regards,\n${co.name || ''}`].filter((x, i, a) => x !== '' || a[i - 1] !== '').join('\n')
-      : [`Dear ${ag.contact || ag.name || b.clientName || 'partner'},`, '', `Please find attached the vouchers for ${b.lead || 'your guests'}, tour ${b.no} (${b.arrival || ''} to ${b.departure || ''}).`, '', co.emailSign || `Best regards,\n${co.name || ''}`].join('\n');
+    const body = kind === 'tax' ? [`Dear ${ag.contact || ag.name || b.clientName || 'partner'},`, '', `Please find attached invoice ${b.invoiceNo || b.no} for ${b.lead || 'your guests'} (${b.arrival || ''} to ${b.departure || ''}).`, `Amount due: ${fmt(bal, b.currency)}${b.dueDate ? ', due on ' + b.dueDate : ''}.`, '', pl.length ? 'Pay online:\n' + pl.map(x => `${x.label}: ${x.url}`).join('\n') : '', co.bankName ? `Bank transfer: ${co.bankName}, ${co.accName || co.legalName || co.name}${co.iban ? ', IBAN ' + co.iban : co.accNo ? ', account ' + co.accNo : ''}${co.swift ? ', SWIFT ' + co.swift : ''}` : '', '', (sigText() ? 'Best regards,\n' + sigText() : co.emailSign || `Best regards,\n${co.name || ''}`)].filter((x, i, a) => x !== '' || a[i - 1] !== '').join('\n')
+      : [`Dear ${ag.contact || ag.name || b.clientName || 'partner'},`, '', `Please find attached the vouchers for ${b.lead || 'your guests'}, tour ${b.no} (${b.arrival || ''} to ${b.departure || ''}).`, '', (sigText() ? 'Best regards,\n' + sigText() : co.emailSign || `Best regards,\n${co.name || ''}`)].join('\n');
     const u = new URL('https://mail.google.com/mail/'); u.searchParams.set('view', 'cm'); u.searchParams.set('fs', '1'); const from = co.emailFrom || (/curative/i.test(co.name || '') ? '' : 'reservation@leceylan.ae'); if (from) u.searchParams.set('authuser', from); if (to) u.searchParams.set('to', to); if (co.emailBcc) u.searchParams.set('bcc', co.emailBcc); u.searchParams.set('su', su); u.searchParams.set('body', body + '\n\n-----\nSYSTEM GENERATED EMAIL');
     if (co.mailVia === 'app') { location.href = `mailto:${encodeURIComponent(to)}?${co.emailBcc ? 'bcc=' + encodeURIComponent(co.emailBcc) + '&' : ''}subject=${encodeURIComponent(su)}&body=${encodeURIComponent(body + '\n\n-----\nSYSTEM GENERATED EMAIL')}`; return; }
     window.open(u.href, '_blank', 'noopener'); },

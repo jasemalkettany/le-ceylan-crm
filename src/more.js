@@ -6,7 +6,7 @@ import { P } from './portal.js';
 import { mediaFor } from './media.js';
 import { money } from './agentx.js';
 import { buildDoc, docPdf } from './docs.js';
-import { mySig, sigEditor, SIG_A } from './sig.js';
+import { mySig, sigEditor, SIG_A, sigText } from './sig.js';
 
 let rerender = () => { };
 export const setRender = f => { rerender = f; UI.redraw = () => redraw(); };
@@ -300,7 +300,7 @@ export const MORE_A = {
     if (mailVia() === 'app' && pdf) { // mail app: share the PDF straight into Mail where the computer allows it, otherwise download it to drag in
       if (navigator.canShare?.({ files: [pdf] })) { try { await navigator.share({ files: [pdf], title: subject, text }); } catch (e) { } } else { const a = document.createElement('a'); a.href = URL.createObjectURL(pdf); a.download = pdf.name; document.body.appendChild(a); a.click(); a.remove(); toast('Voucher PDF downloaded – drag it into the email'); } }
     if (mailVia() === 'app') { // Tasjeel mailboxes: hand the ready email to the person's own mail app
-      location.href = `mailto:${encodeURIComponent(to)}?cc=${encodeURIComponent(cc)}&subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(text + '\n\n-----\nSYSTEM GENERATED EMAIL')}`;
+      location.href = `mailto:${encodeURIComponent(to)}?cc=${encodeURIComponent(cc)}&subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(text + (mySig() ? '\n' + sigText() : '') + '\n\n-----\nSYSTEM GENERATED EMAIL')}`;
       const entry = { at: new Date().toISOString(), to, cc, subject, by: S.me?.name || S.me?.email || '', byUid: S.user.uid, supplier: m.key, supName: m.supName, sec: m.k, idx: +m.idx, via: 'mail app' };
       const list = [...((S.bookings.find(x => x.id === b.id) || {}).emails || []), entry];
       try { await updateDoc(doc(db, 'bookings', b.id), { emails: list }); b.emails = list; } catch (e) { }
