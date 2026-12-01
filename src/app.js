@@ -1,7 +1,7 @@
 import { auth, db, doc, getDoc, setDoc, writeBatch, collection, onAuthStateChanged, signInWithEmailAndPassword, signOut, sendPasswordResetEmail, createLogin } from './fb.js';
 import { uploadPhotos, hydratePhotos, programText } from './core.js';
 import { S, UI, $, esc, num, fmt, today, addDays, toast, clone, cfg, coById, agentName, supName, isStaff, isAdmin, curCo, totals, flatLines, save, remove, nextNo, savePortalCopy, startData, stopAll,
-  openModal, closeModal, confirmBtn, download, csv, LINE_TYPES, DEST, CURS, tagFor, destsOk, destCur, dailyFx, tourNo, opCompanyFor, icAmount, countryCur } from './core.js';
+  openModal, closeModal, confirmBtn, download, csv, LINE_TYPES, DEST, CURS, tagFor, destsOk, destCur, dailyFx, tourNo, opCompanyFor, icAmount, countryCur, payLinks, received, nameSync } from './core.js';
 import { V, EDIT, ratePicker, calcText, crumbs, DEFAULT_TERMS, DEFAULT_INC, DEFAULT_EXC } from './staff.js';
 import { RATE_COLS, RATE_PAGES, accessFields, ROLE_PRESETS, SHEET_COLS, dayPicker } from './admin.js';
 import { P } from './portal.js';
@@ -243,7 +243,7 @@ const NUMERIC = /\.(n|rate|km|perKm|days|perDay|extras|qty|price|pax|paid|amount
 function getPath(obj, path) { return path.split('.').reduce((o, k) => (o == null ? undefined : o[k]), obj); }
 function setPath(obj, path, val) { const ks = path.split('.'); let o = obj; for (let i = 0; i < ks.length - 1; i++) { const k = ks[i]; if (o[k] == null) o[k] = /^\d+$/.test(ks[i + 1]) ? [] : {}; o = o[k]; } o[ks[ks.length - 1]] = val; }
 function store(el) { const r = UI.edit?.rec; if (!r) return;
-  if (el.dataset.path) setPath(r, el.dataset.path, NUMERIC.test(el.dataset.path) && el.value !== '' ? num(el.value) : el.value);
+  if (el.dataset.path) { setPath(r, el.dataset.path, NUMERIC.test(el.dataset.path) && el.value !== '' ? num(el.value) : el.value); nameSync(r, el.dataset.path); }
   else if (el.dataset.f) { r[el.dataset.f] = el.value;
     if ((el.dataset.f === 'invTerms' || el.dataset.f === 'invoiceDate') && r.invTerms) { const n = r.invTerms === 'Due on receipt' ? 0 : num(String(r.invTerms).replace(/\D/g, '')); r.dueDate = addDays(r.invoiceDate || today(), n); const d = document.querySelector('[data-f="dueDate"]'); if (d) d.value = r.dueDate; } } }
 function refreshCalcs() { const q = UI.edit?.rec; if (!q) return; if (UI.edit.kind === 'quote' && Array.isArray(q.route)) syncCost(q);
@@ -501,6 +501,13 @@ Object.assign(A, {
     const st = S.settings || {}; const fx = { ...(st.fx || {}) }, lock = { ...(st.fxLock || {}) }, fard = { ...(st.fxFardan || {}) };
     for (const [c, r] of Object.entries(found)) { fx[c] = +(1 / r).toPrecision(6); fard[c] = today(); }
     try { await setDoc(doc(db, 'settings', 'main'), { fx, fxFardan: fard, fxLock: lock }, { merge: true }); toast('Al Fardan rates saved: ' + Object.entries(found).map(([c, r]) => c + ' ' + r).join(', ')); render(); } catch (e) { toast('Could not save: ' + (e.code || e.message)); } },
+  emailDoc(kind) { const b = UI.edit?.rec; if (!b) return; const co = coById(b.company) || {}; const ag = S.agents.find(a => a.id === b.agent) || {}; const t = totals(b), bal = t.sell - received(b);
+    const to = b.direct ? (b.clientEmail || '') : (ag.accountsEmail || ag.email || ''); const pl = payLinks(co, b, bal, b.currency);
+    const su = kind === 'tax' ? `Invoice ${b.invoiceNo || b.no} – ${b.lead || ''} – ${co.name || ''}` : `Vouchers ${b.no} – ${b.lead || ''}`;
+    const body = kind === 'tax' ? [`Dear ${ag.contact || ag.name || b.clientName || 'partner'},`, '', `Please find attached invoice ${b.invoiceNo || b.no} for ${b.lead || 'your guests'} (${b.arrival || ''} to ${b.departure || ''}).`, `Amount due: ${fmt(bal, b.currency)}${b.dueDate ? ', due on ' + b.dueDate : ''}.`, '', pl.length ? 'Pay online:\n' + pl.map(x => `${x.label}: ${x.url}`).join('\n') : '', co.bankName ? `Bank transfer: ${co.bankName}, ${co.accName || co.legalName || co.name}${co.iban ? ', IBAN ' + co.iban : co.accNo ? ', account ' + co.accNo : ''}${co.swift ? ', SWIFT ' + co.swift : ''}` : '', '', co.emailSign || `Best regards,\n${co.name || ''}`].filter((x, i, a) => x !== '' || a[i - 1] !== '').join('\n')
+      : [`Dear ${ag.contact || ag.name || b.clientName || 'partner'},`, '', `Please find attached the vouchers for ${b.lead || 'your guests'}, tour ${b.no} (${b.arrival || ''} to ${b.departure || ''}).`, '', co.emailSign || `Best regards,\n${co.name || ''}`].join('\n');
+    const u = new URL('https://mail.google.com/mail/'); u.searchParams.set('view', 'cm'); u.searchParams.set('fs', '1'); const from = co.emailFrom || (/curative/i.test(co.name || '') ? '' : 'accounts@leceylan.me'); if (from) u.searchParams.set('authuser', from); if (to) u.searchParams.set('to', to); if (co.emailBcc) u.searchParams.set('bcc', co.emailBcc); u.searchParams.set('su', su); u.searchParams.set('body', body);
+    window.open(u.href, '_blank', 'noopener'); },
   finCo(id) { try { localStorage.setItem('lc_co', id || ''); } catch (x) { } const cs = $('#coSel'); if (cs) cs.value = id || ''; render(); },
   async icPaid() { const r = UI.edit.rec; if (!r.ic?.no) return; const amt = r.ic.amount != null ? num(r.ic.amount) : icAmount(r); if (num(r.ic.paid) >= amt - .5) { r.ic.paid = 0; r.ic.paidDate = ''; } else { r.ic.paid = amt; r.ic.paidDate = today(); } const id = await save('bookings', r); if (id) { toast(r.ic.paid ? 'Intercompany invoice marked paid' : 'Marked unpaid'); render(); } },
   async icIssue() { const r = UI.edit.rec; const op = r.opCompany ?? opCompanyFor(r); if (!op) { toast('Choose the local company first'); return; }

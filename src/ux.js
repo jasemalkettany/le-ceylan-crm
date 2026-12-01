@@ -74,7 +74,19 @@ function datePair(el) {
     return;
   }
 }
+
+/* phone fields: a flag and country code picker in front of the number */
+const CC = [['AE', '971'], ['SA', '966'], ['KW', '965'], ['QA', '974'], ['BH', '973'], ['OM', '968'], ['JO', '962'], ['LB', '961'], ['IQ', '964'], ['SY', '963'], ['PS', '970'], ['YE', '967'], ['EG', '20'], ['MA', '212'], ['DZ', '213'], ['TN', '216'], ['LY', '218'], ['SD', '249'], ['LK', '94'], ['ID', '62'], ['MV', '960'], ['TH', '66'], ['MY', '60'], ['SG', '65'], ['PH', '63'], ['IN', '91'], ['PK', '92'], ['BD', '880'], ['NP', '977'], ['AF', '93'], ['IR', '98'], ['TR', '90'], ['CN', '86'], ['JP', '81'], ['KR', '82'], ['AU', '61'], ['GB', '44'], ['DE', '49'], ['FR', '33'], ['IT', '39'], ['ES', '34'], ['NL', '31'], ['CH', '41'], ['RU', '7'], ['US', '1']];
+const flagOf = cc => String.fromCodePoint(...[...cc].map(c => 127397 + c.charCodeAt(0)));
+const ccOf = v => { const d = String(v || '').replace(/[^\d+]/g, ''); if (!d.startsWith('+')) return ''; const n = d.slice(1); return CC.map(x => x[1]).filter(c => n.startsWith(c)).sort((a, b) => b.length - a.length)[0] || ''; };
+function phoneFlag(el) { if (el.dataset.ccdone || el.closest('.phwrap')) return; el.dataset.ccdone = '1'; const w = document.createElement('span'); w.className = 'phwrap'; el.parentNode.insertBefore(w, el); const sel = document.createElement('select'); sel.className = 'ccsel'; sel.setAttribute('aria-label', 'Country code');
+  sel.innerHTML = '<option value="">🌐</option>' + CC.map(([c, n]) => `<option value="${n}" data-cc="${c}">${flagOf(c)} +${n}</option>`).join(''); w.append(sel, el);
+  const sync = () => { const c = ccOf(el.value); const opt = [...sel.options].find(o => o.value === c && (c !== '1' || o.dataset.cc === 'US') && (c !== '7' || o.dataset.cc === 'RU')); sel.value = opt ? c : ''; };
+  sel.disabled = el.disabled || el.readOnly; sync(); el.addEventListener('input', sync);
+  sel.addEventListener('change', () => { const rest = String(el.value || '').replace(/^\s*\+\d*\s*/, (m) => { const c = ccOf(m.trim()); return c ? '' : m; }).replace(/^\+\d+\s*/, ''); const cur = ccOf(el.value); const body = cur ? el.value.trim().slice(el.value.trim().indexOf(cur) + cur.length).trim() : el.value.trim().replace(/^\+/, ''); el.value = sel.value ? `+${sel.value} ${body}` : body; el.dispatchEvent(new Event('input', { bubbles: true })); el.dispatchEvent(new Event('change', { bubbles: true })); el.focus(); }); }
+export function initPhoneFlags() { const run = () => document.querySelectorAll(PHONE_SEL).forEach(phoneFlag); run(); new MutationObserver(run).observe(document.body, { childList: true, subtree: true }); }
 export function initPickers() {
+  initPhoneFlags();
   document.addEventListener('change', e => { if (e.target?.type === 'date') datePair(e.target); }, true);
   // a click anywhere on a date or time field opens the calendar, not only the small icon in the corner
   document.addEventListener('click', e => { const t = e.target; if (t?.matches?.('input[type="date"],input[type="datetime-local"],input[type="month"],input[type="time"]') && !t.disabled && !t.readOnly && t.showPicker) { try { t.showPicker(); } catch (err) { } } });

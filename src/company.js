@@ -5,13 +5,14 @@ import { db, doc, setDoc } from './fb.js';
 import { V } from './staff.js';
 import { buildDoc } from './docs.js';
 
-const TABS = [['company', 'Company'], ['contact', 'Contact info'], ['tax', 'Tax'], ['bank', 'Bank details'], ['forms', 'Invoice & documents'], ['numbers', 'Numbering']];
+const TABS = [['company', 'Company'], ['contact', 'Contact info'], ['tax', 'Tax'], ['bank', 'Bank details'], ['pay', 'Online payments & email'], ['forms', 'Invoice & documents'], ['numbers', 'Numbering']];
 const F = {
   company: [['name', 'Company name (short, shown in the CRM)'], ['legalName', 'Legal name (on invoices)'], ['companyType', 'Company type, e.g. LLC, (PVT) LTD, PT'], ['country', 'Country'], ['licenceNo', 'Trade licence no.'], ['regNo', 'Registration no.'], ['group', 'Group (Le Ceylan or Curative)'], ['currency', 'Base currency', 'cur'], ['logo', 'Logo image link (leave empty for the standard logo)'], ['color', 'Brand colour', 'color']],
   contact: [['email', 'Company email'], ['phone', 'Phone'], ['whatsapp', 'WhatsApp for agents'], ['web', 'Website'], ['emergency', 'Emergency numbers (vouchers)'], ['address', 'Address', 'area']],
   tax: [['taxLabel', 'Tax number name', ['TRN', 'VAT No.', 'TIN', 'NPWP', 'Tax ID']], ['trn', 'Tax / VAT registration number'], ['vat', 'VAT %', 'number'], ['vatFrom', 'VAT registered since', 'date']],
   bank: [['bankName', 'Bank name'], ['accName', 'Account name'], ['accNo', 'Account number'], ['iban', 'IBAN'], ['swift', 'SWIFT / BIC'], ['bankBranch', 'Branch'], ['bankCur', 'Account currency'], ['bank', 'Other bank accounts (free text)', 'area']],
   forms: [['invoiceTitle', 'Invoice title', ['Tax Invoice', 'Invoice', 'Commercial Invoice']], ['payTerms', 'Default payment terms, e.g. Due on receipt'], ['invoiceNotes', 'Notes printed under every invoice', 'area'], ['hideTourNo', 'Hide the tour number on invoices', 'check'], ['hideAgentRef', 'Hide the agent reference on invoices', 'check'], ['hideVatSummary', 'Hide the VAT summary', 'check']],
+  pay: [['paypalMe', 'PayPal.me name (e.g. LeCeylan) – the amount is added for each invoice'], ['ziinaLink', 'Ziina payment link (from the Ziina app)'], ['wioLink', 'Wio Business payment link'], ['cardFee', 'Card / PayPal fee note, e.g. 3.5% added for card payments'], ['emailFrom', 'Send invoices and vouchers from (email)'], ['emailBcc', 'Copy every email to (BCC)'], ['emailSign', 'Email signature', 'area']],
   numbers: [['short', 'Tour and invoice number prefix, e.g. LCD/{YY}/ ({YY} = year)']],
 };
 const coList = () => cfg().companies || [];

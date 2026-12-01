@@ -1,5 +1,5 @@
 import { photoTag, hydratePhotos, dayDate, prettyDate, programText } from './core.js';
-import { rateTo } from './core.js';
+import { rateTo, payLinks } from './core.js';
 import { S, esc, num, fmt, today, addDays, coById, supName, agentName, totals, flatLines, received, inCo, curCo, cfg, openModal, toast, ROOM_TYPES, nightsBetween } from './core.js';
 import { routeSvg, driveTime } from './geo.js';
 import { mediaFor } from './media.js';
@@ -65,7 +65,7 @@ function invoiceDoc(r, kind) {
   ${paid ? `<tr><td style="padding:4px 12px;color:#666">PAYMENTS RECEIVED</td><td style="padding:4px 0;text-align:right">−${money(paid)}</td></tr>` : ''}${cn ? `<tr><td style="padding:4px 12px;color:#666">CREDIT NOTES</td><td style="padding:4px 0;text-align:right">−${money(cn)}</td></tr>` : ''}
   <tr><td style="padding:8px 12px;border-top:2px solid #333;font-weight:600">BALANCE DUE</td><td style="padding:8px 0;border-top:2px solid #333;text-align:right;font-weight:700;font-size:15px">${esc(qc)} ${money(bal)}</td></tr>${qc !== 'AED' && !isNaN(rateTo(qc, { currency: 'AED' })) ? `<tr><td colspan="2" style="padding:4px 0;text-align:right;color:#666;font-size:11px">AED ${money(total * rateTo(qc, { currency: 'AED' }))} · 1 ${esc(qc)} = ${rateTo(qc, { currency: 'AED' }).toFixed(4)} AED</td></tr>` : ''}</table>
   ${(tax || vat) && !co.hideVatSummary ? `<div style="margin-top:18px;font-size:10.5px;color:#666;text-transform:uppercase">VAT summary</div><table style="width:100%;border-collapse:collapse;font-size:11.5px"><tr><td style="${TD}"></td><td style="${TD};text-align:right;color:#666">RATE</td><td style="${TD};text-align:right;color:#666">${esc(qc)} VAT</td><td style="${TD};text-align:right;color:#666">${esc(qc)} NET</td></tr><tr><td style="${TD}"></td><td style="${TD};text-align:right">VAT @ ${vat}%</td><td style="${TD};text-align:right">${money(total - net)}</td><td style="${TD};text-align:right">${money(net)}</td></tr></table>` : ''}
-  ${bankBox(co, r.invoiceNote)}`;
+  ${bankBox(co, r.invoiceNote)}${(() => { const pl = tax || kind === 'proforma' ? payLinks(co, r, bal, qc) : []; return pl.length && bal > .5 ? `<div style="margin-top:12px;border:1px solid #DCE3EC;border-radius:4px;padding:12px 16px;font-size:12px"><div style="font-size:10.5px;color:#777;text-transform:uppercase;margin-bottom:6px">Pay online</div>${pl.map(x => `<div style="margin:3px 0"><b>${esc(x.label)}:</b> <a href="${esc(x.url)}" style="color:${b.color}">${esc(x.url)}</a></div>`).join('')}${co.cardFee ? `<div style="color:#666;margin-top:4px">${esc(co.cardFee)}</div>` : ''}</div>` : ''; })()}`;
 }
 /* intercompany invoice: the local company that ran the services invoices the billing company (Le Ceylan LLC) at net cost plus USD 10 handling */
 function icInvoiceDoc(r) {

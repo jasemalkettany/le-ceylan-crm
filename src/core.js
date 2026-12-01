@@ -195,6 +195,22 @@ export async function save(col, rec, { silent } = {}) {
 }
 // Agents never read the real booking (it holds your costs and markups).
 // They read this copy, which carries selling prices only.
+/* online payment: PayPal.me with the amount, the company's Ziina / Wio links, or a link pasted on the booking */
+/* people's names: title, first, middle (optional) and last name; the full name is kept in lead / clientName for everything else */
+export const TITLES = ['Mr.', 'Mrs.', 'Ms.', 'Miss', 'Dr.', 'Master'];
+const NAME_FULL = { lead: 'lead', client: 'clientName' };
+export function splitName(full) { const w = String(full || '').trim().split(/\s+/).filter(Boolean); let t = ''; if (w.length && TITLES.some(x => x.replace('.', '').toLowerCase() === w[0].replace('.', '').toLowerCase())) t = TITLES.find(x => x.replace('.', '').toLowerCase() === w.shift().replace('.', '').toLowerCase());
+  return { Title: t, First: w.length ? w[0] : '', Middle: w.length > 2 ? w.slice(1, -1).join(' ') : '', Last: w.length > 1 ? w[w.length - 1] : '' }; }
+export function nameSync(r, path) { const m = /^(lead|client)(Title|First|Middle|Last)$/.exec(path || ''); if (!m) return false; const k = m[1], d = splitName(r[NAME_FULL[k]]);
+  ['Title', 'First', 'Middle', 'Last'].forEach(x => { if (r[k + x] === undefined) r[k + x] = d[x]; }); r[NAME_FULL[k]] = ['Title', 'First', 'Middle', 'Last'].map(x => String(r[k + x] || '').trim()).filter(Boolean).join(' '); return true; }
+export function personFields(r, k, label) { const d = splitName(r[NAME_FULL[k]]); const v = x => r[k + x] !== undefined ? r[k + x] : d[x];
+  return `<div class="namegrp"><span class="nlab">${esc(label)} <span class="note">(optional)</span></span><div class="namerow"><select data-path="${k}Title" aria-label="Title"><option value="">Title</option>${TITLES.map(t => `<option ${t === v('Title') ? 'selected' : ''}>${t}</option>`).join('')}</select><input data-path="${k}First" placeholder="First name" value="${esc(v('First'))}" aria-label="First name"><input data-path="${k}Middle" placeholder="Middle (optional)" value="${esc(v('Middle'))}" aria-label="Middle name"><input data-path="${k}Last" placeholder="Last name" value="${esc(v('Last'))}" aria-label="Last name"></div></div>`; }
+export function payLinks(co, b, amount, cur) { co = co || {}; const out = []; const amt = Math.max(0, Math.round(num(amount) * 100) / 100);
+  if (b?.payLink) out.push({ label: b.payLinkLabel || 'Pay online', url: b.payLink });
+  if (co.paypalMe) { const u = String(co.paypalMe).replace(/^https?:\/\/(www\.)?paypal\.me\//i, '').replace(/\/.*$/, ''); if (u) out.push({ label: 'PayPal', url: `https://paypal.me/${encodeURIComponent(u)}${amt ? '/' + amt + (cur || '') : ''}` }); }
+  if (co.ziinaLink) out.push({ label: 'Ziina (card, Apple Pay, Google Pay)', url: co.ziinaLink });
+  if (co.wioLink) out.push({ label: 'Wio payment link', url: co.wioLink });
+  return out.filter(x => /^https?:\/\//i.test(x.url)); }
 export async function savePortalCopy(b) {
   if (!b.id) return;
   const qc = b.currency || 'AED';
@@ -202,7 +218,7 @@ export async function savePortalCopy(b) {
   const copy = { sellTotal: +t.sell.toFixed(2), flat: flatLines(b).map(l => ({ type: l.type, date: l.date, desc: l.desc, meal: l.meal, conf: l.conf, supplierName: supName(l.supplier, l), sell: +(l.sell || 0).toFixed(2) })), agent: b.agent, company: b.company, no: b.no, invoiceNo: b.invoiceNo || '', invoiceDate: b.invoiceDate || '', dueDate: b.dueDate || '', status: b.status || '', currency: qc,
     lead: b.lead || '', adults: b.adults || 0, children: b.children || 0, nationality: b.nationality || '', arrival: b.arrival || '', departure: b.departure || '', agentRef: b.agentRef || '',
     flightIn: b.flightIn || '', flightOut: b.flightOut || '', rooming: b.rooming || '', itinerary: b.itinerary || '', inclusions: b.inclusions || '', exclusions: b.exclusions || '', discount: b.discount || 0,
-    payments: (b.payments || []).map(p => ({ date: p.date || '', amount: num(p.amount) })),
+    payments: (b.payments || []).map(p => ({ date: p.date || '', amount: num(p.amount) })), payLinks: payLinks((cfg().companies || []).find(c => c.id === b.company), b, t.sell - (b.payments || []).reduce((s, p) => s + num(p.amount), 0), qc),
     program: (b.program || []).map(d => ({ title: d.title || '', description: d.description || '', overnight: d.overnight || '', meals: d.meals || '', photos: (d.photos || []).slice(0, 3) })), hotelNames: (b.hotelsIncluded === false ? [] : (b.hotels || [])).map(h => ({ name: h.name || '', category: h.category || '', checkIn: h.checkIn || '', checkOut: h.checkOut || '', meal: h.meal || '' })), destinations: b.destinations || [],
     updatedAt: new Date().toISOString() };
   try { await setDoc(doc(db, 'portalBookings', b.id), copy); } catch (e) { console.error('portal copy', e); }
