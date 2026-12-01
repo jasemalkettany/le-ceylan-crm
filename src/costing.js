@@ -5,7 +5,7 @@ import { db, doc, getDoc, setDoc, collection } from './fb.js';
 import { S, UI, esc, num, fmt, today, addDays, cfg, coById, field, table, ROOM_TYPES, nightsBetween, CURS, DEST, totals, rateTo, openModal, closeModal, toast, personFields, splitName, finalPP } from './core.js';
 import { programBuilder } from './widgets.js';
 import { buildDoc } from './docs.js';
-import { mapDiv, gmapFrame, driveTime } from './geo.js';
+import { mapDiv, gmapFrame, driveTime, GEO_MORE, geoCountry, kmApprox } from './geo.js';
 
 export const CSTEPS = ['Start', 'Routing & activities', 'Hotels', 'Miscellaneous', 'Quote & book'];
 const CUR_SHORT = ['LKR', 'USD', 'AED', 'EUR', 'IDR', 'SAR', 'QAR', 'KWD', 'OMR', 'BHD', 'GBP'];
@@ -24,7 +24,7 @@ function kit() {
   if (!kitLoading) { kitLoading = true; getDoc(doc(db, 'settings', 'srilanka')).then(s => { const t = s.exists() ? s.data() : (window.LC_SLSAMPLE || {}); kitP = window.LC_parseKit ? window.LC_parseKit(t) : { km: {}, vehicles: [] }; UI.redraw?.(); }).catch(() => { kitP = window.LC_parseKit && window.LC_SLSAMPLE ? window.LC_parseKit(window.LC_SLSAMPLE) : { km: {}, vehicles: [] }; UI.redraw?.(); }); }
   return { km: {}, vehicles: [], areas: [] };
 }
-const kmOf = (a, b) => { if (!a || !b) return ''; if (a === b) return ''; const key = [a, b].sort().join('|'); const v = num(kit().km?.[key]) || num(cfg().extraKm?.[key]); return v || ''; };
+const kmOf = (a, b, dest) => { if (!a || !b) return ''; if (a === b) return ''; const key = [a, b].sort().join('|'); const g = geoCountry(dest); const v = (g ? 0 : num(kit().km?.[key])) || num(cfg().extraKm?.[key]) || (g ? num(kmApprox(a, b, g)) : 0); return v || ''; };
 const PLACES_SL = ['Airport', 'Colombo', 'Negombo', 'Kandy', 'Dambulla', 'Sigiriya', 'Habarana', 'Polonnaruwa', 'Anuradhapura', 'Trincomalee', 'Pasikudah', 'Nuwara Eliya', 'Hatton', 'Ella', 'Kithulgala', 'Yala', 'Udawalawe', 'Tangalle', 'Mirissa', 'Weligama', 'Galle', 'Hikkaduwa', 'Bentota', 'Kalutara', 'Jaffna'];
 const places = () => [...new Set([...PLACES_SL, ...(cfg().extraPlaces || []), ...Object.keys(kit().km || {}).flatMap(x => x.split('|'))])].sort((a, b) => a === 'Airport' ? -1 : b === 'Airport' ? 1 : a.localeCompare(b));
 const VEH = () => { const k = kit().vehicles || []; const base = k.length ? k.map(v => ({ name: v.name, max: v.max, perKm: v.perKm })) : [{ name: 'Car', max: 2, perKm: 0.40 }, { name: 'KDH van', max: 9, perKm: 0.50 }, { name: 'Minibus', max: 19, perKm: 0.70 }];
@@ -110,7 +110,7 @@ function actOpts() {
   return [...names].filter(Boolean).sort();
 }
 function routing(q) {
-  const bali = isBali(q); const pl = bali ? PLACES_BALI : places(); const opt = ['', ...[...new Set([...pl, ...(cfg().extraPlaces || [])])], ['_new', '+ New place…']];
+  const bali = isBali(q); const gc = geoCountry((q.destinations || [])[0]); const pl = bali ? PLACES_BALI : gc ? Object.keys(GEO_MORE[gc]) : places(); const opt = ['', ...[...new Set([...pl, ...(gc ? [] : cfg().extraPlaces || [])])], ['_new', '+ New place…']];
   if (!(q.route || []).length) return `<div class="card empty"><b>No route yet</b><br>Start with day 1. Each new day starts where the last one ended.<div style="margin-top:12px"><button class="btn p" data-act="rtAdd">+ Day 1</button></div></div>`;
   const days = q.route.map((r, i) => `<div class="rt-day"><div class="rt-head"><b>Day ${i + 1}</b><span class="note">${esc(nice(addDays(q.arrival, i)))}</span><span class="sp"></span><button class="icon" data-act="rtDel" data-id="${i}" aria-label="Remove day">✕</button></div>
     <div class="rt-grid"><label>From${PS(`route.${i}.from`, opt, r.from)}</label><label>To${PS(`route.${i}.to`, opt, r.to)}</label>${bali ? `<label>Transfer / tour ${help('Fixed price per vehicle from the Bali transport rates. It is picked from the route; change it if needed.')}${PS(`route.${i}.svc`, [['', 'No transport this day'], ...baliRates().filter(x => !q.veh?.type || lc(x.vehicle) === lc(q.veh.type)).sort((a, b) => ((lc(b.from) === lc(r.from) && lc(b.to) === lc(r.to)) - (lc(a.from) === lc(r.from) && lc(a.to) === lc(r.to))) || a.name.localeCompare(b.name)).map(x => [x.id, `${x.name} · ${fmt(x.cost, x.currency)}`])], r.svc || '')}</label><label>Vehicles${P(`route.${i}.cars`, r.cars || 1, 'number', 'min="1" class="sm"')}</label>` : `<label>Km ${help('Filled from the Sri Lanka distance chart. Change it when the guests stop somewhere on the way.')}${P(`route.${i}.km`, r.km, 'number', 'min="0" class="md"')}</label>`}</div>
@@ -260,7 +260,7 @@ export function daysFromRoute(q) {
   return (q.route || []).map((r, i) => { const acts = (r.acts || []).filter(a => a.name).map(a => a.name);
     const title = i === 0 ? `Arrival – ${r.from === 'Airport' ? 'airport' : r.from || ''} to ${r.to || ''}`.replace(/ to $/, '') : i === n - 1 && /airport/i.test(r.to || '') ? `${r.from} to the airport – departure` : r.from === r.to || !r.to ? `${r.from} – full day` : `${r.from} to ${r.to}`;
     const ms = (q.misc || []).filter(m => m.date === addDays(q.arrival, i) && (m.desc || m.item)).map(m => (m.desc ? `${m.item && m.item !== 'Other' ? m.item + ': ' : ''}${m.desc}` : (m.item !== 'Other' ? m.item : '')).trim()).filter(Boolean);
-    const desc = [i === 0 ? (isBali(q) ? 'Welcome to Bali! Meet our chauffeur at the airport.' : 'Welcome to Sri Lanka! Meet our chauffeur guide at the airport.') : '', isBali(q) && r.svc ? (baliRates().find(x => x.id === r.svc)?.name || '').replace(/\s*·[^·]*$/, '') + '.' : '', acts.length ? 'Today: ' + acts.join(', ') + '.' : '', txt(r.to) || txt(r.from), ms.length ? ms.join('. ') + '.' : '', i === n - 1 && /airport/i.test(r.to || '') ? 'Transfer to the airport for your flight home.' : ''].filter(Boolean).join(' ');
+    const desc = [i === 0 ? (isBali(q) ? 'Welcome to Bali! Meet our chauffeur at the airport.' : `Welcome to ${(q.destinations || [])[0] || 'Sri Lanka'}! Meet our chauffeur${/sri lanka/i.test((q.destinations || [])[0] || 'Sri Lanka') ? ' guide' : ''} at the airport.`) : '', isBali(q) && r.svc ? (baliRates().find(x => x.id === r.svc)?.name || '').replace(/\s*·[^·]*$/, '') + '.' : '', acts.length ? 'Today: ' + acts.join(', ') + '.' : '', txt(r.to) || txt(r.from), ms.length ? ms.join('. ') + '.' : '', i === n - 1 && /airport/i.test(r.to || '') ? 'Transfer to the airport for your flight home.' : ''].filter(Boolean).join(' ');
     return { title, description: desc, overnight: i < n - 1 ? (r.to || r.from || '') : '', meals: '', photos: [] }; });
 }
 
@@ -358,7 +358,7 @@ export const COST_A = {
 /* change hooks: return true when the page must be redrawn */
 export function costHook(q, path) {
   let m = path.match(/^route\.(\d+)\.(from|to)$/);
-  if (m) { const r = q.route[+m[1]]; if (isBali(q)) { r.svc = ''; r.svcManual = false; r.svcNone = false; } const k = kmOf(r.from, r.to); r.km = k === '' ? (r.from === r.to ? 0 : r.km) : k; if (m[2] === 'to') { const nx = q.route[+m[1] + 1]; if (nx && !nx.from) nx.from = r.to; } return true; }
+  if (m) { const r = q.route[+m[1]]; if (isBali(q)) { r.svc = ''; r.svcManual = false; r.svcNone = false; } const k = kmOf(r.from, r.to, (q.destinations || [])[0]); r.km = k === '' ? (r.from === r.to ? 0 : r.km) : k; if (m[2] === 'to') { const nx = q.route[+m[1] + 1]; if (nx && !nx.from) nx.from = r.to; } return true; }
   if (path === 'veh.type' && isBali(q)) { (q.route || []).forEach(r => { if (!r.svcManual) r.svc = ''; }); return true; }
   m = path.match(/^route\.(\d+)\.svc$/); if (m) { const r = q.route[+m[1]]; r.svcManual = true; r.svcNone = !r.svc; return true; }
   m = path.match(/^route\.(\d+)\.cars$/); if (m) return true;
