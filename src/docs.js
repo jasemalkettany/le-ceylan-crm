@@ -332,7 +332,16 @@ export async function docPdf(d) {
   const mod = await import('html2pdf.js'); const h2p = mod.default || mod;
   const box = document.createElement('div'); box.style.cssText = 'width:186mm;background:#fff'; const sy = scrollY; box.innerHTML = d.html; document.body.appendChild(box);
   try { await hydratePhotos(box); await Promise.all([...box.querySelectorAll('img')].map(i => i.complete ? 0 : new Promise(r => { i.onload = i.onerror = r; })));
-    return await h2p().set({ margin: 12, image: { type: 'jpeg', quality: 0.95 }, html2canvas: { scale: 2, useCORS: true, backgroundColor: '#ffffff' }, jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' }, pagebreak: { mode: ['css', 'legacy'], avoid: ['tr', 'table', '[style*="page-break-inside:avoid"]'] } }).from(box).outputPdf('blob');
+    const opts = { margin: 12, image: { type: 'jpeg', quality: 0.95 }, html2canvas: { scale: 2, useCORS: true, backgroundColor: '#ffffff' }, jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' }, pagebreak: { mode: ['css', 'legacy'], avoid: ['tr', 'table', '[style*="page-break-inside:avoid"]'] } };
+    const cov = box.querySelector('[data-cover="1"]');
+    if (!cov) return await h2p().set(opts).from(box).outputPdf('blob');
+    // the cover photo fills the whole first page, edge to edge; the rest keeps its margins
+    const cbox = document.createElement('div'); cbox.style.cssText = 'position:fixed;left:-10000px;top:0;width:210mm;background:#fff'; document.body.appendChild(cbox);
+    cov.remove(); cov.style.height = '297mm'; cov.style.borderRadius = '0'; cov.style.margin = '0'; cov.style.pageBreakAfter = 'auto'; cbox.appendChild(cov);
+    try { const m = await import('html2canvas'); const h2c = m.default || m; const canvas = await h2c(cbox, { scale: 2, useCORS: true, backgroundColor: '#ffffff' });
+      const pdf = await h2p().set(opts).from(box).toPdf().get('pdf');
+      pdf.insertPage(1); pdf.setPage(1); pdf.addImage(canvas.toDataURL('image/jpeg', 0.92), 'JPEG', 0, 0, 210, 297);
+      return pdf.output('blob'); } finally { cbox.remove(); }
   } finally { box.remove(); scrollTo(0, sy); } }
 /* Curative's side of a Le Ceylan booking: every document in Curative's name, billed to Le Ceylan LLC at net + USD 10 */
 const IC_FEE_USD = 10;
