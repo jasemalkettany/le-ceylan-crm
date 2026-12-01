@@ -7,11 +7,12 @@ import { V } from './staff.js';
 export const AREAS = [['sales', 'Sales', 'Quotations, agents, portal requests'], ['operations', 'Operations', 'Bookings, vouchers, arrivals'], ['rates', 'Rates & supply', 'Hotels, transport, tours, offers'], ['finance', 'Finance', 'Invoices, payments, bills, books'], ['hr', 'HR', 'Employees, leave, documents'], ['contracts', 'Contracts', 'Contracts and templates'], ['admin', 'Admin', 'Settings, website, campaigns']];
 export const LEVELS = [['none', 'No access'], ['view', 'View only'], ['edit', 'View & edit'], ['approve', 'Edit & approve']];
 export const CANS = [['cost', 'See net cost and profit'], ['salaries', 'See salaries and payroll'], ['del', 'Delete records'], ['export', 'Export and download files'], ['publish', 'Publish rates and offers to agents'], ['payApprove', 'Approve supplier payments'], ['invoice', 'Issue invoices and credit notes'], ['users', 'Manage team logins']];
-export const DEPTS = ['Management', 'Sales', 'Operations', 'Accounting', 'HR', 'Rates & contracting'];
-export const TITLES = ['Admin', 'General Manager', 'Manager', 'Team leader', 'Senior executive', 'Executive', 'Assistant', 'Intern'];
+export const DEPTS = ['Management', 'Personal Assistant', 'Sales', 'Operations', 'Accounting', 'HR', 'Rates & contracting'];
+export const TITLES = ['Admin', 'General Manager', 'Manager', 'Personal Assistant to the CEO', 'Team leader', 'Senior executive', 'Executive', 'Assistant', 'Intern'];
 // starting permissions for each department; the admin can change any of them per person
 const PRESET = {
   Management: { a: { sales: 'approve', operations: 'approve', rates: 'approve', finance: 'approve', hr: 'approve', contracts: 'approve', admin: 'view' }, c: ['cost', 'salaries', 'del', 'export', 'publish', 'payApprove', 'invoice'], role: 'manager' },
+  'Personal Assistant': { a: { sales: 'edit', operations: 'edit', rates: 'view', finance: 'view', hr: 'view', contracts: 'view' }, c: ['export'], role: 'staff' },
   Sales: { a: { sales: 'edit', operations: 'view', rates: 'view' }, c: ['export'], role: 'salesexec' },
   Operations: { a: { operations: 'edit', rates: 'view', sales: 'view' }, c: ['cost', 'export'], role: 'operations' },
   Accounting: { a: { finance: 'edit', operations: 'view', sales: 'view' }, c: ['cost', 'export', 'invoice'], role: 'accountant' },
