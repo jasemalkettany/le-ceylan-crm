@@ -58,16 +58,18 @@ const bnorm = x => { const v = lc(x).replace(/\s+/g, ' '); return BALI_ALIAS[v] 
 const bparts = x => lc(x).split('/').map(t => bnorm(t.trim())).filter(Boolean);
 const bmatch = (rateName, place) => { const p = bnorm(place); return !!p && bparts(rateName).some(t => t === p || t.includes(p) || p.includes(t)); };
 const BALI_NEAR = { canggu: ['seminyak', 'kuta'], 'tanah lot': ['canggu', 'kuta'], kerobokan: ['seminyak', 'kuta'], sanur: ['kuta', 'nusa dua'] };
+const bexact = (n, p) => bparts(n).includes(bnorm(p));
 const bzone = place => { const p = bnorm(place); const z = BALI_ZONE.find(z => z.some(t => t === p || p.includes(t) || t.includes(p))) || [p]; return [p, ...z.filter(t => t !== p), ...(BALI_NEAR[z[0]] || BALI_NEAR[p] || [])]; };
 function baliPick(q, r) { const v = q.veh?.type; const all = baliRates().filter(x => !v || lc(x.vehicle) === lc(v));
   r.svcEst = '';
   if (!r.from || !r.to) return null;
   if (lc(r.from) !== lc(r.to)) {
-    const tf = all.filter(x => !/full ?day|tour/i.test(x.name)), bexact = (n, p) => bparts(n).includes(bnorm(p)), legIn = (L, a, b) => L.find(x => x.from && x.to && bexact(x.from, a) && bexact(x.to, b)) || L.find(x => x.from && x.to && bmatch(x.from, a) && bmatch(x.to, b)), leg = (a, b) => legIn(tf, a, b);
+    const tf = all.filter(x => !/full ?day|tour/i.test(x.name)), legIn = (L, a, b) => L.find(x => x.from && x.to && bexact(x.from, a) && bexact(x.to, b)) || L.find(x => x.from && x.to && bmatch(x.from, a) && bmatch(x.to, b)), leg = (a, b) => legIn(tf, a, b);
     let hit = leg(r.from, r.to) || leg(r.to, r.from); if (hit) return hit;
     for (const a of bzone(r.from)) for (const b of bzone(r.to)) { hit = leg(a, b) || leg(b, a); if (hit) { r.svcEst = `estimate – no rate for ${r.from} → ${r.to}, using ${hit.name}`; return hit; } }
     return null;
   }
+  const same = all.find(x => /full ?day/i.test(x.name) && x.from && x.to && bexact(x.from, r.to) && bexact(x.to, r.to)); if (same) return same;
   return all.find(x => !x.to && /full ?day|tour/i.test(x.name) && bmatch(x.name, r.to)) || all.find(x => /full ?day/i.test(x.name) && bmatch(x.name, r.to)) || all.find(x => /full ?day/i.test(x.name)) || null; }
 
 /* ---------- money lines from routing, hotels and misc ---------- */
