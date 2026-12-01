@@ -15,7 +15,9 @@ export function occPrices(q, t) { t = t || totals(q); const qc = q.currency || '
   const used = ['SGL', 'DBL', 'TPL'].filter(k => hs.some(h => num(h.rooms?.[k]?.n) > 0));
   const out = used.map(k => ({ k, v: sell(per(k, { SGL: 1, DBL: 2, TPL: 3 }[k]) + nonHotel) })).filter(x => !isNaN(x.v));
   if (num(q.children)) { const ck = hs.some(h => num(h.rooms?.CWB?.n)) ? 'CWB' : 'CNB'; const c = per(ck, 1); out.push({ k: 'CHD', v: sell((isNaN(c) ? 0 : c) + nonHotel) }); }
-  return out; }
+  return out.map(o => ({ ...o, v: finalPP(q, t, o.v) })); }
+/* the same rounding / typed total applied to a price per person */
+export function finalPP(q, t, v) { if (isNaN(v)) return v; if (num(q.manualTotal) > 0 && t?.base) return v * t.sell / t.base; if (num(q.roundUp) > 0) { const r = num(q.roundUp); return Math.ceil(v / r - 1e-9) * r; } return v; }
 export const fmt = (v, c) => { const n = num(v); const d = c ? curDec(c) : 2; return (c ? curLabel(c) + ' ' : '') + n.toLocaleString('en-US', { minimumFractionDigits: d, maximumFractionDigits: d }); };
 export const today = () => new Date().toISOString().slice(0, 10);
 export const addDays = (d, n) => { if (!d) return ''; const t = new Date(d + 'T00:00:00Z'); t.setUTCDate(t.getUTCDate() + num(n)); return t.toISOString().slice(0, 10); };
@@ -100,8 +102,10 @@ export function totals(q) {
   const m = num(q.markup ?? 15);
   const profit = q.markupMethod === 'fixed' ? m : q.markupMethod === 'pp' ? m * pax : net * m / 100;
   const discount = (net + profit) * num(q.discountPct) / 100;
-  const sell = net + profit - discount;
-  return { net, profit, discount, sell, perPax: sell / pax, margin: sell ? (sell - net) / sell * 100 : 0, cost: net, bySec, bad };
+  const base = net + profit - discount; let sell = base;
+  // a total typed by hand wins; otherwise the price per person can be rounded up
+  if (num(q.manualTotal) > 0) sell = num(q.manualTotal); else if (num(q.roundUp) > 0) { const r = num(q.roundUp); sell = Math.ceil(base / pax / r - 1e-9) * r * pax; }
+  return { net, profit: profit + (sell - base), discount, base, adj: sell - base, sell, perPax: sell / pax, margin: sell ? (sell - net) / sell * 100 : 0, cost: net, bySec, bad };
 }
 // every costing line as one flat list, with its share of the selling price
 export function flatLines(q) {

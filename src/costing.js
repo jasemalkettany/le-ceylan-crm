@@ -2,7 +2,7 @@
 // Routing, vehicle, guide and activities are kept as the team enters them; the money lines the rest of the
 // system reads (transport, activities, hotels, misc) are rebuilt from them by syncCost().
 import { db, doc, getDoc, setDoc, collection } from './fb.js';
-import { S, UI, esc, num, fmt, today, addDays, cfg, coById, field, table, ROOM_TYPES, nightsBetween, CURS, DEST, totals, rateTo, openModal, closeModal, toast, personFields, splitName } from './core.js';
+import { S, UI, esc, num, fmt, today, addDays, cfg, coById, field, table, ROOM_TYPES, nightsBetween, CURS, DEST, totals, rateTo, openModal, closeModal, toast, personFields, splitName, finalPP } from './core.js';
 import { programBuilder } from './widgets.js';
 import { buildDoc } from './docs.js';
 import { mapDiv, gmapFrame } from './geo.js';
@@ -228,7 +228,7 @@ function occMatrix(q, t) {
   const nonHotel = (t.net - (t.bySec?.hotels || 0)) / p;
   const per = (k, occ) => { let sum = 0; for (const h of hs) { const n = nightsBetween(h.checkIn, h.checkOut); const r = num(h.rooms?.[k]?.rate) || (k === 'TPL' && num(h.rooms?.DBL?.rate) && num(h.rooms?.EXB?.rate) ? num(h.rooms.DBL.rate) + num(h.rooms.EXB.rate) : 0); if (!r) return NaN; sum += r * n * rateTo(h.currency || qc, q) / occ; } return sum; };
   const m = num(q.markup ?? 15), sell = v => q.markupMethod === 'pp' ? v + m : q.markupMethod === 'fixed' ? v + m / p : v * (1 + m / 100);
-  const rows = [['SGL', 'Single room', 1], ['DBL', 'Double room (per person)', 2], ['TPL', 'Triple room (per person)', 3]].map(([k, l, o]) => { const h = per(k, o); return `<div class="kvrow"><span>${l}</span><b>${isNaN(h) ? '<span class="note">add the rate</span>' : esc(fmt(sell(h + nonHotel) * (1 - num(q.discountPct) / 100), qc))}</b></div>`; }).join('');
+  const rows = [['SGL', 'Single room', 1], ['DBL', 'Double room (per person)', 2], ['TPL', 'Triple room (per person)', 3]].map(([k, l, o]) => { const h = per(k, o); return `<div class="kvrow"><span>${l}</span><b>${isNaN(h) ? '<span class="note">add the rate</span>' : esc(fmt(finalPP(q, t, sell(h + nonHotel) * (1 - num(q.discountPct) / 100)), qc))}</b></div>`; }).join('');
   return `<div style="margin-top:10px;border-top:1px solid #E1E6EE;padding-top:8px"><div class="note" style="margin-bottom:4px">Selling price per person by room type</div>${rows}</div>`;
 }
 function quote(q) {
@@ -241,8 +241,10 @@ function quote(q) {
   <div class="g2"><div class="card"><h2>Inclusions <span class="sub">one per line</span></h2>${PA('inclusions', q.inclusions, 'style="min-height:150px"')}</div><div class="card"><h2>Exclusions <span class="sub">one per line</span></h2>${PA('exclusions', q.exclusions, 'style="min-height:150px"')}</div></div>
   <div class="card"><h2>Payment, cancellation & terms</h2>${PA('terms', q.terms, 'style="min-height:200px"')}</div></div>
   <div><div class="card bk"><h2>Price</h2>${sec('hotels', 'Hotels')}${sec('transport', 'Transport & guide')}${sec('activities', 'Excursions & entrance fees')}${sec('misc', 'Miscellaneous')}<div class="kvrow"><span>Net total</span><b>${esc(fmt(t.net, qc))}</b></div>
-  <div class="grid" style="margin-top:10px">${field('Profit', PS('markupMethod', [['percent', 'Percentage'], ['pp', 'Per person']], q.markupMethod === 'pp' ? 'pp' : 'percent'))}${field(q.markupMethod === 'pp' ? `Per person (${qc})` : 'Margin %', P('markup', q.markup ?? 15, 'number', 'step="any"'))}${field('Discount %', P('discountPct', q.discountPct ?? 0, 'number', 'step="any"'))}<div style="align-self:end"><button class="btn p" data-act="qtApply">Apply</button></div></div>
-  <div class="kvrow"><span>Profit</span><b>${esc(fmt(t.profit, qc))}</b></div><div class="bk-sell"><span>Total</span><b>${esc(fmt(t.sell, qc))}</b></div>
+  <div class="grid" style="margin-top:10px">${field('Profit', PS('markupMethod', [['percent', 'Percentage'], ['pp', 'Per person']], q.markupMethod === 'pp' ? 'pp' : 'percent'))}${field(q.markupMethod === 'pp' ? `Per person (${qc})` : 'Margin %', P('markup', q.markup ?? 15, 'number', 'step="any"'))}${field('Discount %', P('discountPct', q.discountPct ?? 0, 'number', 'step="any"'))}${field(`Round up per person ${help('Rounds the price per person up, e.g. 1,233.40 becomes 1,235 or 1,240. The total follows.')}`, PS('roundUp', [['', 'No rounding'], ['1', 'Whole number'], ['5', 'Up to 5'], ['10', 'Up to 10'], ['50', 'Up to 50'], ['100', 'Up to 100']], q.roundUp || ''))}<div style="align-self:end"><button class="btn p" data-act="qtApply">Apply</button></div></div>
+  <div class="kvrow"><span>Profit</span><b>${esc(fmt(t.profit, qc))}</b></div>
+  ${num(q.manualTotal) > 0 || UI.unlockTotal ? `<div class="grid" style="margin-top:8px">${field(`Total typed by hand (${qc})`, P('manualTotal', q.manualTotal ?? Math.round(t.base), 'number', 'step="any" style="font-weight:700"'))}<div style="align-self:end;display:flex;gap:6px"><button class="btn p" data-act="qtApply">Apply</button><button class="btn" data-act="qtLock" title="Go back to the calculated total">Use calculated</button></div></div><p class="note" style="margin:4px 0 0">Calculated total ${esc(fmt(t.base, qc))}. The profit changes to match the total you type.</p>` : ''}
+  <div class="bk-sell"><span>Total ${num(q.manualTotal) > 0 ? '<span class="note">(typed)</span>' : num(q.roundUp) > 0 ? '<span class="note">(rounded)</span>' : ''}</span><b>${esc(fmt(t.sell, qc))}</b></div>${num(q.manualTotal) > 0 || UI.unlockTotal ? '' : `<div style="text-align:right;margin-top:4px"><button class="btn s" data-act="qtUnlock">🔓 Unlock and type the total</button></div>`}
   <div class="bk-pp"><div><span>Per person (${p})</span><b>${esc(fmt(t.perPax, qc))}</b></div><div class="alt"><span>Per person in ${isBali(q) ? 'IDR' : 'LKR'} / USD</span><b>${esc(inCur(isBali(q) ? 'IDR' : 'LKR'))}<br>${esc(inCur('USD'))}</b></div></div>${occMatrix(q, t)}${t.bad ? '<div class="warn">A line uses a currency with no exchange rate. Add it under Settings → Exchange rates.</div>' : ''}</div>
   <div class="card"><h2>Send</h2><div class="grid">${field('Valid until', P('validUntil', q.validUntil || addDays(today(), 7), 'date'))}${field('Status', PS('status', ['Draft', 'Sent', 'Lost'], ['Draft', 'Sent', 'Lost'].includes(q.status) ? q.status : 'Draft'))}</div>
   <div class="row" style="margin-top:10px;flex-wrap:wrap"><button class="btn" data-act="doc" data-id="itinPrice">PDF with price & logo</button><button class="btn" data-act="doc" data-id="itinPlain">PDF without price & logo</button></div>
@@ -335,6 +337,8 @@ export const COST_A = {
   async placeSave(_, btn) { const f = document.getElementById('plF'); if (!f.reportValidity()) return; const d = Object.fromEntries(new FormData(f)); const name = d.name.trim().replace(/\b\w/g, c => c.toUpperCase());
     const st = JSON.parse(JSON.stringify(S.settings || cfg())); st.extraPlaces = [...new Set([...(st.extraPlaces || []), name])]; if (d.other && num(d.km)) st.extraKm = { ...(st.extraKm || {}), [[name, d.other].sort().join('|')]: num(d.km) };
     btn.disabled = true; try { await window.LC.save('settings', { ...st, id: 'main' }, { silent: true }); const q = UI.edit?.rec; const [, i, side] = String(UI.placePath || '').split('.'); if (q?.route?.[+i] && side) { q.route[+i][side] = name; if (d.other && num(d.km)) q.route[+i].km = num(d.km); UI.edit.dirty = true; } closeModal(); toast('Place added'); window.LC?.render?.(); } catch (e) { btn.disabled = false; toast('Could not save: ' + (e.code || e.message)); } },
+  qtUnlock() { UI.unlockTotal = true; window.LC?.render?.(); setTimeout(() => document.querySelector('[data-path="manualTotal"]')?.focus(), 50); },
+  qtLock() { const q = UI.edit?.rec; if (!q) return; delete q.manualTotal; q.manualTotal = null; UI.unlockTotal = false; UI.edit.dirty = true; window.LC?.render?.(); toast('Back to the calculated total'); },
   qtApply() { const a = document.activeElement; if (a && a.blur) a.blur(); setTimeout(() => { window.LC?.render?.(); toast('Applied'); }, 30); },
   bkGuestPlus() { const r = UI.edit?.rec; if (!r) return; (r.guests = r.guests || []).push({ name: '' }); UI.edit.dirty = true; window.LC?.render?.(); },
   bkGuestRm(i) { const r = UI.edit?.rec; if (!r?.guests) return; r.guests.splice(+i, 1); UI.edit.dirty = true; window.LC?.render?.(); },
@@ -362,7 +366,7 @@ export function costHook(q, path) {
   m = path.match(/^hotels\.(\d+)\.rooms\.\w+\.n$/); if (m) return true;
   if (/^misc\.\d+\.(item|per|currency)$/.test(path)) { const i = +path.split('.')[1]; const it = q.misc[i]; const pr = (cfg().miscPrices || {})[it.item]; if (path.endsWith('item') && pr != null && !num(it.price)) it.price = pr; return true; }
   if (/^(arrival|departure|adults|children)$/.test(path)) return false;
-  if (/\.(fee|cur)$/.test(path) || /^(markupMethod|currency)$/.test(path)) return true;
+  if (/\.(fee|cur)$/.test(path) || /^(markupMethod|currency|roundUp)$/.test(path)) return true;
   return false;
 }
 /* the agent picker (datalist) */
