@@ -59,6 +59,7 @@ import { startChat, stopChat, chatView, openThread, closeThread, send, newChanne
 import { taskForm, myOpenTasks } from './tasks.js';
 import './geo.js';
 import { RS_A } from './ratesheet.js';
+import { PEOPLE_A } from './people.js';
 import { COST_A, costHook, pickAgentFromText, newCostingDefaults, syncCost, syncHotels, daysFromRoute, learnRates } from './costing.js';
 
 const root = $('#root');
@@ -73,7 +74,7 @@ const ico = k => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" str
 const MODS_STAFF = [
   { k: 'dashboard', label: 'Dashboard', icon: 'dashboard', items: [['dashboard', 'Dashboard'], ['requests', 'Portal requests']] },
   { k: 'sales', label: 'Sales', icon: 'quotes', items: [['quotes', 'Quotations'], ['quote/new', 'New quotation'], ['agents', 'Travel Agents & Customers'], ['requests', 'Portal requests'], ['aquotes', 'Agent quotations'], ['visareq', 'Visa requests'], ['enquiries', 'Website enquiries'], ['registrations', 'Agent sign-ups']] },
-  { k: 'operations', label: 'Operations', icon: 'bookings', items: [['bookings', 'Bookings'], ['arrivals', 'Arrivals & departures']] },
+  { k: 'operations', label: 'Operations', icon: 'bookings', items: [['bookings', 'Bookings'], ['arrivals', 'Arrivals & departures'], ['passengers', 'Passengers'], ['drivers', 'Drivers']] },
   { k: 'rates', label: 'Rates & supply', icon: 'hotelRates', items: [['rateSheet', 'Rate sheet'], ['rateUpload', 'Upload rates'], ['slkit', 'Package builder: areas & route order'], ['hotelRates', 'Hotels & Rates'], ['transportRates', 'Transport & Tours'], ['sldist', 'Sri Lanka distances'], ['activityRates', 'Activities'], ['guideRates', 'Guides'], ['hotels', 'Hotels'], ['suppliers', 'Suppliers'], ['dayplans', 'Day plans'], ['itineraries', 'Itineraries'], ['offers', 'Portal Offers'], ['approvals', 'Waiting approval']] },
   { k: 'finance', label: 'Finance', icon: 'finance', items: [['finance/sales', 'Sales'], ['finance/recv', 'Invoices'], ['finance/customers', 'Customers'], ['finance/pay', 'Bills & expenses'], ['finance/aging', 'Reports'], ['books/home', 'Books (accounting)'], ['finance/qb', 'QuickBooks']] },
   { k: 'hr', label: 'HR', icon: 'users', items: [['employees', 'Employees'], ['leave', 'Leave'], ['attendance', 'Attendance'], ['hrCompany', 'Company'], ['hrDocs', 'Company documents'], ['hrRequests', 'Service requests'], ['expiries', 'Expiry alerts']] },
@@ -98,8 +99,8 @@ export const SECTIONS_LIST = [['sales', 'Sales'], ['operations', 'Operations'], 
 const canSee = k => !isStaff() ? (k !== 'accounts' || agentCan('accounts')) && (k !== 'requests' || agentCan('book') || agentCan('quotes')) && (k !== 'bookings' || agentCan('book')) : k === 'dashboard' || (k === 'contracts' && ctAllowed().length > 0) || k === 'chat' || k === 'hr' || S.me.role === 'admin' || (S.me.access ? !!S.me.access[k] && S.me.access[k] !== 'none' : (S.me.sections || ROLE_PRESETS[S.me.role] || ['sales']).includes(k));
 const mods = () => (isStaff() ? MODS_STAFF : MODS_AGENT).filter(m => canSee(m.k));
 const ROUTE_MOD = (r) => { r = r || ''; if (!r) return (isStaff() ? MODS_STAFF : MODS_AGENT)[0]; const all = isStaff() ? MODS_STAFF : MODS_AGENT; return (all.find(m => m.k !== 'dashboard' && m.items.some(([h]) => h === r || h.split('/')[0] === r.split('/')[0])) || all[0]); };
-const EDIT_COL = { contract: 'contracts', employee: 'employees', hrco: 'hrRecs', hrdoc: 'hrRecs', dayplan: 'dayplans', quote: 'quotes', booking: 'bookings', agent: 'agents', supplier: 'suppliers', rate: 'rates', itinerary: 'itineraries', offer: 'offers', request: 'requests' };
-const EDIT_NAV = { contract: 'contracts', employee: 'employees', dayplan: 'dayplans', quote: 'quotes', booking: 'bookings', agent: 'agents', supplier: 'suppliers', itinerary: 'itineraries', offer: 'offers', request: 'requests' };
+const EDIT_COL = { contract: 'contracts', employee: 'employees', hrco: 'hrRecs', hrdoc: 'hrRecs', dayplan: 'dayplans', quote: 'quotes', booking: 'bookings', agent: 'agents', supplier: 'suppliers', passenger: 'passengers', rate: 'rates', itinerary: 'itineraries', offer: 'offers', request: 'requests' };
+const EDIT_NAV = { passenger: 'passengers', contract: 'contracts', employee: 'employees', dayplan: 'dayplans', quote: 'quotes', booking: 'bookings', agent: 'agents', supplier: 'suppliers', itinerary: 'itineraries', offer: 'offers', request: 'requests' };
 
 /* ---------- auth ---------- */
 function loginView(msg = '') {
@@ -196,7 +197,7 @@ function startEdit() {
 function blank(kind) {
   const co = curCo() || cfg().companies[0]?.id || ''; const cur = coById(co).currency || 'AED';
   return ({ quote: { company: co, currency: cur, status: 'Draft', option: 'Option A', adults: 2, children: 0, destinations: [], hotelsIncluded: true, transportIncluded: true, hotels: [], transport: [], activities: [], misc: [], markupMethod: 'percent', markup: cfg().markup ?? 15, discountPct: 0, terms: DEFAULT_TERMS, inclusions: DEFAULT_INC, exclusions: DEFAULT_EXC, fx: {} },
-    agent: { company: co, currency: 'USD', creditDays: 0, type: 'Travel Agent' }, supplier: { type: 'Hotel', currency: destCur('Sri Lanka', 'Hotel'), destination: 'Sri Lanka' },
+    agent: { company: co, currency: 'USD', creditDays: 0, type: 'Travel Agent' }, supplier: (() => { const t = UI.nextSupType || 'Hotel'; UI.nextSupType = ''; return { type: t, currency: destCur('Sri Lanka', t === 'Driver' ? 'Transfer' : t), destination: 'Sri Lanka' }; })(), passenger: { docs: [] },
     rate: { type: (UI.rateTypes || ['Hotel'])[0], currency: destCur('Sri Lanka', (UI.rateTypes || ['Hotel'])[0]), unit: (UI.rateTypes || ['Hotel'])[0] === 'Hotel' ? 'per room per night' : 'per person', meal: (UI.rateTypes || ['Hotel'])[0] === 'Hotel' ? 'BB' : '', destination: 'Sri Lanka' },
     itinerary: { destination: 'Sri Lanka', currency: 'USD', published: false, program: [], photos: [] }, offer: { destination: 'Sri Lanka', currency: 'AED', published: false, photos: [] }, dayplan: { destination: 'Sri Lanka', photos: [] }, employee: { status: 'Active', branch: 'UAE', company: co, annualLeave: 30, contractType: 'Full time', salaryCur: 'AED' }, hrdoc: { kind: 'companyDoc', company: co, category: 'Trade licence' }, hrco: { kind: 'company', company: UI.hrcoNew || co } })[kind] || {};
 }
@@ -212,7 +213,7 @@ function onData() {
   if (!isStaff() && S.myAgent) { const bm = $('#brandName'); if (bm) bm.textContent = S.myAgent.name; }
   render();
 }
-const EDIT_TITLE = { employee: 'Employees', dayplan: 'Day plans', quote: 'Quotations', booking: 'Bookings', agent: 'Travel Agents & Customers', supplier: 'Suppliers', rate: 'Rates', itinerary: 'Itineraries', offer: 'Portal Offers', request: 'Portal requests' };
+const EDIT_TITLE = { passenger: 'Passengers', employee: 'Employees', dayplan: 'Day plans', quote: 'Quotations', booking: 'Bookings', agent: 'Travel Agents & Customers', supplier: 'Suppliers', rate: 'Rates', itinerary: 'Itineraries', offer: 'Portal Offers', request: 'Portal requests' };
 function setCrumbs(t) { const c = $('#crumbs'); if (c) c.innerHTML = `<span>Workspace</span><span class="sep">›</span><b>${esc(t)}</b>`; document.title = t + ' · Le Ceylan'; }
 setRender(() => render());
 window.LC = { S, UI, save, importRates: () => importRates(), render: () => render() };
@@ -423,6 +424,7 @@ function readAccess(box, role) {
 
 /* ---------- actions ---------- */
 const A = MORE_A; UI.saveQuote = () => A.saveQuote(); UI.toBooking = () => A.toBooking();
+Object.assign(A, PEOPLE_A);
 Object.assign(A, {
   menu() { $('#sub').classList.toggle('open'); },
   logout() { signOut(auth); location.hash = ''; },
