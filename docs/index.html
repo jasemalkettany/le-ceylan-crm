@@ -22,5 +22,7 @@
 <div id="toast" class="toast" role="status"></div>
 <script type="module" src="app-US5WZBTN.js"></script>
 <script>if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(()=>{});</script>
+<script>/* always run the newest version: if this page is an old cached copy, load the new one */
+(function(){try{var cur=(document.querySelector('script[src*="app-"]')||{}).getAttribute?document.querySelector('script[src*="app-"]').getAttribute('src'):'';fetch(location.pathname+'?_='+Date.now(),{cache:'no-store'}).then(function(r){return r.text()}).then(function(t){var m=t.match(/src="(app-[A-Z0-9]+\.js)"/);if(m&&cur&&m[1]!==cur&&!sessionStorage.getItem('lcv_'+m[1])){sessionStorage.setItem('lcv_'+m[1],'1');location.replace(location.pathname+'?v='+m[1].slice(4,12)+location.hash);}}).catch(function(){});}catch(e){}})();</script>
 </body>
 </html>
