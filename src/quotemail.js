@@ -4,7 +4,7 @@ import { S, UI, $, esc, fmt, num, coById, totals, openModal, closeModal, toast, 
 import { sysSend } from './fb.js';
 import { buildDoc } from './docs.js';
 import { brandedMail } from './mailtpl.js';
-import { sigText } from './sig.js';
+import { sigText, mySig } from './sig.js';
 
 const KINDS = [['itinPrice', 'Itinerary with price & logo', 'for you'], ['itinPlain', 'Itinerary without price & logo', 'ready to forward to your client'], ['quotePrice', 'Short quotation with prices', 'one page']];
 const nice = d => d ? new Date(d + 'T00:00:00Z').toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }) : '';
@@ -28,7 +28,7 @@ function draft(q, co, dear) {
     '   2. The same itinerary without prices and logo, ready to share with your clients.', '',
     'Rates are subject to availability at the time of booking. If you would like to change any hotel, room type or part of the program, just reply to this email and we will adjust it right away.', '',
     'We look forward to your confirmation.', '',
-    sigText(co.id) ? 'Best regards,\n' + sigText(co.id) : `Best regards,\n${co.name || ''}`].filter((l, i, a) => l !== '' || a[i - 1] !== '').join('\n');
+    mySig(co.id) ? 'Best regards,' : sigText(co.id) ? 'Best regards,\n' + sigText(co.id) : `Best regards,\n${co.name || ''}`].filter((l, i, a) => l !== '' || a[i - 1] !== '').join('\n');
 }
 
 async function pdfOf(q, kind) { UI.qMail.pdf = UI.qMail.pdf || {}; if (UI.qMail.pdf[kind]) return UI.qMail.pdf[kind];
@@ -44,7 +44,7 @@ export const QM_A = {
     openModal('Email the quotation', `<div style="display:grid;gap:10px"><div class="grid"><label>To<input id="qmTo" type="email" value="${esc(to)}" placeholder="email@agency.com"></label><label>Copy to<input id="qmCc" value="" placeholder="optional"></label></div><label>Subject<input id="qmSubj" value="${esc(su)}"></label>
       <div><b style="font-size:13px">Attach</b><div style="display:grid;gap:6px;margin-top:6px">${KINDS.map(([k, l, sub]) => `<div style="display:flex;align-items:center;gap:8px;border:1px solid #E5E7EB;border-radius:8px;padding:8px 10px"><input type="checkbox" class="qmK" value="${k}" style="width:auto;margin:0" ${k !== 'quotePrice' ? 'checked' : ''}><span style="flex:1"><b>${l}</b> <span class="note">– ${sub}</span></span><button type="button" class="btn s" data-act="qmPreview" data-id="${k}">👁 Preview PDF</button></div>`).join('')}</div></div>
       <label>Message<textarea id="qmBody" style="min-height:330px;font-family:inherit;line-height:1.5">${esc(draft(q, co, dear))}</textarea></label>
-      <p class="note" style="margin:0">Sent from the ${esc(co.name || 'company')} reservations email in your branded design, with the PDFs attached. Preview each PDF first to check it.</p></div>`, `<button class="btn p" data-act="qEmailSend">✉ Send</button>`); },
+      <p class="note" style="margin:0">Sent from the ${esc(co.name || 'company')} reservations email in your branded design, ${mySig(co.id) ? 'with your email signature' : 'with your name'} and “SYSTEM GENERATED EMAIL” under it, and the PDFs attached. Preview each PDF first to check it.</p></div>`, `<button class="btn p" data-act="qEmailSend">✉ Send</button>`); },
   async qmPreview(kind, btn) { const q = UI.edit?.rec; if (!q) return; const w = window.open('', '_blank'); const old = btn.textContent; btn.disabled = true; btn.textContent = 'Making…';
     try { const { blob } = await pdfOf(q, kind); const url = URL.createObjectURL(blob); if (w) w.location.href = url; else window.open(url, '_blank'); }
     catch (e) { if (w) w.close(); toast('Could not make the PDF: ' + (e.message || e)); } btn.disabled = false; btn.textContent = old; },
@@ -53,7 +53,7 @@ export const QM_A = {
     const subject = $('#qmSubj').value.trim(), cc = $('#qmCc').value.trim(), text = $('#qmBody').value; btn.disabled = true; btn.textContent = 'Making the PDFs…';
     try { const atts = []; for (const k of kinds) { const { blob, name } = await pdfOf(q, k); const b64 = await new Promise(res => { const fr = new FileReader(); fr.onload = () => res(String(fr.result).split(',')[1]); fr.readAsDataURL(blob); }); atts.push({ name, type: 'application/pdf', b64 }); }
       btn.textContent = 'Sending…'; const co = coById(m.co) || {}; const dest = (q.destinations || []).join(' & ') || q.destination || ''; const n = nightsBetween(q.arrival, q.departure);
-      const html = brandedMail({ co, title: 'Your holiday proposal', text, rows: [['Quotation no.', q.no || ''], ['Destination', dest], ['Travel dates', q.arrival ? `${nice(q.arrival)} – ${nice(q.departure)}${n ? ` · ${n} nights` : ''}` : ''], ['Guests', guests(q)], ...(m.total ? [['Package price', fmt(m.total, q.currency)]] : [])], note: `Attached: ${atts.map(a => a.name).join(', ')}` });
+      const html = brandedMail({ co, title: 'Your holiday proposal', text, rows: [['Quotation no.', q.no || ''], ['Destination', dest], ['Travel dates', q.arrival ? `${nice(q.arrival)} – ${nice(q.departure)}${n ? ` · ${n} nights` : ''}` : ''], ['Guests', guests(q)], ...(m.total ? [['Package price', fmt(m.total, q.currency)]] : [])], note: `Attached: ${atts.map(a => a.name).join(', ')}`, sig: mySig(co.id)?.html || '' });
       await sysSend({ co: m.co, to, cc, subject, html, text: text + '\n\n-----\nSYSTEM GENERATED EMAIL', attachments: atts });
       q.emails = [...(q.emails || []), { at: new Date().toISOString(), to, subject, by: S.me?.name || '', kind: 'quotation', files: atts.map(a => a.name) }];
       if (!q.status || q.status === 'Draft') q.status = 'Sent';
