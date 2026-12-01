@@ -170,11 +170,17 @@ const bookingEdit = EDIT.booking;
 function noteSeen(b) { const op = b.opCompany; if (!b.id || !op || !S.me || S.me.role === 'agent') return; const mine = S.me.companies || []; if (!mine.includes(op) || mine.includes(b.company)) return;
   const k = 'seen_' + b.id; if (UI[k]) return; UI[k] = 1; const e = { at: new Date().toISOString(), by: S.me.name || S.me.email || '', company: op };
   const list = [...(b.seen || []), e]; updateDoc(doc(db, 'bookings', b.id), { seen: list }).then(() => { b.seen = list; }).catch(() => { }); }
+/* amendments: what the supplier was sent each time, so a resend shows only what changed (no PDFs kept) */
+const lineSnap = (b, k, idx) => { const l = (b[k] || [])[+idx] || {}; const g = String(b.rooming || b.lead || '').split(/\n+/).filter(Boolean).join(', ');
+  if (k === 'hotels') return { Hotel: l.name || '', 'Check-in': l.checkIn || '', 'Check-out': l.checkOut || '', 'Room type': [l.category || (l.catSel && l.catSel !== '_other' ? l.catSel : ''), l.view].filter(Boolean).join(' · '), Rooms: Object.entries(l.rooms || {}).filter(([, v]) => +v?.n).map(([t, v]) => v.n + ' ' + t).join(', '), Meal: l.meal || '', Guests: g, Notes: l.notes || '', Amenities: l.amenities || '' };
+  return { Service: l.name || l.desc || l.service || '', Date: l.date || '', Details: [l.vehicle, l.pax].filter(Boolean).join(' · '), Guests: g, Notes: l.notes || '' }; };
+const snapDiff = (a, c) => Object.keys({ ...a, ...c }).filter(x => String(a?.[x] ?? '') !== String(c?.[x] ?? '')).map(x => `${x}: ${a?.[x] || '–'} → ${c?.[x] || '–'}`);
+const amendInfo = (b, k, idx) => { const prev = [...(b.emails || [])].reverse().find(e => e.sec === k && +e.idx === +idx && e.snap); const snap = lineSnap(b, k, idx); return { snap, amend: !!prev, changes: prev ? snapDiff(prev.snap, snap) : [] }; };
 function historyCard(b) { const ev = []; const t = x => (x || '').slice(0, 16).replace('T', ' ');
   if (b.createdAt) ev.push([b.createdAt, `Booking created${b.opCompany ? ' and sent to ' + coById(b.opCompany).name : ''}`, userName(b.createdBy) || '']);
   (b.seen || []).forEach((e, i) => ev.push([e.at, `Received by ${coById(e.company).name || 'the local company'}${i ? ' (opened again)' : ''}`, e.by]));
   (b.ack || []).forEach(e => ev.push([e.at, `Receipt confirmed by ${coById(e.company).name || 'the local company'}`, e.by]));
-  (b.emails || []).forEach(e => ev.push([e.at, `Email to ${e.supName || e.to}: ${e.subject || ''}`, e.by]));
+  (b.emails || []).forEach(e => ev.push([e.at, `${e.amend ? 'Amendment sent to' : 'Email to'} ${e.supName || e.to}: ${e.subject || ''}${e.amend ? ' — ' + ((e.changes || []).join('; ') || 'no change in the details') : ''}`, e.by]));
   ['hotels', 'transport', 'activities', 'misc'].forEach(k => (b[k] || []).forEach(l => { if (l.conf && l.confAt) ev.push([l.confAt, `Confirmed: ${l.name || l.desc || l.service || k} · conf. ${l.conf}${l.confBy ? ' · by ' + l.confBy : ''}`, l.bookedBy || '']); }));
   (b.history || []).forEach(e => ev.push([e.at, e.text, e.by]));
   if (!ev.length) return ''; ev.sort((x, y) => String(y[0]).localeCompare(String(x[0])));
@@ -287,7 +293,7 @@ export const MORE_A = {
   async bkAck() { const b = UI.edit?.rec; if (!b?.id) return; const e = { at: new Date().toISOString(), by: S.me?.name || S.me?.email || '', company: b.opCompany }; const list = [...(b.ack || []), e]; try { await updateDoc(doc(db, 'bookings', b.id), { ack: list }); b.ack = list; toast('Receipt confirmed'); rerender(); } catch (x) { toast('Could not save: ' + (x.code || x.message)); } },
   mailSup(idx, el) {
     const b = UI.edit?.rec; if (!b) return; if (!b.id) { toast('Save the booking first'); return; }
-    const d = mailDraft(b, el.dataset.k, idx); UI.mail = { ...d, k: el.dataset.k, idx };
+    const d = mailDraft(b, el.dataset.k, idx); { const ai = amendInfo(b, el.dataset.k, idx); if (ai.amend) { if (!/^amendment/i.test(d.subject || '')) d.subject = 'AMENDMENT – ' + (d.subject || ''); d.text = (ai.changes.length ? 'Please note the following changes to this booking:\n' + ai.changes.map(x => '• ' + x).join('\n') + '\n\n' : 'Please see the updated booking below.\n\n') + (d.text || ''); } } UI.mail = { ...d, k: el.dataset.k, idx };
     loadGIS().catch(() => { });
     openModal('Email ' + (d.supName || 'supplier'), `<div style="display:grid;gap:10px"><label>To<input id="mTo" type="email" value="${esc(d.to)}" placeholder="hotel reservations email"></label><label>Copy to<input id="mCc" value="${esc(d.cc)}"></label><label>Subject<input id="mSubj" value="${esc(d.subject)}"></label><label>Message<textarea id="mBody" style="min-height:280px">${esc(d.text)}</textarea></label>${el.dataset.k === 'hotels' ? `<label class="inl" style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="mAtt" checked style="width:auto"> Attach the hotel voucher as a PDF <span class="note">(${esc(hvName(b, idx))}.pdf, with ${esc(mailCo().name || '')} details)</span> <button type="button" class="btn s" data-act="hvPreview" data-id="${esc(idx)}">👁 View the PDF</button></label>` : ''}
       <div class="row"><span class="note">${cfg().mailServer ? `Sent by the system from ${esc(mailCo().emailFrom || '')}.` : mailVia() === 'gmail' ? `Sends from Gmail as ${esc(mailFrom())}. ${d.threadId ? 'Goes in the same email thread as before.' : ''}` : `Opens your email app with this email ready, sent from ${esc(mailFrom() || 'your mailbox')}. Press Send there.`}</span><span class="sp"></span><button class="btn p" data-act="mailSend">${cfg().mailServer || mailVia() === 'gmail' ? 'Send email' : 'Open in my email app'}</button></div></div>`);
@@ -305,7 +311,7 @@ export const MORE_A = {
       try { const atts = pdf ? [{ name: pdf.name, type: 'application/pdf', b64: await new Promise(res => { const fr = new FileReader(); fr.onload = () => res(String(fr.result).split(',')[1]); fr.readAsDataURL(pdf); }) }] : [];
         const sg = mySig(mailCo().id); const html = `<div style="font:14px Arial,sans-serif;color:#1D2B38">${esc(text).replace(/\n/g, '<br>')}</div>${sg?.html || ''}<div style="margin-top:22px;border-top:1px solid #D0D5DD;padding-top:6px;font:10px Arial,sans-serif;letter-spacing:.1em;color:#9AA3AF">SYSTEM GENERATED EMAIL</div>`;
         await sysSend({ co: mailCo().id, to, cc, subject, html, text: text + (sg ? '\n' + sigText(mailCo().id) : '') + '\n\n-----\nSYSTEM GENERATED EMAIL', attachments: atts });
-        const entry = { at: new Date().toISOString(), to, cc, subject, by: S.me?.name || S.me?.email || '', byUid: S.user.uid, supplier: m.key, supName: m.supName, sec: m.k, idx: +m.idx, via: 'system', files: atts.map(a => a.name) };
+        const entry = { at: new Date().toISOString(), to, cc, subject, by: S.me?.name || S.me?.email || '', byUid: S.user.uid, supplier: m.key, supName: m.supName, sec: m.k, idx: +m.idx, ...amendInfo(b, m.k, m.idx), via: 'system', files: atts.map(a => a.name) };
         const list = [...((S.bookings.find(x => x.id === b.id) || {}).emails || []), entry];
         await updateDoc(doc(db, 'bookings', b.id), { emails: list }); b.emails = list; closeModal(); toast('Email sent to ' + to); rerender();
       } catch (e) { btn.disabled = false; btn.textContent = 'Send email'; toast('Not sent: ' + (e.message || e)); }
@@ -314,7 +320,7 @@ export const MORE_A = {
       if (navigator.canShare?.({ files: [pdf] })) { try { await navigator.share({ files: [pdf], title: subject, text }); } catch (e) { } } else { const a = document.createElement('a'); a.href = URL.createObjectURL(pdf); a.download = pdf.name; document.body.appendChild(a); a.click(); a.remove(); toast('Voucher PDF downloaded – drag it into the email'); } }
     if (mailVia() === 'app') { // Tasjeel mailboxes: hand the ready email to the person's own mail app
       location.href = `mailto:${encodeURIComponent(to)}?cc=${encodeURIComponent(cc)}&subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(text + (mySig(mailCo().id) ? '\n' + sigText(mailCo().id) : '') + '\n\n-----\nSYSTEM GENERATED EMAIL')}`;
-      const entry = { at: new Date().toISOString(), to, cc, subject, by: S.me?.name || S.me?.email || '', byUid: S.user.uid, supplier: m.key, supName: m.supName, sec: m.k, idx: +m.idx, via: 'mail app' };
+      const entry = { at: new Date().toISOString(), to, cc, subject, by: S.me?.name || S.me?.email || '', byUid: S.user.uid, supplier: m.key, supName: m.supName, sec: m.k, idx: +m.idx, ...amendInfo(b, m.k, m.idx), via: 'mail app' };
       const list = [...((S.bookings.find(x => x.id === b.id) || {}).emails || []), entry];
       try { await updateDoc(doc(db, 'bookings', b.id), { emails: list }); b.emails = list; } catch (e) { }
       closeModal(); toast('Your email app is open. Press Send there.'); rerender(); return; }
@@ -323,7 +329,7 @@ export const MORE_A = {
       const fa = mailFrom(); const sf = fa && fa.toLowerCase() !== (S.me?.email || '').toLowerCase() ? `${mailCo().name || S.me?.name || ''} <${fa}>` : ''; // Gmail "send mail as" address, e.g. reservation@leceylan.ae
       const atts = pdf ? [{ name: pdf.name, type: 'application/pdf', b64: await new Promise(res => { const fr = new FileReader(); fr.onload = () => res(String(fr.result).split(',')[1]); fr.readAsDataURL(pdf); }) }] : [];
       const r = await gmailSend({ to, cc, subject, text, from: sf, atts, sig: mySig(mailCo().id) }, m.threadId);
-      const entry = { at: new Date().toISOString(), to, cc, subject, by: S.me?.name || S.me?.email || '', byUid: S.user.uid, supplier: m.key, supName: m.supName, sec: m.k, idx: +m.idx, threadId: r.threadId || '' };
+      const entry = { at: new Date().toISOString(), to, cc, subject, by: S.me?.name || S.me?.email || '', byUid: S.user.uid, supplier: m.key, supName: m.supName, sec: m.k, idx: +m.idx, ...amendInfo(b, m.k, m.idx), threadId: r.threadId || '' };
       const list = [...((S.bookings.find(x => x.id === b.id) || {}).emails || []), entry];
       await updateDoc(doc(db, 'bookings', b.id), { emails: list }); b.emails = list;
       closeModal(); toast('Email sent to ' + to); rerender();

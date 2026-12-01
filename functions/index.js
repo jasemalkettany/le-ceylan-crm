@@ -76,5 +76,7 @@ ff.cloudEvent('mailQueueRaw', async ce => {
     const from = `"${(co.name || '').replace(/"/g, '')}" <${co.emailFrom || user}>`;
     const info = await t.sendMail({ from, to: d.to, cc: d.cc || undefined, bcc: [d.bcc, co.emailBcc].filter(Boolean).join(',') || undefined, subject: d.subject, html: d.html, text: d.text, attachments: atts });
     await ref.update({ status: 'sent', sentAt: new Date().toISOString(), from, messageId: info.messageId || '' });
+    // the PDFs are not kept once sent: the booking's history keeps what was sent and what changed
+    for (const f of (d.files || [])) { try { const fr = db.doc('files/' + f.id); const ps = await fr.collection('parts').listDocuments(); for (const p of ps) await p.delete(); await fr.delete(); } catch (x) { console.error('cleanup', x); } }
   } catch (e) { console.error('mail error', e); await ref.update({ status: 'error', error: String(e.response || e.message || e).slice(0, 500), at2: new Date().toISOString() }); }
 });
