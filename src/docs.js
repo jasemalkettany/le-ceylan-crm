@@ -310,7 +310,7 @@ const wrap = h => `<div style="${F}">${h}</div>`;
 /* a document as a real PDF file (for email attachments), A4 with 12 mm margins */
 export async function docPdf(d) {
   const mod = await import('html2pdf.js'); const h2p = mod.default || mod;
-  const box = document.createElement('div'); box.style.cssText = 'position:absolute;left:0;top:0;width:186mm;background:#fff;z-index:-1;pointer-events:none'; const sy = scrollY; scrollTo(0, 0); box.innerHTML = d.html; document.body.appendChild(box);
+  const box = document.createElement('div'); box.style.cssText = 'width:186mm;background:#fff'; const sy = scrollY; box.innerHTML = d.html; document.body.appendChild(box);
   try { await hydratePhotos(box); await Promise.all([...box.querySelectorAll('img')].map(i => i.complete ? 0 : new Promise(r => { i.onload = i.onerror = r; })));
     return await h2p().set({ margin: 12, image: { type: 'jpeg', quality: 0.95 }, html2canvas: { scale: 2, useCORS: true, backgroundColor: '#ffffff' }, jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' }, pagebreak: { mode: ['css', 'legacy'], avoid: ['tr', 'table', '[style*="page-break-inside:avoid"]'] } }).from(box).outputPdf('blob');
   } finally { box.remove(); scrollTo(0, sy); } }
