@@ -1,4 +1,4 @@
-// Sends CRM emails straight from each company's own mailbox (Google Workspace for Le Ceylan, Tasjeel for Curative).
+// Sends CRM emails straight from each company's own Tasjeel mailbox (reservation@leceylan.me, reservation@curativevacations.com).
 // The mailbox passwords live in Google Secret Manager (LC_SMTP_PASS, CV_SMTP_PASS); nobody sees them in the CRM.
 const { onCall, HttpsError } = require('firebase-functions/v2/https');
 const { defineSecret } = require('firebase-functions/params');
@@ -18,9 +18,9 @@ exports.sendMail = onCall({ secrets: [LC_PASS, CV_PASS], region: 'us-central1', 
   const cos = ((await admin.firestore().doc('settings/main').get()).data() || {}).companies || [];
   const co = cos.find(c => c.id === d.co) || cos[0] || {};
   const cv = /curative/i.test(co.name || '');
-  const host = co.smtpHost || (cv ? 'mail.curativevacations.com' : 'smtp.gmail.com');
+  const host = co.smtpHost || (cv ? 'mail.curativevacations.com' : 'mail.leceylan.me');
   const port = +(co.smtpPort || 465);
-  const user = co.smtpUser || co.emailFrom || (cv ? 'reservation@curativevacations.com' : 'reservation@leceylan.ae');
+  const user = co.smtpUser || co.emailFrom || (cv ? 'reservation@curativevacations.com' : 'reservation@leceylan.me');
   const pass = (cv ? CV_PASS : LC_PASS).value();
   if (!pass) throw new HttpsError('failed-precondition', 'The mailbox password is not set up yet');
   const t = nodemailer.createTransport({ host, port, secure: port === 465, auth: { user, pass } });
