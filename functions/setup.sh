@@ -15,6 +15,6 @@ setsec CV_SMTP_PASS reservation@curativevacations.com
 NUM=$(gcloud projects describe $P --format='value(projectNumber)')
 for S in LC_SMTP_PASS CV_SMTP_PASS; do gcloud secrets add-iam-policy-binding $S --member="serviceAccount:${NUM}-compute@developer.gserviceaccount.com" --role=roles/secretmanager.secretAccessor --project $P >/dev/null; done
 echo "3/4 Installing the email service (3-5 minutes)…"
-gcloud functions deploy sendMail --gen2 --runtime=nodejs20 --region=$R --source=. --entry-point=sendMail --trigger-http --allow-unauthenticated \
+gcloud functions deploy sendMail --gen2 --runtime=nodejs22 --region=$R --source=. --entry-point=sendMail --trigger-http --allow-unauthenticated \
   --set-secrets=LC_SMTP_PASS=LC_SMTP_PASS:latest,CV_SMTP_PASS=CV_SMTP_PASS:latest --memory=256Mi --timeout=60s --project $P --quiet >/dev/null
 echo "4/4 Done. The CRM email service is ready. You can close this window."
