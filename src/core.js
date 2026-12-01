@@ -17,7 +17,10 @@ export function occPrices(q, t) { t = t || totals(q); const qc = q.currency || '
   if (num(q.children)) { const ck = hs.some(h => num(h.rooms?.CWB?.n)) ? 'CWB' : 'CNB'; const c = per(ck, 1); out.push({ k: 'CHD', v: sell((isNaN(c) ? 0 : c) + nonHotel) }); }
   return out.map(o => ({ ...o, v: finalPP(q, t, o.v) })); }
 /* the same rounding / typed total applied to a price per person */
-export function finalPP(q, t, v) { if (isNaN(v)) return v; if (num(q.manualTotal) > 0 && t?.base) return v * t.sell / t.base; if (num(q.roundUp) > 0) { const r = num(q.roundUp); return Math.ceil(v / r - 1e-9) * r; } return v; }
+export function finalPP(q, t, v) { if (isNaN(v)) return v; if (num(q.manualTotal) > 0 && t?.base) return v * t.sell / t.base; if (rnd(q).r) return roundBy(q, v); return v; }
+/* roundUp holds '10' (up), 'd10' (down) or 'n10' (nearest) */
+const rnd = q => { const m = String(q.roundUp || '').match(/^([dn]?)(\d+)$/); return m ? { mode: m[1] || 'u', r: +m[2] } : { r: 0 }; };
+export function roundBy(q, v) { const { mode, r } = rnd(q); if (!r) return v; const f = mode === 'd' ? Math.floor : mode === 'n' ? Math.round : Math.ceil; return f(v / r + (mode === 'u' ? -1e-9 : mode === 'd' ? 1e-9 : 0)) * r; }
 export const fmt = (v, c) => { const n = num(v); const d = c ? curDec(c) : 2; return (c ? curLabel(c) + ' ' : '') + n.toLocaleString('en-US', { minimumFractionDigits: d, maximumFractionDigits: d }); };
 export const today = () => new Date().toISOString().slice(0, 10);
 export const addDays = (d, n) => { if (!d) return ''; const t = new Date(d + 'T00:00:00Z'); t.setUTCDate(t.getUTCDate() + num(n)); return t.toISOString().slice(0, 10); };
@@ -104,7 +107,7 @@ export function totals(q) {
   const discount = (net + profit) * num(q.discountPct) / 100;
   const base = net + profit - discount; let sell = base;
   // a total typed by hand wins; otherwise the price per person can be rounded up
-  if (num(q.manualTotal) > 0) sell = num(q.manualTotal); else if (num(q.roundUp) > 0) { const r = num(q.roundUp); sell = Math.ceil(base / pax / r - 1e-9) * r * pax; }
+  if (num(q.manualTotal) > 0) sell = num(q.manualTotal); else if (rnd(q).r) sell = roundBy(q, base / pax) * pax;
   return { net, profit: profit + (sell - base), discount, base, adj: sell - base, sell, perPax: sell / pax, margin: sell ? (sell - net) / sell * 100 : 0, cost: net, bySec, bad };
 }
 // every costing line as one flat list, with its share of the selling price
