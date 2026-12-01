@@ -6,7 +6,7 @@ mkdir -p ~/lcmail && cd ~/lcmail && curl -sSL -o package.json $B/package.json &&
 echo "1/4 Turning on the Google services (1-2 minutes)…"
 gcloud services enable secretmanager.googleapis.com cloudfunctions.googleapis.com cloudbuild.googleapis.com artifactregistry.googleapis.com run.googleapis.com --project $P >/dev/null
 setsec () { # name, mailbox
-  echo; read -r -s -p "Type the password of $2 and press Enter (nothing shows while you type): " PW; echo
+  echo; read -r -s -p "Type the password of $2 and press Enter (nothing shows while you type): " PW < /dev/tty; echo
   if gcloud secrets describe $1 --project $P >/dev/null 2>&1; then printf %s "$PW" | gcloud secrets versions add $1 --data-file=- --project $P >/dev/null; else printf %s "$PW" | gcloud secrets create $1 --data-file=- --replication-policy=automatic --project $P >/dev/null; fi
   unset PW; echo "   saved for $2"; }
 echo "2/4 Mailbox passwords (kept in Google Secret Manager, never shown in the CRM)"
