@@ -5,7 +5,7 @@ import { V, EDIT } from './staff.js';
 import { P } from './portal.js';
 import { mediaFor } from './media.js';
 import { money } from './agentx.js';
-import { buildDoc, docPdf } from './docs.js';
+import { buildDoc, docPdf, supRef } from './docs.js';
 import { mySig, sigEditor, SIG_A, sigText, sigsToSave } from './sig.js';
 
 let rerender = () => { };
@@ -138,12 +138,12 @@ export async function gmailSend(msg, threadId) {
 const mailCo = () => { const b = UI.edit?.rec; return b ? coById(b.opCompany || b.company) || {} : {}; };
 const mailVia = () => mailCo().mailVia || S.me?.mailVia || (/@leceylan\.ae$/i.test(S.me?.email || '') ? 'gmail' : 'app');
 const mailFrom = () => mailCo().emailFrom || S.me?.sendFrom || S.me?.email || '';
-const hvName = (b, idx) => { const h = (b.hotels || [])[+idx] || {}; return ['HV', b.no || '', h.name || '', b.lead || ''].filter(Boolean).join(' - ').replace(/[\/\\:*?"<>|]+/g, '-'); };
+const hvName = (b, idx) => { const h = (b.hotels || [])[+idx] || {}; return ['HV', supRef(b), h.name || '', b.lead || ''].filter(Boolean).join(' - ').replace(/[\/\\:*?"<>|]+/g, '-'); };
 const supFor = it => S.suppliers.find(s => s.id === it.supplierId) || S.suppliers.find(s => (s.name || '').toLowerCase() === (it.supplierName || it.name || '').toLowerCase()) || null;
 function mailDraft(b, k, idx) {
   const it = (b[k] || [])[+idx] || {}; const sup = supFor(it); const line = flatLines(b).find(x => x.sec === k && x.idx == idx) || {};
   const key = sup?.id || it.supplierName || it.name || ''; const prev = (b.emails || []).filter(e => e.supplier === key).slice(-1)[0];
-  const co = mailCo(); const ref = b.tourNo || b.no || b.invoiceNo || '';
+  const co = mailCo(); const ref = supRef(b) || b.tourNo || b.no || '';
   const subject = prev ? (/^re:/i.test(prev.subject) ? prev.subject : 'Re: ' + prev.subject) : `Booking request ${ref} – ${b.lead || 'Guest'} – ${line.date || b.arrival || ''}`;
   const pax = `${num(b.adults)} adults${num(b.children) ? `, ${num(b.children)} children${b.childAges ? ' (' + b.childAges + ')' : ''}` : ''}`;
   const text = `Dear ${sup?.contact || 'Reservations team'},\n\n${prev ? 'Following up on our booking below.' : 'Kindly book and confirm the following:'}\n\nOur reference: ${ref}\nGuest name: ${b.lead || ''}${b.nationality ? '\nNationality: ' + b.nationality : ''}\nService: ${line.desc || it.name || ''}\nDate: ${line.date || ''}${line.meal ? '\nMeal plan: ' + line.meal : ''}\nPax: ${pax}${it.notes ? '\nNotes: ' + it.notes : ''}\n\nPlease reply with the confirmation number.\n\n${mySig(co.id) ? `Best regards,` : S.me?.signature || `Best regards,\n${S.me?.name || ''}\n${co.legalName || co.name || ''}${co.address ? '\n' + String(co.address).replace(/\n/g, ', ') : ''}${co.phone ? '\nTel ' + co.phone : ''}\n${co.resEmail || co.emailFrom || S.me?.sendFrom || S.me?.email || ''}${co.web ? '\n' + co.web : ''}`}`;
