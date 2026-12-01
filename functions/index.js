@@ -1,6 +1,7 @@
 // Sends CRM emails straight from each company's own Tasjeel mailbox (reservation@leceylan.me, reservation@curativevacations.com).
 // The mailbox passwords live in Google Secret Manager (LC_SMTP_PASS, CV_SMTP_PASS); nobody sees them in the CRM.
 const { onCall, HttpsError } = require('firebase-functions/v2/https');
+const { onDocumentCreated } = require('firebase-functions/v2/firestore');
 const { defineSecret } = require('firebase-functions/params');
 const admin = require('firebase-admin');
 const nodemailer = require('nodemailer');
@@ -32,4 +33,25 @@ exports.sendMail = onCall({ secrets: [LC_PASS, CV_PASS], region: 'us-central1', 
   }).catch(e => { throw new HttpsError('internal', 'The mail server refused: ' + (e.response || e.message)); });
   await admin.firestore().collection('mailLog').add({ at: new Date().toISOString(), by: req.auth.uid, byName: me.name || '', co: co.id || '', from, to: d.to, cc: d.cc || '', subject: d.subject, files: (d.attachments || []).map(a => a.name), messageId: info.messageId || '' });
   return { ok: true, messageId: info.messageId || '' };
+});
+
+/* the CRM drops an email in mailQueue; this sends it and writes back sent / error. No public web address is needed. */
+exports.mailQueue = onDocumentCreated({ document: 'mailQueue/{id}', secrets: [LC_PASS, CV_PASS], region: 'us-central1', timeoutSeconds: 120, memory: '512MiB' }, async ev => {
+  const snap = ev.data; if (!snap) return; const d = snap.data() || {}; const ref = snap.ref; const db = admin.firestore();
+  try {
+    const me = (await db.doc('users/' + d.by).get()).data() || {};
+    if (!STAFF.includes(me.role) || me.active === false) throw new Error('Only the team can send emails');
+    if (!d.to || !d.subject) throw new Error('To and subject are needed');
+    const cos = ((await db.doc('settings/main').get()).data() || {}).companies || [];
+    const co = cos.find(c => c.id === d.co) || cos[0] || {}; const cv = /curative/i.test(co.name || '');
+    const host = co.smtpHost || (cv ? 'mail.curativevacations.com' : 'mail.leceylan.me'); const port = +(co.smtpPort || 465);
+    const user = co.smtpUser || co.emailFrom || (cv ? 'reservation@curativevacations.com' : 'reservation@leceylan.me');
+    const pass = (cv ? CV_PASS : LC_PASS).value();
+    const atts = [];
+    for (const f of (d.files || []).slice(0, 10)) { const m = (await db.doc('files/' + f.id).get()).data(); if (!m) continue; let data = ''; for (let i = 0; i < m.parts; i++) data += ((await db.doc(`files/${f.id}/parts/${i}`).get()).data() || {}).d || ''; atts.push({ filename: f.name || m.name, content: Buffer.from(data.split(',')[1] || '', 'base64'), contentType: m.type || 'application/pdf' }); }
+    const t = nodemailer.createTransport({ host, port, secure: port === 465, auth: { user, pass } });
+    const from = `"${(co.name || '').replace(/"/g, '')}" <${co.emailFrom || user}>`;
+    const info = await t.sendMail({ from, to: d.to, cc: d.cc || undefined, bcc: [d.bcc, co.emailBcc].filter(Boolean).join(',') || undefined, subject: d.subject, html: d.html, text: d.text, attachments: atts });
+    await ref.update({ status: 'sent', sentAt: new Date().toISOString(), from, messageId: info.messageId || '' });
+  } catch (e) { await ref.update({ status: 'error', error: String(e.response || e.message || e).slice(0, 500), at2: new Date().toISOString() }); }
 });

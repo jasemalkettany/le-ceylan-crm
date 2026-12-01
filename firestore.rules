@@ -129,6 +129,7 @@ service cloud.firestore {
     match /quotes/{id} { allow read: if isStaff() && ownFile(); allow write: if can('sales'); }
     match /inquiries/{id} { allow read: if isStaff(); allow write: if can('sales'); }
     match /rates/{id} { allow read: if isStaff(); allow create, update: if can('rates') && entryOk(); allow delete: if can('rates') && role() != 'dataentry'; }
+    match /mailQueue/{id} { allow create: if isStaff() && request.resource.data.by == request.auth.uid && request.resource.data.status == 'queued'; allow read: if isStaff(); }
     match /passengers/{id} { allow read, create, update: if isStaff(); allow delete: if isAdmin() || can('operations'); }
     match /suppliers/{id} { allow read: if isStaff(); allow create, update: if (can('rates') || can('operations')) && entryOk(); allow delete: if (can('rates') || can('operations')) && role() != 'dataentry'; }
   }
