@@ -1,6 +1,6 @@
 import { db, doc, collection, updateDoc, setDoc, writeBatch, getDocs, getDoc, sysSend } from './fb.js';
 var parseKitFn; export function setKitParser(f) { parseKitFn = f; }
-import { S, UI, $, esc, num, fmt, today, cfg, coById, toast, openModal, closeModal, save, tagFor, table, field, inp, sel, CURS, photoTag, isAdmin, APPROVAL_COLS, flatLines, confirmBtn, userName } from './core.js';
+import { S, UI, $, esc, num, fmt, today, cfg, coById, toast, openModal, closeModal, save, tagFor, table, field, inp, sel, CURS, photoTag, isAdmin, APPROVAL_COLS, flatLines, confirmBtn, userName, rateTo } from './core.js';
 import { V, EDIT } from './staff.js';
 import { P } from './portal.js';
 import { mediaFor } from './media.js';
@@ -263,7 +263,7 @@ export const MORE_A = {
       const agId = ag?.id || await save('agents', { name: me.name || 'Le Ceylan', company: cv.id, type: 'Travel Agent', currency: me.currency || 'USD', email: me.email || '', phone: me.phone || '', internalFor: b.company, creditDays: 30 }, { silent: true });
       const { id, emails, payments, invoiceNo, invoiceDate, dueDate, linkedTo, ...rest } = b;
       const no = (cv.short || 'CV') + '-' + String(b.no || '').replace(/^[A-Za-z]+-?/, '');
-      const cvId = await save('bookings', { ...rest, company: cv.id, agent: agId, no, currency: rest.currency || 'USD', markupMethod: 'percent', markup: num(cfg().interMarkup ?? 10), discountPct: 0, payments: [], linkedFrom: b.id, linkedNo: b.no || '', agentRef: b.no || '', status: 'Under process' }, { silent: true });
+      const cvId = await save('bookings', { ...rest, company: cv.id, agent: agId, no, currency: rest.currency || 'USD', markupMethod: 'fixed', markup: (() => { const k = rateTo('USD', rest); return 10 * (isNaN(k) ? 1 : k); })(), discountPct: 0, payments: [], linkedFrom: b.id, linkedNo: b.no || '', agentRef: b.no || '', status: 'Under process' }, { silent: true });
       if (!cvId) throw new Error('save failed');
       await updateDoc(doc(db, 'bookings', b.id), { linkedTo: cvId, handledBy: cv.id }); b.linkedTo = cvId; b.handledBy = cv.id;
       toast('Sent to ' + cv.name + ' as ' + no); rerender();

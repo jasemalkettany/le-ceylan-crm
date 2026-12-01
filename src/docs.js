@@ -27,7 +27,7 @@ const dmy = d => d ? d.split('-').reverse().join('/') : '';
 const longDate = d => d ? new Date(d + 'T00:00:00Z').toLocaleDateString('en-GB', { day: '2-digit', month: 'long', year: 'numeric', timeZone: 'UTC' }) : '';
 const short = d => d ? new Date(d + 'T00:00:00Z').toLocaleDateString('en-GB', { day: '2-digit', month: 'short', timeZone: 'UTC' }) : '';
 const money = (v, c) => num(v).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-const agentOf = r => r.direct && !r.agent ? { name: r.clientName || r.lead || 'Direct client', phone: r.clientPhone || '', address: r.clientPhone || '' } : S.agents.find(x => x.id === r.agent) || (S.myAgent?.id === r.agent ? S.myAgent : {}) || {};
+const agentOf = r => r._billCo ? (c => ({ name: c.legalName || c.name || '', address: c.address || '', trn: c.trn || '', email: c.email || '', phone: c.phone || '', contact: c.legalName || c.name || '' }))(coById(r._billCo)) : r.direct && !r.agent ? { name: r.clientName || r.lead || 'Direct client', phone: r.clientPhone || '', address: r.clientPhone || '' } : S.agents.find(x => x.id === r.agent) || (S.myAgent?.id === r.agent ? S.myAgent : {}) || {};
 const paxTxt = r => `${num(r.adults)} adult${num(r.adults) === 1 ? '' : 's'}${num(r.children) ? ', ' + num(r.children) + ' child' + (num(r.children) === 1 ? '' : 'ren') : ''}`;
 const leadOf = r => String(r.lead || lines(r.rooming)[0] || '').trim();
 const guestNames = r => { const l = lines(r.rooming); return l.length ? l.join(' & ') : [r.lead, ...(r.guests || []).map(g => g.name)].filter(Boolean).join(' & '); };
@@ -325,7 +325,18 @@ export async function docPdf(d) {
   try { await hydratePhotos(box); await Promise.all([...box.querySelectorAll('img')].map(i => i.complete ? 0 : new Promise(r => { i.onload = i.onerror = r; })));
     return await h2p().set({ margin: 12, image: { type: 'jpeg', quality: 0.95 }, html2canvas: { scale: 2, useCORS: true, backgroundColor: '#ffffff' }, jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' }, pagebreak: { mode: ['css', 'legacy'], avoid: ['tr', 'table', '[style*="page-break-inside:avoid"]'] } }).from(box).outputPdf('blob');
   } finally { box.remove(); scrollTo(0, sy); } }
+/* Curative's side of a Le Ceylan booking: every document in Curative's name, billed to Le Ceylan LLC at net + USD 10 */
+const IC_FEE_USD = 10;
+export function asHandler(r) {
+  const view = curCo(); const own = coById(view); const opMine = r.opCompany && r.opCompany !== r.company && view === r.opCompany;
+  if (!opMine && !(r.linkedFrom && /curative/i.test(coById(r.company).name || ''))) return r;
+  const k = rateTo('USD', r); const fee = IC_FEE_USD * (isNaN(k) ? 1 : k);
+  if (r.linkedFrom) return { ...r, markupMethod: 'fixed', markup: fee, discountPct: 0, sellTotal: undefined, flat: undefined };
+  const llc = r.company; const { sellTotal, flat, ...rest } = r;
+  return { ...rest, company: r.opCompany, opCompany: '', _billCo: llc, agent: '', direct: false, no: supRef(r), agentRef: r.no || '', invoiceNo: r.ic?.no || ('CV/' + String(r.no || '').replace(/^LC[A-Z]*[\/-]?/i, '')), invoiceDate: r.ic?.date || r.invoiceDate, markupMethod: 'fixed', markup: fee, discountPct: 0, payments: (r.ic?.paid ? [{ amount: r.ic.paid, date: r.ic.paidDate }] : []), credits: [] };
+}
 export function buildDoc(kind, r) {
+  r = asHandler(r);
   const T = { itinPrice: 'Itinerary with price & logo', itinPlain: 'Itinerary without price & logo', itinBrochure: 'Itinerary brochure', itinPriceAr: 'Itinerary in Arabic, with price & logo', itinPlainAr: 'Itinerary in Arabic, without price & logo', itinBrochureAr: 'Itinerary brochure in Arabic', quotePrice: 'Quotation', quoteNoPrice: 'Tour proposal', proforma: 'Proforma invoice', tax: 'Tax invoice', icinv: 'Intercompany invoice', confirm: 'Confirmation voucher', hotelv: 'Hotel vouchers', paging: 'Airport paging sign', driverlog: 'Driver log sheet' };
   let h = '';
   const lang = /Ar$/.test(kind) ? 'ar' : 'en'; const k0 = kind.replace(/Ar$/, '');
