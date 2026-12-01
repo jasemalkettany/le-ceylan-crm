@@ -1,5 +1,5 @@
 import { db, doc, getDoc, setDoc, collection, onSnapshot, query, where, orderBy, limit } from './fb.js';
-import { S, UI, $, esc, userName, toast, uploadPhotos, photoTag, hydratePhotos } from './core.js';
+import { S, UI, $, esc, userName, toast, uploadPhotos, photoTag, hydratePhotos, openModal, closeModal } from './core.js';
 
 // Team chat on the free database: channels, direct messages and one thread per booking.
 const C = { channels: new Map(), reads: {}, unsubs: [], msgUnsub: null, open: '', msgs: [] };
@@ -16,7 +16,7 @@ export function startChat(cb) {
 export function stopChat() { C.unsubs.forEach(u => { try { u(); } catch (e) { } }); C.unsubs = []; closeThread(); C.channels.clear(); }
 export const unreadCount = () => [...C.channels.values()].filter(c => c.lastAt && c.lastBy !== S.user?.uid && (!C.reads[c.id] || C.reads[c.id] < c.lastAt) && c.kind !== 'booking').length;
 const isUnread = c => c.lastAt && c.lastBy !== S.user?.uid && (!C.reads[c.id] || C.reads[c.id] < c.lastAt);
-export const chName = c => c.dm ? (userName((c.members || []).find(m => m !== S.user.uid)) || 'Direct message') : (c.kind === 'booking' ? c.name : '# ' + (c.name || 'channel'));
+export const chName = c => c.kind === 'group' ? '🔒 ' + (c.name || 'Private group') : c.dm ? (userName((c.members || []).find(m => m !== S.user.uid)) || 'Direct message') : (c.kind === 'booking' ? c.name : '# ' + (c.name || 'channel'));
 
 export function closeThread() { if (C.msgUnsub) { C.msgUnsub(); C.msgUnsub = null; } C.open = ''; C.msgs = []; }
 export async function openThread(cid, seed) {
@@ -66,19 +66,34 @@ function drawMessages() {
 
 export function chatView(id) {
   const list = [...C.channels.values()].sort((a, b) => (b.lastAt || b.createdAt || '').localeCompare(a.lastAt || a.createdAt || ''));
-  const chans = list.filter(c => !c.dm && c.kind !== 'booking'), dms = list.filter(c => c.dm), files = list.filter(c => c.kind === 'booking').slice(0, 15);
+  const chans = list.filter(c => (!c.dm || c.kind === 'group') && c.kind !== 'booking'), dms = list.filter(c => c.dm && c.kind !== 'group'), files = list.filter(c => c.kind === 'booking').slice(0, 15);
   const cur = C.channels.get(id); const row = c => `<a href="#/chat/${esc(c.id)}" class="chrow ${c.id === id ? 'on' : ''} ${isUnread(c) && c.id !== id ? 'unread' : ''}"><b>${esc(chName(c))}</b><span>${esc(c.lastText || '')}</span></a>`;
-  return `<div class="pagehead"><div><h1>Team chat</h1><p class="lead">Channels, direct messages and a thread on every booking — free, inside your CRM.</p></div></div>
+  return `<div class="pagehead"><div><h1>Team chat</h1><p class="lead">Channels, direct messages and a thread on every booking — free, inside your CRM.</p></div><a class="btn" href="https://chat.google.com" target="_blank" rel="noopener">Open Google Chat ↗</a></div>
   <div class="chat"><div class="chlist">
     <div class="chhead">Channels</div>${chans.map(row).join('') || '<p class="note">No channels yet.</p>'}
     <form id="newChannel" class="row" style="margin:6px 0 14px"><input name="name" placeholder="New channel, e.g. Sri Lanka ops" style="flex:1"><button class="btn s">Add</button></form>
     <div class="chhead">Direct messages</div>${dms.map(row).join('') || '<p class="note">None yet.</p>'}
     <select id="dmPick" style="margin:6px 0 14px"><option value="">Message someone…</option>${S.users.filter(u => u.role !== 'agent' && u.id !== S.user.uid && u.active !== false).map(u => `<option value="${esc(u.id)}">${esc(u.name || u.email)}</option>`).join('')}</select>
     ${files.length ? `<div class="chhead">Booking threads</div>${files.map(row).join('')}` : ''}
-  </div><div class="chpane">${id ? `<div class="chtitle">${esc(cur ? chName(cur) : 'Loading…')}${cur?.ref ? ` <a class="link" style="font-size:13px;margin-left:8px" href="#/${cur.kind === 'booking' ? (cur.refType || 'booking') : 'booking'}/${esc(cur.ref)}">Open file</a>` : ''}</div>
+  </div><div class="chpane">${id ? `<div class="chtitle">${esc(cur ? chName(cur) : 'Loading…')}${cur && (cur.kind === 'channel' || cur.kind === 'group') ? ` <button class="btn s" style="margin-left:8px" data-act="chMembers" data-id="${esc(cur.id)}">👥 Members${cur.kind === 'group' ? ' (' + (cur.members || []).length + ')' : ' · everyone'}</button>` : ''}${cur?.ref ? ` <a class="link" style="font-size:13px;margin-left:8px" href="#/${cur.kind === 'booking' ? (cur.refType || 'booking') : 'booking'}/${esc(cur.ref)}">Open file</a>` : ''}</div>
     <div id="msgs" class="msgs"><div class="empty">Loading…</div></div>
     <div id="pendAtts" class="pend">${(UI.atts || []).map((a, i) => `<span class="chip">${esc(a.name)} <button type="button" data-act="rmAtt" data-id="${i}" aria-label="Remove">✕</button></span>`).join('')}</div>
     <form id="chatForm" class="chatin"><textarea name="text" placeholder="Write a message… (Enter to send, Shift+Enter for a new line)" rows="2"></textarea>
       <div class="chtools"><label class="btn s" title="Share photos or files">Attach<input type="file" id="chatFile" multiple hidden></label><button type="button" class="btn s" data-act="addLink">Drive link</button><button type="button" class="btn s" data-act="newTask">New task</button><span class="sp"></span><button class="btn p">Send</button></div></form>` : '<div class="empty" style="margin:auto"><b>Pick a channel or person</b><br>Or open the chat from any booking.</div>'}</div></div>`;
 }
 export { drawMessages };
+
+/* Members of a channel: everyone on the team, or only the people picked (a private group, hidden from the rest). */
+export const CHAT_A = {
+  chMembers(id) { const c = C.channels.get(id); if (!c) return; const me = S.user.uid; const mem = new Set(c.kind === 'group' ? c.members || [] : []);
+    const staff = S.users.filter(u => u.role !== 'agent' && u.active !== false && u.id !== me).sort((a, b) => (a.name || a.email || '').localeCompare(b.name || b.email || ''));
+    openModal('Members of ' + (c.name || 'channel'), `<label style="display:flex;gap:8px;align-items:center;font-weight:600"><input type="radio" name="chMode" value="all" style="width:auto;margin:0" ${c.kind !== 'group' ? 'checked' : ''}> Everyone on the team</label>
+      <label style="display:flex;gap:8px;align-items:center;font-weight:600;margin-top:6px"><input type="radio" name="chMode" value="some" style="width:auto;margin:0" ${c.kind === 'group' ? 'checked' : ''}> Only these people (private) 🔒</label>
+      <div style="display:grid;gap:6px;margin:10px 0 0 24px;max-height:45vh;overflow:auto">${staff.map(u => `<label style="display:flex;gap:8px;align-items:center"><input type="checkbox" class="chMem" value="${esc(u.id)}" style="width:auto;margin:0" ${mem.has(u.id) ? 'checked' : ''}> ${esc(u.name || u.email)}</label>`).join('')}</div>
+      <p class="note" style="margin-top:10px">Private: only you and the people ticked see the channel and its messages.</p>`, `<button class="btn p" data-act="chMembersSave" data-id="${esc(id)}">Save</button>`); },
+  async chMembersSave(id) { const c = C.channels.get(id); if (!c) return; const some = document.querySelector('input[name="chMode"]:checked')?.value === 'some';
+    const picked = [...document.querySelectorAll('.chMem:checked')].map(x => x.value); if (some && !picked.length) return toast('Tick at least one person.');
+    const data = some ? { dm: true, kind: 'group', members: [...new Set([S.user.uid, ...picked])] } : { dm: false, kind: 'channel', members: [] };
+    try { await setDoc(doc(db, 'channels', id), data, { merge: true }); Object.assign(c, data); closeModal(); toast(some ? 'Private – only the people ticked can see it' : 'Open to everyone on the team'); onChange(); }
+    catch (e) { toast('Could not save: ' + (e.code || e.message)); } },
+};
