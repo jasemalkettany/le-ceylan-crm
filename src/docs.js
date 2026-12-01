@@ -21,6 +21,7 @@ const short = d => d ? new Date(d + 'T00:00:00Z').toLocaleDateString('en-GB', { 
 const money = (v, c) => num(v).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const agentOf = r => r.direct && !r.agent ? { name: r.clientName || r.lead || 'Direct client', phone: r.clientPhone || '', address: r.clientPhone || '' } : S.agents.find(x => x.id === r.agent) || (S.myAgent?.id === r.agent ? S.myAgent : {}) || {};
 const paxTxt = r => `${num(r.adults)} adult${num(r.adults) === 1 ? '' : 's'}${num(r.children) ? ', ' + num(r.children) + ' child' + (num(r.children) === 1 ? '' : 'ren') : ''}`;
+const leadOf = r => String(r.lead || lines(r.rooming)[0] || '').trim();
 const guestNames = r => { const l = lines(r.rooming); return l.length ? l.join(' & ') : [r.lead, ...(r.guests || []).map(g => g.name)].filter(Boolean).join(' & '); };
 
 const docTitle = (b, t) => `<div style="font-size:22px;font-weight:700;color:${b.color};margin:4px 0 16px;letter-spacing:.01em">${t}</div>`;
@@ -57,7 +58,7 @@ function invoiceDoc(r, kind) {
   const paid = received(r), cn = credited(r), bal = total - paid - cn;
   const title = tax ? (co.invoiceTitle || 'Tax Invoice') : 'Proforma Invoice';
   return letterhead(co) + `${docTitle(b, `${title}`)}
-  <table style="width:100%;border-collapse:collapse;margin-bottom:16px"><tr><td style="vertical-align:top;width:55%"><div style="font-size:10.5px;color:#777;text-transform:uppercase">Bill to</div><div style="font-weight:600">${esc(a.name || '')}</div>${lines(a.address).map(x => `<div>${esc(x)}</div>`).join('')}${a.trn ? `<div>TRN ${esc(a.trn)}</div>` : ''}</td><td style="vertical-align:top">${metaTbl([['Invoice no.', r.invoiceNo], ['Invoice date', dmy(r.invoiceDate || today())], ['Terms', r.invTerms || 'Due on receipt'], ['Due date', dmy(r.dueDate || r.invoiceDate || today())], ...(co.hideTourNo ? [] : [['Tour no.', r.no]]), ...(r.agentRef && !co.hideAgentRef ? [['Your reference', r.agentRef]] : [])])}</td></tr></table>
+  <table style="width:100%;border-collapse:collapse;margin-bottom:16px"><tr><td style="vertical-align:top;width:55%"><div style="font-size:10.5px;color:#777;text-transform:uppercase">Bill to</div><div style="font-weight:600">${esc(a.name || '')}</div>${lines(a.address).map(x => `<div>${esc(x)}</div>`).join('')}${a.trn ? `<div>TRN ${esc(a.trn)}</div>` : ''}${leadOf(r) ? `<div style="font-size:10.5px;color:#777;text-transform:uppercase;margin-top:12px">Lead guest</div><div style="font-weight:600">${esc(leadOf(r))}</div><div style="color:#555">${esc(paxTxt(r))}</div>` : ''}</td><td style="vertical-align:top">${metaTbl([['Invoice no.', r.invoiceNo], ['Invoice date', dmy(r.invoiceDate || today())], ['Terms', r.invTerms || 'Due on receipt'], ['Due date', dmy(r.dueDate || r.invoiceDate || today())], ...(co.hideTourNo ? [] : [['Tour no.', r.no]]), ...(r.agentRef && !co.hideAgentRef ? [['Your reference', r.agentRef]] : [])])}</td></tr></table>
   <table style="width:100%;border-collapse:collapse"><tr><th style="${TH(b.color)}">DATE</th><th style="${TH(b.color)}">SERVICE</th><th style="${TH(b.color)}">DESCRIPTION</th><th style="${TH(b.color)};text-align:right">QTY</th><th style="${TH(b.color)};text-align:right">RATE</th><th style="${TH(b.color)};text-align:right">AMOUNT</th></tr>
   ${rows.map(x => `<tr><td style="${TD};white-space:nowrap">${esc(dmy(x.date))}</td><td style="${TD}">${esc(x.item)}</td><td style="${TD};white-space:pre-line">${esc(x.desc)}</td><td style="${TD};text-align:right">${x.qty}</td><td style="${TD};text-align:right">${money(x.rate)}</td><td style="${TD};text-align:right">${money(x.amt)}</td></tr>`).join('')}</table>
   <table style="margin:12px 0 0 auto;border-collapse:collapse;min-width:300px;font-size:12px">
@@ -284,7 +285,8 @@ export function buildDoc(kind, r) {
   else if (kind === 'paging') return { title: T.paging, fn: (r.no || 'sign') + '-paging', html: pagingDoc(r), page: 'A4 landscape', margin: '0' };
   else if (kind === 'driverlog') h = driverLog(r);
   if (h && !h.includes('data-ft') && !/itinPlain/.test(kind)) h += footerLine(coById(kind === 'icinv' ? (r.ic?.from || r.opCompany) : r.company));
-  const fn = (kind.match(/proforma|tax/) && r.invoiceNo ? r.invoiceNo.replace(/\//g, '-') : r.no || r.code || 'document') + '-' + kind;
+  const safe = x => String(x || '').replace(/[\/\\:*?"<>|]+/g, '-').replace(/\s+/g, ' ').trim();
+  const fn = /^(proforma|tax)$/.test(kind) ? [kind === 'tax' ? 'INV' : 'PI', safe(r.invoiceNo || r.no), safe(leadOf(r))].filter(Boolean).join(' - ') : (r.no || r.code || 'document') + '-' + kind;
   return { title: T[kind] || 'Document', fn, html: wrap(h), kind, rec: r };
 }
 
