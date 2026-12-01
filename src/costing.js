@@ -96,10 +96,10 @@ function agentBox(q) {
 }
 function start(q) {
   const ds = q.destinations || [];
-  return `<div class="card"><div class="grid">${agentBox(q)}${field('Billing currency', PS('currency', curList(q.currency), q.currency))}${field('Agent reference', P('agentRef', q.agentRef, 'text', 'placeholder="Optional"'))}</div>
+  return `<div class="card"><div class="row" style="margin-bottom:10px;flex-wrap:wrap;gap:6px"><b style="margin-right:4px">Destination</b>${DEST.slice(0, 13).map(d => `<button class="chip ${ds.includes(d) ? 'on' : ''}" data-act="toggleDest" data-id="${esc(d)}">${esc(d)}</button>`).join('')}${ds.length ? (ds.length === 1 && !UI.multiDest ? '<button class="chip" data-act="multiDestOn">+ combine with another country</button>' : '') : '<span class="note" style="color:#B45309">Choose the country first</span>'}</div><div class="grid">${agentBox(q)}${field('Billing currency', PS('currency', curList(q.currency), q.currency))}${field('Agent reference', P('agentRef', q.agentRef, 'text', 'placeholder="Optional"'))}</div>
   <div class="grid" style="margin-top:6px"><label>Nationality ${help('Leave empty or type Other if not known yet.')}${P('nationality', q.nationality, 'text', 'placeholder="Country or Other"')}</label>${field('Arrival', P('arrival', q.arrival, 'date'))}${field('Departure', P('departure', q.departure, 'date'))}${field('Adults', P('adults', q.adults, 'number', 'min="0"'))}${field('Children', P('children', q.children, 'number', 'min="0"'))}${field('Children ages', P('childAges', q.childAges, 'text', 'placeholder="e.g. 4, 9"'))}${field('Rooms', P('roomsN', q.roomsN, 'number', 'min="0"'))}</div>
   <p class="note" style="margin-top:6px">${(() => { const n = nightsBetween(q.arrival, q.departure); return n ? `${n} night${n === 1 ? '' : 's'} / ${n + 1} days · ${pax(q)} guests` : 'Add the arrival and departure dates.'; })()}</p>
-  <div class="row" style="margin-top:8px;flex-wrap:wrap;gap:6px"><span class="note">Destination</span>${DEST.slice(0, 13).map(d => `<button class="chip ${ds.includes(d) ? 'on' : ''}" data-act="toggleDest" data-id="${esc(d)}">${esc(d)}</button>`).join('')}</div></div>`;
+  </div>`;
 }
 
 /* ---------- step 2: routing & activities ---------- */
@@ -385,7 +385,7 @@ export function pickAgentFromText(q, txt) {
 }
 export function newCostingDefaults(q) {
   const cos = cfg().companies || []; const uae = cos.find(c => /uae|llc/i.test((c.country || '') + ' ' + c.name)); if (uae) q.company = uae.id;
-  q.route = q.route || []; q.veh = q.veh || {}; q.destinations = q.destinations?.length ? q.destinations : ['Sri Lanka'];
+  q.route = q.route || []; q.veh = q.veh || {}; q.destinations = q.destinations?.length ? q.destinations : [];
   q.inclusions = SL_INC; q.exclusions = SL_EXC; q.terms = SL_TERMS; q.markupMethod = 'percent';
 }
 

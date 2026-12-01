@@ -149,7 +149,7 @@ finishEmailLink().catch(() => {}).finally(() => onAuthStateChanged(auth, async u
 /* ---------- shell and routing ---------- */
 function shell() {
   const initials = (S.me.name || S.me.email || '?').split(/\s+/).map(w => w[0]).slice(0, 2).join('').toUpperCase();
-  root.innerHTML = `<header class="hdr"><button class="btn s menu-btn" data-act="menu" aria-label="Menu">☰</button><div class="brand"><img src="${document.documentElement.classList.contains('cv') && isStaff() ? 'brand/cv-logo.png' : 'logo.png'}" alt="Le Ceylan Destinations" class="lclogo"><div class="brand-sub"><b id="brandName">${isStaff() ? 'CRM' : 'Agents'}</b><span>${isStaff() ? '' : esc(S.myAgent?.name || '')}</span></div></div><span class="sp"></span>
+  root.innerHTML = `<header class="hdr"><button class="btn s menu-btn" data-act="menu" aria-label="Menu">☰</button><button class="btn s" data-act="goBack" aria-label="Back" title="Back" style="margin-left:4px">←</button><div class="brand"><img src="${document.documentElement.classList.contains('cv') && isStaff() ? 'brand/cv-logo.png' : 'logo.png'}" alt="Le Ceylan Destinations" class="lclogo"><div class="brand-sub"><b id="brandName">${isStaff() ? 'CRM' : 'Agents'}</b><span>${isStaff() ? '' : esc(S.myAgent?.name || '')}</span></div></div><span class="sp"></span>
     ${isStaff() && ['admin', 'manager'].includes(S.me.role) ? `<button class="btn s" data-act="previewAgent">View agent portal</button>` : ''}${isStaff() ? `<select id="coSel" aria-label="Company"></select>` : ''}<input id="q" placeholder="Search…" aria-label="Search">
     <div class="me"><i>${esc(initials)}</i><div><b>${esc(S.me.name || S.me.email)}</b><span>${esc(isStaff() ? roleName(S.me.role) : 'Travel agent')}</span></div><button class="link" data-act="logout">Sign out</button></div></header>${S.me._preview ? `<div class="pvbar">Preview: you are seeing the agent portal as <b>${esc(S.myAgent?.name || '')}</b> sees it. Saving and sending are switched off. <button class="btn s" data-act="exitPreview">Back to the CRM</button></div>` : ''}
   <nav class="mods" id="mods">${mods().map(m => `<a href="#/${m.k === 'hr' && !UI.canHR ? 'leave' : m.items[0][0]}" data-mod="${m.k}">${ico(m.icon)}<span>${m.label}</span>${m.k === 'dashboard' && isStaff() ? '<em class="badge" id="reqBadge" hidden></em>' : m.k === 'chat' ? '<em class="badge" id="chatBadge" hidden></em>' : ''}</a>`).join('')}</nav>
@@ -184,12 +184,16 @@ function fillCo() { const s = $('#coSel'); if (!s) return; const v = curCo(); co
 function parseHash() { const h = (location.hash || '').replace(/^#\/?/, ''); const [path, qs] = h.split('?'); const [name, id] = path.split('/'); const params = Object.fromEntries(new URLSearchParams(qs || '')); return { name: name || '', id, params }; }
 let current = {};
 function route() {
-  if (!S.me) return; current = parseHash(); UI.edit = null; UI.step = 0; UI.agentQ = ''; closeModal(); if (current.name !== 'chat') closeThread();
+  if (!S.me) return; current = parseHash(); UI.edit = null; UI.multiDest = false; UI.step = 0; UI.agentQ = ''; closeModal(); if (current.name !== 'chat') closeThread();
   $('#sub')?.classList.remove('open');
   if (isStaff() && EDIT_COL[current.name]) startEdit();
   render(); scrollTo(0, 0);
 }
-window.addEventListener('hashchange', () => { if (!S.user) { if (/^#\/(register|unsub)/.test(location.hash)) root.innerHTML = publicView(location.hash); else if (!$('#loginForm')) publicOrLogin(); return; } route(); });
+let LAST_HASH = location.hash;
+window.addEventListener('beforeunload', e => { if (UI.edit?.dirty) { e.preventDefault(); e.returnValue = ''; } });
+function askLeave(to) { const kind = UI.edit?.kind || '';
+  openModal('Save your changes?', `<p>You have changes on this ${esc(kind === 'quote' ? 'quotation' : kind || 'page')} that are not saved yet.</p>`, `<button class="btn" data-act="leaveStay">Stay here</button><button class="btn d" data-act="leaveDiscard" data-id="${esc(to)}">Don't save</button><button class="btn p" data-act="leaveSave" data-id="${esc(to)}">Save and go</button>`); }
+window.addEventListener('hashchange', () => { if (S.user && UI.edit?.dirty && !UI.leaving && location.hash !== LAST_HASH) { const to = location.hash; history.replaceState(null, '', LAST_HASH); askLeave(to); return; } UI.leaving = false; LAST_HASH = location.hash; if (!S.user) { if (/^#\/(register|unsub)/.test(location.hash)) root.innerHTML = publicView(location.hash); else if (!$('#loginForm')) publicOrLogin(); return; } route(); });
 function startEdit() {
   const { name, id, params } = current; const col = EDIT_COL[name];
   if (id && id !== 'new') { const r = S[col].find(x => x.id === id); if (!r) { UI.edit = { kind: name, col, waiting: id }; return; } UI.edit = { kind: name, col, rec: clone(r) }; }
@@ -257,7 +261,7 @@ function render() {
 const NUMERIC = /\.(n|rate|km|perKm|days|perDay|extras|qty|price|pax|paid|amount)$|^(adults|children|markup|discountPct)$|^fx\./;
 function getPath(obj, path) { return path.split('.').reduce((o, k) => (o == null ? undefined : o[k]), obj); }
 function setPath(obj, path, val) { const ks = path.split('.'); let o = obj; for (let i = 0; i < ks.length - 1; i++) { const k = ks[i]; if (o[k] == null) o[k] = /^\d+$/.test(ks[i + 1]) ? [] : {}; o = o[k]; } o[ks[ks.length - 1]] = val; }
-function store(el) { const r = UI.edit?.rec; if (!r) return;
+function store(el) { const r = UI.edit?.rec; if (!r) return; UI.edit.dirty = true;
   if (el.dataset.path) { setPath(r, el.dataset.path, NUMERIC.test(el.dataset.path) && el.value !== '' ? num(el.value) : el.value); nameSync(r, el.dataset.path); if (el.dataset.path === 'status' && UI.edit?.kind === 'booking') (r.history = r.history || []).push({ at: new Date().toISOString(), by: S.me?.name || '', text: 'Status changed to ' + el.value }); const cm = /^(\w+)\.(\d+)\.conf$/.exec(el.dataset.path); if (cm && UI.edit?.kind === 'booking') { const ln = r[cm[1]]?.[+cm[2]]; if (ln) { ln.bookedBy = el.value ? (S.me?.name || S.user?.email || '') : ''; ln.confAt = el.value ? today() : ''; } } }
   else if (el.dataset.f) { r[el.dataset.f] = el.value;
     if ((el.dataset.f === 'invTerms' || el.dataset.f === 'invoiceDate') && r.invTerms) { const n = r.invTerms === 'Due on receipt' ? 0 : num(String(r.invTerms).replace(/\D/g, '')); r.dueDate = addDays(r.invoiceDate || today(), n); const d = document.querySelector('[data-f="dueDate"]'); if (d) d.value = r.dueDate; } } }
@@ -290,7 +294,7 @@ document.addEventListener('change', e => {
   if (['supplier', 'rate'].includes(UI.edit.kind)) { const r = UI.edit.rec; if (fk === 'currency') UI.edit.curSet = true; else if ((fk === 'destination' || fk === 'type') && !UI.edit.curSet) { r.currency = destCur(r.destination, r.type); render(); return; } }
   if (el.tagName === 'SELECT' && /(^currency$|\.currency$|^markupMethod$|\.method$)/.test(fk)) render(); else refreshCalcs();
 });
-function markDirty() { const s = $('#saveState'); if (s) s.textContent = 'Unsaved changes'; if (UI.edit?.kind === 'quote') { const first = !UI.edit.unsaved; UI.edit.unsaved = true; if (first && !UI.edit.rec?.id) setTimeout(quoteAutoSave, 2500); } }
+function markDirty() { if (UI.edit) UI.edit.dirty = true; const s = $('#saveState'); if (s) s.textContent = 'Unsaved changes'; if (UI.edit?.kind === 'quote') { const first = !UI.edit.unsaved; UI.edit.unsaved = true; if (first && !UI.edit.rec?.id) setTimeout(quoteAutoSave, 2500); } }
 /* quotations save themselves as a draft: straight after the first change, then every 60 seconds while there are unsaved changes */
 async function quoteAutoSave() { const e = UI.edit; if (!e || e.kind !== 'quote' || !e.unsaved || UI.autoSaving || !isStaff()) return; const r = e.rec; if (!r) return; UI.autoSaving = true;
   try { if (Array.isArray(r.route)) syncCost(r); if ((r.program || []).length) r.itinerary = programText(r); if (!r.no) r.no = await nextNo('pf', 'PF-', 1000); if (!r.status) r.status = 'Draft';
@@ -433,6 +437,7 @@ function readAccess(box, role) {
 /* ---------- actions ---------- */
 const A = MORE_A; UI.saveQuote = () => A.saveQuote(); UI.toBooking = () => A.toBooking();
 Object.assign(A, PEOPLE_A, SIG_A, FU_A, ML_A, BV_A, HRPT_A);
+for (const k of ['saveQuote', 'saveBooking', 'saveSimple']) { const f = A[k]; if (f) A[k] = async function (...a) { const e = UI.edit; const before = e?.rec ? JSON.stringify(e.rec).length : 0; const r = await f.apply(this, a); if (e && (e.rec?.id || !before)) e.dirty = false; return r; }; }
 Object.assign(A, {
   menu() { $('#sub').classList.toggle('open'); },
   logout() { signOut(auth); location.hash = ''; },
@@ -481,7 +486,8 @@ Object.assign(A, {
   rmDay(i) { UI.edit.rec.program.splice(+i, 1); markDirty(); render(); },
   async saveDayPlan() { const r = UI.edit.rec; if (!r.title) { toast('Title is needed'); return; } const id = await save('dayplans', r); if (id) location.hash = '#/dayplans'; },
   pickAgent(id) { const q = UI.edit.rec; q.agent = id; const ag = S.agents.find(a => a.id === id); if (ag) { q.currency = ag.currency || q.currency; if (ag.company) q.company = ag.company; } markDirty(); render(); },
-  toggleDest(d) { const q = UI.edit.rec; q.destinations = q.destinations || []; const i = q.destinations.indexOf(d); if (i >= 0) q.destinations.splice(i, 1); else q.destinations.push(d); markDirty(); render(); },
+  multiDestOn() { UI.multiDest = true; render(); },
+  toggleDest(d) { const q = UI.edit.rec; q.destinations = q.destinations || []; const i = q.destinations.indexOf(d); const empty = !(q.route || []).some(x => x.to) && !(q.hotels || []).some(h => h.name); if (i >= 0) q.destinations.splice(i, 1); else if (empty && q.destinations.length === 1 && !UI.multiDest) q.destinations = [d]; else q.destinations.push(d); q.destination = q.destinations[0] || ''; markDirty(); render(); },
   setIncl(v, el) { UI.edit.rec[el.dataset.k] = v === '1'; markDirty(); render(); },
   addItem(_, el) { const q = UI.edit.rec; const k = el.dataset.k; const cur = q.currency || 'AED'; const pax = num(q.adults) + num(q.children);
     const item = { hotels: { name: '', category: 'Standard', meal: 'BB', checkIn: q.arrival || '', checkOut: q.departure || '', currency: 'USD', dest: (q.destinations || [])[0] || 'Sri Lanka', rooms: {} }, activities: { date: q.arrival || '', name: '', per: 'person', pax: pax || 1, price: '', currency: 'USD' }, misc: { date: '', desc: '', qty: 1, price: '', currency: cur }, payments: { date: today(), amount: '', method: 'Bank transfer', ref: '' }, credits: { date: today(), amount: '', reason: '', refund: '' } }[k];
@@ -565,6 +571,11 @@ Object.assign(A, {
     UI.cxOutcome = { outcome: o, amount: o === 'nocharge' ? 0 : amt }; closeModal(); A.bkCancelDecide('yes'); },
   async bkHideDash(v) { const r = UI.edit?.rec; if (!r?.id) return; r.hideDash = v !== '0'; const id = await save('bookings', r, { silent: true }); if (id) { toast(r.hideDash ? 'Removed from the dashboard (still in bookings)' : 'Back on the dashboard'); render(); } },
   async saveBooking() { if ((UI.edit.rec.program || []).length) UI.edit.rec.itinerary = programText(UI.edit.rec); const id = await save('bookings', UI.edit.rec); if (id) { await savePortalCopy(UI.edit.rec); render(); } },
+  goBack() { if (history.length > 1) history.back(); else location.hash = '#/dashboard'; },
+  leaveStay() { closeModal(); },
+  leaveDiscard(to) { closeModal(); if (UI.edit) UI.edit.dirty = false; UI.leaving = true; location.hash = to; },
+  async leaveSave(to) { closeModal(); const btn = document.querySelector('#main [data-act="saveQuote"], #main [data-act="saveBooking"], #main [data-act="saveSimple"]'); if (!btn) { A.leaveDiscard(to); return; }
+    const e = UI.edit; await A[btn.dataset.act](btn.dataset.id, btn); if (UI.edit === e && e?.rec && !e.rec.id) return; if (UI.edit) UI.edit.dirty = false; UI.leaving = true; location.hash = to; },
   async saveSimple(col) { if (!UI.edit.rec.name) { toast('Name is needed'); return; } if (badPhones()) { toast('Please correct the phone number marked in red'); return; }
     if (col === 'agents' && !UI.edit.rec.code) UI.edit.rec.code = 'AGT-' + String(await nextNo('agentNo', '', 0)).padStart(6, '0');
     const id = await save(col, UI.edit.rec); if (id) location.hash = '#/' + col; },
