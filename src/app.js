@@ -434,10 +434,12 @@ Object.assign(A, {
   delSupContact(k) { const r = UI.edit.rec; (r.contacts || []).splice(+k, 1); markDirty(); render(); },
   async forgot() { const em = document.querySelector('#loginForm [name=email]').value.trim(); if (!em) { $('#loginErr').textContent = 'Type your email first.'; return; } try { await sendPasswordResetEmail(auth, em); } catch (e) { } $('#loginErr').textContent = 'If that email has a login, a reset link is on its way.'; },
   async myReset() { try { await sendPasswordResetEmail(auth, S.me.email); toast('Reset link sent to ' + S.me.email); } catch (e) { toast('Could not send the email'); } },
-  closeModal, printDoc, docLang, arEdit, arBack, arSave,
+  closeModal, docLang,
+  // saving the priced itinerary of a quotation counts as sending it: it starts the 24-hour follow-up clock
+  printDoc() { printDoc(); const e = UI.edit; if (e?.kind === 'quote' && e.rec?.id && /Draft/.test(e.rec.status || 'Draft') && /itinPrice|quotePrice/.test(document.querySelector('#mbar b')?.textContent ? (UI.lastDocKind || '') : '')) { e.rec.status = 'Sent'; e.rec.sentAt = new Date().toISOString(); save('quotes', e.rec, { silent: true }); } }, arEdit, arBack, arSave,
   filter(id, el) { UI.filter[el.dataset.k] = id; render(); },
   tab(id, el) { UI.tab[el.dataset.k] = id; render(); },
-  doc(kind) { showDoc(buildDoc(kind, UI.edit.rec)); },
+  doc(kind) { UI.lastDocKind = kind; showDoc(buildDoc(kind, UI.edit.rec)); },
   receiptDoc(i) { const d = receiptDoc(UI.edit.rec, +i); if (!d) return; if (!UI.edit.rec.payments[+i].receiptNo) { UI.edit.rec.payments[+i].receiptNo = d.fn; markDirty(); } showDoc(d); },
   creditDoc(i) { const d = creditNoteDoc(UI.edit.rec, +i); if (!d) return; if (!UI.edit.rec.credits[+i].no) { UI.edit.rec.credits[+i].no = d.fn; markDirty(); } showDoc(d); },
   payslip() { const e = UI.edit.rec; if (!e?.id) { toast('Save the employee first'); return; } const m = new Date(); m.setUTCDate(0); const mm = m.toISOString().slice(0, 7);
