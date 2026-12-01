@@ -216,8 +216,14 @@ const EDIT_TITLE = { employee: 'Employees', dayplan: 'Day plans', quote: 'Quotat
 function setCrumbs(t) { const c = $('#crumbs'); if (c) c.innerHTML = `<span>Workspace</span><span class="sep">›</span><b>${esc(t)}</b>`; document.title = t + ' · Le Ceylan'; }
 setRender(() => render());
 window.LC = { S, UI, save, importRates: () => importRates(), render: () => render() };
+/* the CRM takes the look of the company chosen at the top: Curative logo and green, Le Ceylan logo and blue */
+function applyTheme() { if (!isStaff()) return; const al = S.me?.companies || []; const id = curCo() || (al.length === 1 ? al[0] : ''); const co = id ? coById(id) : {}; const cv = /curative/i.test((co.group || '') + ' ' + (co.name || ''));
+  const R = document.documentElement.style; const set = (k, v) => v ? R.setProperty(k, v) : R.removeProperty(k);
+  const c = co.color && cv ? co.color : cv ? '#4F7942' : '';
+  set('--indigo', c); set('--orange', c); set('--indigo-d', cv ? '#3B5E31' : ''); set('--orange-d', cv ? '#3B5E31' : ''); set('--indigo2', cv ? '#EEF3EA' : ''); set('--orange2', cv ? '#EEF3EA' : '');
+  document.body.classList.toggle('cv', cv); document.querySelectorAll('.hdr .brand img').forEach(img => { const want = cv ? (co.logo || 'brand/cv-logo.png') : 'logo.png'; if (img.getAttribute('src') !== want) { img.setAttribute('src', want); img.alt = cv ? (co.name || 'Curative') : 'Le Ceylan Destinations'; } }); }
 function render() {
-  const m = $('#main'); if (!m) return; document.body.dataset.role = S.me?.role || ''; const pf = $('#pfoot'); if (pf) pf.innerHTML = portalFooter(); const { name, id, params } = current;
+  const m = $('#main'); if (!m) return; document.body.dataset.role = S.me?.role || ''; applyTheme(); const pf = $('#pfoot'); if (pf) pf.innerHTML = portalFooter(); const { name, id, params } = current;
   const navKey = EDIT_NAV[name] || (name === 'rate' ? UI.ratePage || 'hotelRates' : name === 'finance' ? 'finance/' + (id || 'recv') : name === 'request' && !isStaff() ? 'request/new' : name);
   drawNav(navKey);
   const modOk = canSee(ROUTE_MOD(navKey).k);
