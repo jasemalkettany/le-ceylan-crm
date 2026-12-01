@@ -6,6 +6,8 @@
 import { S, UI, esc, num, fmt, coById, curCo, totals, flatLines, openModal } from './core.js';
 import { EDIT } from './staff.js';
 import { asHandler } from './docs.js';
+import { COUNTRIES } from './countries.js';
+const NATS = String(COUNTRIES).split('|').map(x => x.split(':')[1]).filter(Boolean);
 
 export const handlerOf = b => b.handledBy || (b.opCompany && b.opCompany !== b.company ? b.opCompany : '');
 const viewOnly = b => { const h = handlerOf(b); return !!h && curCo() !== h; };
@@ -26,6 +28,9 @@ const viewOnly = b => { const h = handlerOf(b); return !!h && curCo() !== h; };
   } else {
     h = h.replace('<div class="card"><h2>Note on the invoice', `<div class="card"><h2>Notes for the client <span class="sub">printed on the confirmation voucher</span></h2><textarea data-f="clientNote" rows="3" placeholder="e.g. Your driver will call you one day before arrival">${esc(b.clientNote || '')}</textarea></div><div class="card"><h2>Note on the invoice`);
   }
+  // nationality on the booking (printed on hotel vouchers)
+  const nat = `<label>Nationality<input data-path="nationality" list="natDL" value="${esc(b.nationality || '')}" placeholder="e.g. United Arab Emirates"></label><datalist id="natDL">${NATS.map(n => `<option value="${esc(n)}">`).join('')}</datalist>`;
+  h = h.replace(/(<div class="namegrp"><span class="nlab">Lead guest)/, nat + '$1');
   h = h.replace('<button class="btn p" data-act="saveBooking">Save</button>', '<button class="btn p" data-act="saveBooking">Save</button>' + sumBtn);
   h = h.replace(/(<\/h1><p class="lead">)/, ` <button class="btn s" data-act="costSummary" style="vertical-align:middle;margin-left:8px">📋 Costing summary</button>$1`);
   return h;
