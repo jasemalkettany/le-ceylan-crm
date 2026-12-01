@@ -2,7 +2,7 @@
 // Routing, vehicle, guide and activities are kept as the team enters them; the money lines the rest of the
 // system reads (transport, activities, hotels, misc) are rebuilt from them by syncCost().
 import { db, doc, getDoc, setDoc, collection } from './fb.js';
-import { S, UI, esc, num, fmt, today, addDays, cfg, coById, field, table, ROOM_TYPES, nightsBetween, CURS, DEST, totals, rateTo, openModal, closeModal, toast, personFields } from './core.js';
+import { S, UI, esc, num, fmt, today, addDays, cfg, coById, field, table, ROOM_TYPES, nightsBetween, CURS, DEST, totals, rateTo, openModal, closeModal, toast, personFields, splitName } from './core.js';
 import { programBuilder } from './widgets.js';
 import { buildDoc } from './docs.js';
 import { mapDiv, gmapFrame } from './geo.js';
@@ -96,7 +96,7 @@ function agentBox(q) {
 }
 function start(q) {
   const ds = q.destinations || [];
-  return `<div class="card"><div class="grid">${agentBox(q)}${field('Billing currency', PS('currency', curList(q.currency), q.currency))}${field('Agent reference', P('agentRef', q.agentRef, 'text', 'placeholder="Optional"'))}${personFields(q, 'lead', 'Lead guest')}</div>
+  return `<div class="card"><div class="grid">${agentBox(q)}${field('Billing currency', PS('currency', curList(q.currency), q.currency))}${field('Agent reference', P('agentRef', q.agentRef, 'text', 'placeholder="Optional"'))}</div>
   <div class="grid" style="margin-top:6px"><label>Nationality ${help('Leave empty or type Other if not known yet.')}${P('nationality', q.nationality, 'text', 'placeholder="Country or Other"')}</label>${field('Arrival', P('arrival', q.arrival, 'date'))}${field('Departure', P('departure', q.departure, 'date'))}${field('Adults', P('adults', q.adults, 'number', 'min="0"'))}${field('Children', P('children', q.children, 'number', 'min="0"'))}${field('Children ages', P('childAges', q.childAges, 'text', 'placeholder="e.g. 4, 9"'))}${field('Rooms', P('roomsN', q.roomsN, 'number', 'min="0"'))}</div>
   <p class="note" style="margin-top:6px">${(() => { const n = nightsBetween(q.arrival, q.departure); return n ? `${n} night${n === 1 ? '' : 's'} / ${n + 1} days · ${pax(q)} guests` : 'Add the arrival and departure dates.'; })()}</p>
   <div class="row" style="margin-top:8px;flex-wrap:wrap;gap:6px"><span class="note">Destination</span>${DEST.slice(0, 13).map(d => `<button class="chip ${ds.includes(d) ? 'on' : ''}" data-act="toggleDest" data-id="${esc(d)}">${esc(d)}</button>`).join('')}</div></div>`;
@@ -278,9 +278,17 @@ export const COST_A = {
     const cos = cfg().companies || []; const d = (q.destinations || []).join(' '); const sl = /sri lanka|maldives/i.test(d) || !d;
     const local = cos.filter(c => sl ? /sri lanka|\(pvt\)/i.test((c.country || '') + ' ' + c.name) : /bali|indonesia/i.test((c.country || '') + c.name));
     const uae = cos.find(c => /uae|llc/i.test((c.country || '') + ' ' + c.name)) || cos[0];
-    openModal('Book this quotation', `<p class="note">Choose the company that books the services. Hotel vouchers go out under this company with its own logo and address. The agent always receives the invoice and the client voucher from ${esc(uae?.name || 'Le Ceylan LLC')}. A local company invoices ${esc(uae?.name || 'Le Ceylan LLC')} internally at net cost plus USD 10.</p><label>Book through<select id="bkCo">${(local.length ? local : cos.filter(c => c !== uae)).map(c => `<option value="${esc(c.id)}">${esc(c.name)}</option>`).join('')}<option value="none">${esc(uae?.name || 'Le Ceylan LLC')} directly (no local company)</option></select></label><div class="row" style="margin-top:12px"><button class="btn p" data-act="qtBookGo">Create booking</button></div>`); },
+    openModal('Book this quotation', `<p class="note">Choose the company that books the services. Hotel vouchers go out under this company with its own logo and address. The agent always receives the invoice and the client voucher from ${esc(uae?.name || 'Le Ceylan LLC')}. A local company invoices ${esc(uae?.name || 'Le Ceylan LLC')} internally at net cost plus USD 10.</p><label>Book through<select id="bkCo">${(local.length ? local : cos.filter(c => c !== uae)).map(c => `<option value="${esc(c.id)}">${esc(c.name)}</option>`).join('')}<option value="none">${esc(uae?.name || 'Le Ceylan LLC')} directly (no local company)</option></select></label>${bookNames(q)}<div class="row" style="margin-top:12px"><button class="btn p" data-act="qtBookGo">Create booking</button></div>`); },
+  bkGuestAdd() { const box = document.getElementById('bkGuests'); if (box) box.insertAdjacentHTML('beforeend', guestRow({})); },
+  bkGuestPlus() { const r = UI.edit?.rec; if (!r) return; (r.guests = r.guests || []).push({ name: '' }); UI.edit.dirty = true; window.LC?.render?.(); },
+  bkGuestRm(i) { const r = UI.edit?.rec; if (!r?.guests) return; r.guests.splice(+i, 1); UI.edit.dirty = true; window.LC?.render?.(); },
+  bkGuestDel(_, el) { el.closest('.bkguest')?.remove(); },
   async qtBookGo() { const q = UI.edit.rec; const cos = cfg().companies || []; const uae = cos.find(c => /uae|llc/i.test((c.country || '') + ' ' + c.name)) || cos[0];
-    q.opChoice = document.getElementById('bkCo').value; if (uae) q.company = uae.id; closeModal(); await UI.toBooking(); },
+    q.opChoice = document.getElementById('bkCo').value;
+    const g = el => ['Title', 'First', 'Middle', 'Last'].reduce((o, k) => (o[k] = (el.querySelector(`[data-g="${k}"]`)?.value || '').trim(), o), {});
+    const rows = [...document.querySelectorAll('.bkguest')].map(g); const lead = rows.shift() || {};
+    ['Title', 'First', 'Middle', 'Last'].forEach(k => { q['lead' + k] = lead[k] || ''; }); q.lead = ['Title', 'First', 'Middle', 'Last'].map(k => lead[k]).filter(Boolean).join(' ');
+    q.guests = rows.filter(r => r.First || r.Last).map(r => ({ title: r.Title, first: r.First, middle: r.Middle, last: r.Last, name: ['Title', 'First', 'Middle', 'Last'].map(k => r[k]).filter(Boolean).join(' ') })); if (uae) q.company = uae.id; closeModal(); await UI.toBooking(); },
 };
 
 /* change hooks: return true when the page must be redrawn */
@@ -299,6 +307,10 @@ export function costHook(q, path) {
   return false;
 }
 /* the agent picker (datalist) */
+const TTL = ['Mr.', 'Mrs.', 'Ms.', 'Miss', 'Dr.', 'Master'];
+function guestRow(p, lead) { return `<div class="bkguest namerow" style="margin-top:6px"><select data-g="Title" aria-label="Title"><option value="">Title</option>${TTL.map(t => `<option ${t === p.Title ? 'selected' : ''}>${t}</option>`).join('')}</select><input data-g="First" placeholder="First name" value="${esc(p.First || '')}"><input data-g="Middle" placeholder="Middle (optional)" value="${esc(p.Middle || '')}"><span style="display:flex;gap:6px"><input data-g="Last" placeholder="Last name" value="${esc(p.Last || '')}" style="flex:1">${lead ? '' : '<button type="button" class="icon d" data-act="bkGuestDel" aria-label="Remove">✕</button>'}</span></div>`; }
+function bookNames(q) { const d = splitName(q.lead); const v = k => q['lead' + k] !== undefined ? q['lead' + k] : d[k];
+  return `<div style="margin-top:14px"><b style="font-size:12.5px">Lead guest</b> <span class="note">(optional, can be added later)</span>${guestRow({ Title: v('Title'), First: v('First'), Middle: v('Middle'), Last: v('Last') }, true)}<div id="bkGuests">${(q.guests || []).map(x => guestRow({ Title: x.title, First: x.first, Middle: x.middle, Last: x.last })).join('')}</div><button type="button" class="btn s" data-act="bkGuestAdd" style="margin-top:8px">+ Add guest name</button></div>`; }
 export function pickAgentFromText(q, txt) {
   if (/^\s*direct( client)?\s*$/i.test(txt)) { q.direct = true; q.agent = ''; return true; }
   const a = S.agents.find(x => `${x.name}${x.code ? ' · ' + x.code : ''}` === txt) || S.agents.find(x => (x.name || '').toLowerCase() === String(txt).toLowerCase());
