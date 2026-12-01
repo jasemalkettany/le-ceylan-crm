@@ -3,7 +3,7 @@
 //    supplier side read-only: no hotel vouchers, chauffeur log, airport sign or supplier emails. It still sends the invoice
 //    and the client voucher, and can add notes for the client on the voucher.
 // 2. "Costing summary": one simple screen with cost, selling price and profit, easy to screenshot and approve.
-import { S, UI, esc, num, fmt, coById, curCo, totals, flatLines, openModal } from './core.js';
+import { S, UI, esc, num, fmt, fx, coById, curCo, totals, flatLines, openModal } from './core.js';
 import { EDIT } from './staff.js';
 import { asHandler } from './docs.js';
 import { COUNTRIES } from './countries.js';
@@ -38,21 +38,27 @@ const viewOnly = b => { const h = handlerOf(b); return !!h && curCo() !== h; };
 
 function summaryHtml(b0) {
   const b = asHandler(b0); const t = totals(b), cur = b.currency || 'USD', ls = flatLines(b);
-  const pax = num(b.adults) + num(b.children) || 1, profit = t.sell - t.net, pct = t.sell ? profit / t.sell * 100 : 0;
+  const pax = num(b.adults) + num(b.children) || 1;
+  const cv = (v, from, to) => { const x = fx(v, from, to); return isNaN(x) ? '' : fmt(x, to); };
+  const sum = (to) => ls.reduce((s, x) => { const v = fx(x.netLocal, x.currency || cur, to); return s + (isNaN(v) ? 0 : v); }, 0);
+  const sellA = fx(t.sell, cur, 'AED'), sellU = fx(t.sell, cur, 'USD'), costA = sum('AED'), costU = sum('USD');
   const sec = { hotels: 'Hotels', transport: 'Transport & tours', activities: 'Activities', misc: 'Other' };
-  const groups = Object.entries(sec).map(([k, l]) => { const g = ls.filter(x => x.sec === k); return g.length ? [l, g.reduce((s, x) => s + (isNaN(x.net) ? 0 : x.net), 0), g] : null; }).filter(Boolean);
-  const row = (a, b2, bold) => `<tr><td style="padding:5px 8px;border-bottom:1px solid #E5E7EB;${bold ? 'font-weight:700' : ''}">${a}</td><td style="padding:5px 8px;border-bottom:1px solid #E5E7EB;text-align:right;white-space:nowrap;${bold ? 'font-weight:700' : ''}">${b2}</td></tr>`;
-  return `<div style="font-size:14px;max-width:560px">
+  const td = 'padding:5px 7px;border-bottom:1px solid #E5E7EB;font-size:12.5px;vertical-align:top', num_ = td + ';text-align:right;white-space:nowrap';
+  const rows = Object.entries(sec).map(([k, l]) => { const g = ls.filter(x => x.sec === k); if (!g.length) return '';
+    return `<tr><td colspan="5" style="${td};background:#F3F4F6;font-weight:700">${esc(l)}</td></tr>` + g.map(x => `<tr><td style="${td};white-space:nowrap">${esc(x.date || '')}</td><td style="${td}">${esc(x.desc)}${x.supplierName && !String(x.desc).startsWith(x.supplierName) ? `<div class="note">${esc(x.supplierName)}</div>` : ''}</td><td style="${num_}">${esc(fmt(x.netLocal, x.currency || cur))}</td><td style="${num_}">${esc(cv(x.netLocal, x.currency || cur, 'AED'))}</td><td style="${num_}">${esc(cv(x.netLocal, x.currency || cur, 'USD'))}</td></tr>`).join(''); }).join('');
+  const tot = (label, a, u, color) => `<tr><td colspan="3" style="${td};font-weight:700;${color ? 'color:' + color : ''}">${label}</td><td style="${num_};font-weight:700;${color ? 'color:' + color : ''}">${isNaN(a) ? '' : esc(fmt(a, 'AED'))}</td><td style="${num_};font-weight:700;${color ? 'color:' + color : ''}">${isNaN(u) ? '' : esc(fmt(u, 'USD'))}</td></tr>`;
+  const pA = sellA - costA, pU = sellU - costU, pct = sellU ? pU / sellU * 100 : 0, pc = pU >= 0 ? '#15803D' : '#B91C1C';
+  return `<div style="font-size:14px;min-width:min(720px,90vw)">
   <div style="font-size:18px;font-weight:700">${esc(b.no || '')} · ${esc(b.lead || '')}</div>
-  <div class="note" style="margin-bottom:10px">${esc(coById(b.company).name || '')}${handlerOf(b0) && b.company !== handlerOf(b0) ? ' · handled by ' + esc(coById(handlerOf(b0)).name || '') : ''} · ${esc(b.arrival || '')} → ${esc(b.departure || '')} · ${pax} pax · ${esc((b.destinations || []).join(', ') || b.destination || '')}</div>
-  <table style="width:100%;border-collapse:collapse">
-  ${groups.map(([l, v, g]) => row(`<b>${esc(l)}</b><div class="note">${g.map(x => esc(x.desc)).join('<br>')}</div>`, esc(fmt(v, cur)))).join('')}
-  ${row('Total cost', esc(fmt(t.net, cur)), 1)}
-  ${row('Selling price', esc(fmt(t.sell, cur)), 1)}
-  ${row('Profit', `<span style="color:${profit >= 0 ? '#15803D' : '#B91C1C'}">${esc(fmt(profit, cur))} (${pct.toFixed(1)}%)</span>`, 1)}
-  ${row('Selling per person', esc(fmt(t.sell / pax, cur)))}
-  ${row('Profit per person', esc(fmt(profit / pax, cur)))}
-  </table></div>`;
+  <div class="note" style="margin-bottom:10px">${esc(coById(b.company).name || '')}${handlerOf(b0) && b.company !== handlerOf(b0) ? ' · handled by ' + esc(coById(handlerOf(b0)).name || '') : ''} · ${esc(b.arrival || '')} → ${esc(b.departure || '')} · ${pax} pax · ${esc((b.destinations || []).join(', ') || b.destination || '')} · selling in ${esc(cur)}</div>
+  <div class="scroll"><table style="width:100%;border-collapse:collapse"><thead><tr><th style="${td};text-align:left">Date</th><th style="${td};text-align:left">Service / supplier</th><th style="${num_}">Supplier currency</th><th style="${num_}">AED</th><th style="${num_}">USD</th></tr></thead><tbody>
+  ${rows}
+  ${tot('Total cost', costA, costU)}
+  ${tot('Selling price' + (cur !== 'AED' && cur !== 'USD' ? ` (${esc(fmt(t.sell, cur))})` : ''), sellA, sellU)}
+  ${tot(`Profit (${pct.toFixed(1)}%)`, pA, pU, pc)}
+  ${tot('Selling per person', sellA / pax, sellU / pax)}
+  ${tot('Profit per person', pA / pax, pU / pax, pc)}
+  </tbody></table></div><p class="note" style="margin-top:6px">Exchange rates from the CRM settings.</p></div>`;
 }
 
 export const BV_A = {
