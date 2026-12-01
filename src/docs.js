@@ -333,7 +333,7 @@ export function asHandler(r) {
   const k = rateTo('USD', r); const fee = IC_FEE_USD * (isNaN(k) ? 1 : k);
   if (r.linkedFrom) return { ...r, markupMethod: 'fixed', markup: fee, discountPct: 0, sellTotal: undefined, flat: undefined };
   const llc = r.company; const { sellTotal, flat, ...rest } = r;
-  return { ...rest, company: r.opCompany, opCompany: '', _billCo: llc, agent: '', direct: false, no: supRef(r), agentRef: r.no || '', invoiceNo: r.ic?.no || ('CV/' + String(r.no || '').replace(/^LC[A-Z]*[\/-]?/i, '')), invoiceDate: r.ic?.date || r.invoiceDate, markupMethod: 'fixed', markup: fee, discountPct: 0, payments: (r.ic?.paid ? [{ amount: r.ic.paid, date: r.ic.paidDate }] : []), credits: [] };
+  return { ...rest, company: r.opCompany, opCompany: '', _billCo: llc, agent: '', direct: false, no: supRef(r), agentRef: r.no || '', invoiceNo: r.ic?.no || ('CV/' + String(r.no || '').replace(/^LC[A-Z]*[\/-]?/i, '')), invoiceDate: r.ic?.date || r.invoiceDate, invoiceItems: [], invoiceLines: '', markupMethod: 'fixed', markup: fee, discountPct: 0, payments: (r.ic?.paid ? [{ amount: r.ic.paid, date: r.ic.paidDate }] : []), credits: [] };
 }
 export function buildDoc(kind, r) {
   r = asHandler(r);
