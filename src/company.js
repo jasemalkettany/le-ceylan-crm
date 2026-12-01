@@ -1,7 +1,7 @@
 /* Company details, like QuickBooks "Account and settings": one page per company with its name, contact, tax numbers,
    bank, invoice template and numbering, and a live preview of the invoice. Saved in settings/main.companies. */
 import { S, UI, $, esc, cfg, toast, isAdmin, CURS, today, addDays } from './core.js';
-import { db, doc, setDoc } from './fb.js';
+import { db, doc, setDoc, sysSend } from './fb.js';
 import { V } from './staff.js';
 import { buildDoc } from './docs.js';
 
@@ -36,6 +36,7 @@ V.company = { title: 'Company details', render(id) {
   <div class="cfwrap"><div class="card"><div class="tabs" style="margin-bottom:12px">${TABS.map(([k, l]) => `<button class="${k === tab ? 'on' : ''}" data-act="cfTab" data-id="${k}">${l}</button>`).join('')}</div>
   <div class="grid" id="cfForm">${F[tab].map(f => field(co, f)).join('')}</div>
   ${tab === 'company' && co.logo ? `<div style="margin-top:10px"><img src="${esc(co.logo)}" alt="" style="max-height:60px"></div>` : ''}
+  ${tab === 'pay' ? `<div class="row" style="margin-top:14px;gap:10px;align-items:center"><button class="btn" data-act="mailTest" data-id="${esc(co.id)}">✉ Send a test email to me</button><span class="note">System sending is <b>${cfg().mailServer ? 'ON' : 'OFF'}</b>.</span>${isAdmin() ? `<button class="btn s" data-act="mailServerToggle">${cfg().mailServer ? 'Turn off' : 'Turn on'}</button>` : ''}</div>` : ''}
   <div class="row" style="margin-top:14px"><span class="sp"></span><button class="btn p" data-act="cfSave" data-id="${esc(co.id)}">Save ${esc(co.name || 'company')}</button></div></div>
   <div class="card cfprev"><h2>Invoice preview <span class="sub">sample, updates when you save</span></h2><div class="cfpaper">${prev}</div></div></div>`;
 } };
@@ -43,6 +44,10 @@ V.company = { title: 'Company details', render(id) {
 export const CO_A = {
   cfCo(id) { UI.cfCo = id; location.hash = '#/company'; window.LC?.render?.(); },
   cfTab(id) { UI.cfTab = id; window.LC?.render?.(); },
+  async mailTest(id, btn) { btn.disabled = true; btn.textContent = 'Sending…'; const co = coList().find(c => c.id === id) || {};
+    try { await sysSend({ co: id, to: S.me.email, subject: 'Test email from Le Ceylan CRM – ' + (co.name || ''), text: `This test was sent by the CRM itself from ${co.emailFrom || ''}.\n\n-----\nSYSTEM GENERATED EMAIL`, html: `<p style="font:14px Arial">This test was sent by the CRM itself from <b>${esc(co.emailFrom || '')}</b>.</p><div style="margin-top:22px;border-top:1px solid #D0D5DD;padding-top:6px;font:10px Arial;letter-spacing:.1em;color:#9AA3AF">SYSTEM GENERATED EMAIL</div>` }); toast('Test sent to ' + S.me.email); }
+    catch (e) { toast('Not sent: ' + (e.message || e)); } btn.disabled = false; btn.textContent = '✉ Send a test email to me'; },
+  async mailServerToggle() { try { await setDoc(doc(db, 'settings', 'main'), { mailServer: !cfg().mailServer }, { merge: true }); toast(cfg().mailServer ? 'System sending turned off' : 'System sending turned on'); } catch (e) { toast('Could not save: ' + (e.code || e.message)); } },
   async cfSave(id, btn) { const cos = JSON.parse(JSON.stringify(coList())); const co = cos.find(c => c.id === id); if (!co) return;
     document.querySelectorAll('#cfForm [data-cf]').forEach(el => { const k = el.dataset.cf; co[k] = el.type === 'checkbox' ? el.checked : el.type === 'number' ? (el.value === '' ? '' : Number(el.value)) : el.value.trim(); });
     if (!co.name) { toast('Add the company name'); return; }
