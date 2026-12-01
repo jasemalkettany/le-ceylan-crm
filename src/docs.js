@@ -12,9 +12,10 @@ const isCv = co => /curative/i.test((co.group || '') + ' ' + (co.name || ''));
 /* default cover photos per destination (free Unsplash licence); Settings can replace them */
 const UNS = id => `https://images.unsplash.com/${id}?fm=jpg&q=70&w=1600&auto=format&fit=crop`;
 const SL_COVERS = [[/sigiriya|dambulla|habarana|polonnaruwa|anuradhapura/i, 'photo-1711797750174-c3750dd9d7c9'], [/yala|udawalawe|wilpattu|minneriya|kaudulla/i, 'photo-1728455470905-156f4278056a'], [/\bella\b|haputale|bandarawela/i, 'photo-1574611122955-5baa61496637'], [/nuwara eliya|hatton|kitulgala|kithulgala/i, 'photo-1559038300-07cb5d6c3d27'], [/kandy|pinnawala/i, 'photo-1778439802644-729d965c6418'], [/mirissa|weligama|tangalle|unawatuna|galle|hikkaduwa|koggala/i, 'photo-1569670380685-4582bf29a24a'], [/bentota|kalutara|beruwala|ahungalla|negombo|wadduwa|trincomalee|pasikudah|arugam/i, 'photo-1772791615983-c13f6e773082']];
+const DEF_COVERS = { Bali: 'photo-1559628233-eb1b1a45564b', Indonesia: 'photo-1559628233-eb1b1a45564b', Maldives: 'photo-1697898109604-e06e88b15271', Thailand: 'photo-1534008897995-27a23e859048', Malaysia: 'photo-1597148543182-830ef7bbb904' };
 /* the cover photo follows the places on the tour; Colombo / city tours get the Lotus Tower */
 function coverFor(r, ctry) { const own = (cfg().covers || {})[ctry]; if (own) return own;
-  if (ctry !== 'Sri Lanka') return ''; const pl = [...(r.route || []).flatMap(x => [x.from, x.to]), ...(r.program || []).map(d => d.overnight), ...(r.hotels || []).map(h => h.area || '')].join(' ');
+  if (ctry !== 'Sri Lanka') { const d = DEF_COVERS[ctry] || (/bali|indonesia/i.test(ctry) ? DEF_COVERS.Bali : ''); return d ? UNS(d) : ''; } const pl = [...(r.route || []).flatMap(x => [x.from, x.to]), ...(r.program || []).map(d => d.overnight), ...(r.hotels || []).map(h => h.area || '')].join(' ');
   const hit = SL_COVERS.find(([re]) => re.test(pl)); return UNS(hit ? hit[1] : 'photo-1623595289196-007a22dd8560'); }
 export function brand(co) {
   const cv = isCv(co);
@@ -187,7 +188,9 @@ function itinDoc(r, priced, brochure, lang = 'en') {
   const AM = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'], AD = ['الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'];
   const arD = (iso, full) => { if (!iso) return ''; const d = new Date(String(iso).slice(0, 10) + 'T00:00:00Z'); if (isNaN(d)) return iso; return (full ? AD[d.getUTCDay()] + ' ' : '') + d.getUTCDate() + ' ' + AM[d.getUTCMonth()] + (full ? ' ' + d.getUTCFullYear() : ''); };
   const sh = v => AR ? arD(v) : short(v), pd = v => AR ? arD(v, 1) : prettyDate(v);
-  const pr = r.program || [], dest = (r.destinations || []).join(' & ') || r.destination || '';
+  const msTxt = (r.misc || []).map(m => (m.desc ? `${m.item && m.item !== 'Other' ? m.item + ': ' : ''}${m.desc}` : (m.item !== 'Other' ? m.item : '')).trim()).filter(Boolean);
+  const unMisc = t => msTxt.reduce((x, m) => x.split(m + '. ').join('').split(m + '.').join(''), String(t || '')).replace(/\s{2,}/g, ' ').trim();
+  const pr = (r.program || []).map(d => msTxt.length ? { ...d, description: unMisc(d.description) } : d), dest = (r.destinations || []).join(' & ') || r.destination || '';
   const nights = brochure ? num(r.nights) : (r.arrival && r.departure ? nightsBetween(r.arrival, r.departure) : pr.length ? pr.length - 1 : 0);
   const hotels = brochure ? [] : (r.hotelNames || (r.hotelsIncluded === false ? [] : r.hotels || []));
   const C = b.color, BODY = AR ? 'font-family:CurSym,Tajawal,Arial,sans-serif;font-size:14px;line-height:1.7' : 'font-family:CurSym,Arial,Helvetica,sans-serif;font-size:13px;line-height:1.55';
