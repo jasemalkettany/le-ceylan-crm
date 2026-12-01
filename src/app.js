@@ -275,7 +275,13 @@ document.addEventListener('change', e => {
   if (['supplier', 'rate'].includes(UI.edit.kind)) { const r = UI.edit.rec; if (fk === 'currency') UI.edit.curSet = true; else if ((fk === 'destination' || fk === 'type') && !UI.edit.curSet) { r.currency = destCur(r.destination, r.type); render(); return; } }
   if (el.tagName === 'SELECT' && /(^currency$|\.currency$|^markupMethod$|\.method$)/.test(fk)) render(); else refreshCalcs();
 });
-function markDirty() { const s = $('#saveState'); if (s) s.textContent = 'Unsaved changes'; }
+function markDirty() { const s = $('#saveState'); if (s) s.textContent = 'Unsaved changes'; if (UI.edit?.kind === 'quote') { const first = !UI.edit.unsaved; UI.edit.unsaved = true; if (first && !UI.edit.rec?.id) setTimeout(quoteAutoSave, 2500); } }
+/* quotations save themselves as a draft: straight after the first change, then every 60 seconds while there are unsaved changes */
+async function quoteAutoSave() { const e = UI.edit; if (!e || e.kind !== 'quote' || !e.unsaved || UI.autoSaving || !isStaff()) return; const r = e.rec; if (!r) return; UI.autoSaving = true;
+  try { if (Array.isArray(r.route)) syncCost(r); if ((r.program || []).length) r.itinerary = programText(r); if (!r.no) r.no = await nextNo('pf', 'PF-', 1000); if (!r.status) r.status = 'Draft';
+    const id = await save('quotes', r, { silent: true }); if (id && UI.edit === e) { if (!r.id) { r.id = id; history.replaceState(null, '', '#/quote/' + id); current = parseHash(); } e.unsaved = false; const s = $('#saveState'); if (s) s.textContent = 'Saved automatically ' + new Date().toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }); } }
+  catch (x) { } UI.autoSaving = false; }
+setInterval(quoteAutoSave, 60000); document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') quoteAutoSave(); });
 function bindPage() {
   const d = $('#drop'); if (!d) return;
   d.ondragover = e => { e.preventDefault(); d.classList.add('over'); }; d.ondragleave = () => d.classList.remove('over');
@@ -477,7 +483,7 @@ Object.assign(A, {
     else q.activities.push({ date: q.arrival || '', name: x.service + (x.supplier ? ' — ' + x.supplier : ''), supplierId: x.supplierId || '', per: /person|pax/i.test(x.unit || '') ? 'person' : 'group', pax: pax || 1, price: x.cost, currency: x.currency, rateId: x.id });
     closeModal(); markDirty(); render(); toast('Added: ' + (x.supplier || x.service)); },
   async saveQuote() { const r = UI.edit.rec; if (Array.isArray(r.route)) syncCost(r); if (!Array.isArray(r.route) && !destsOk(r.company, r.destinations)) { toast('Curative books Sri Lanka and the Maldives only. Choose Le Ceylan as the company.'); return; } if ((r.program || []).length) r.itinerary = programText(r); if (!r.no) r.no = await nextNo('pf', 'PF-', 1000); const id = await save('quotes', r); if (!id) return; if (!r.id) { r.id = id; history.replaceState(null, '', '#/quote/' + id); current = parseHash(); }
-    if (r.request) { const q = S.requests.find(x => x.id === r.request); if (q && !q.quote) await save('requests', { ...q, quote: id, status: 'Quoted' }, { silent: true }); } learnRates(r).catch(() => { }); render(); },
+    if (r.request) { const q = S.requests.find(x => x.id === r.request); if (q && !q.quote) await save('requests', { ...q, quote: id, status: 'Quoted' }, { silent: true }); } learnRates(r).catch(() => { }); if (UI.edit) UI.edit.unsaved = false; render(); },
   dupQuote() { const r = clone(UI.edit.rec); delete r.id; delete r.createdAt; delete r.createdBy; r.status = 'Draft'; const o = (r.option || 'Option A').match(/([A-Z])$/); r.option = o ? 'Option ' + String.fromCharCode(o[1].charCodeAt(0) + 1) : 'Option B'; UI.edit.rec = r; history.replaceState(null, '', '#/quote/new'); current = parseHash(); toast('Copied as ' + r.option + '. Change it, then Save'); render(); },
   async toBooking() {
     const q = UI.edit.rec; if (!q.agent && !q.direct) { toast('Select the agent or Direct client first'); UI.step = 0; render(); return; }
