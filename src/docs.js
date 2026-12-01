@@ -127,7 +127,9 @@ export function supRef(r) { if (!r) return ''; const op = r.opCompany; if (!op |
 function hotelVoucher(r) {
   const co = coById(r.opCompany || r.company), b = brand(co), hs = r.hotelsIncluded === false ? [] : (r.hotels || []);
   if (!hs.length) return '<p>No hotels in this booking.</p>';
-  return hs.map((ho, i) => { const s = S.suppliers.find(x => x.id === ho.supplierId) || {}; const n = nightsBetween(ho.checkIn, ho.checkOut);
+  const twin = (S.bookings || []).find(y => y.id && (y.id === r.linkedTo || y.id === r.linkedFrom || y.linkedTo === r.id || (r.id && y.linkedFrom === r.id)));
+  const tw = i => { return (twin?.hotels || [])[(r._hOff || 0) + i] || {}; };
+  return hs.map((ho0, i) => { const ho = { ...ho0, conf: ho0.conf || tw(i).conf || '', confBy: ho0.confBy || tw(i).confBy || '', bookedBy: ho0.bookedBy || tw(i).bookedBy || '' }; const s = S.suppliers.find(x => x.id === ho.supplierId) || {}; const n = nightsBetween(ho.checkIn, ho.checkOut);
     const rooms = []; ROOM_TYPES.forEach(([k, l, p]) => { for (let j = 0; j < num(ho.rooms?.[k]?.n); j++) rooms.push({ k, l, p, rate: num(ho.rooms[k].rate ?? ho.rooms[k].cost) }); });
     const nRooms = rooms.filter(x => !['EXB', 'CWB', 'CNB'].includes(x.k)).length;
     const body = grid4([['Guest names', guestNames(r), 'Date', dmy(today())], ['Booking no.', ho.conf || supRef(r), 'Our ref.', supRef(r) + '-H' + ((r._hOff || 0) + i + 1)], ['Hotel', ho.name || s.name, 'Destination', [s.city || ho.city, s.destination || r.destination].filter(Boolean).join(', ')], ['Address', s.address, 'Hotel tel', s.phone],
@@ -268,7 +270,7 @@ function pagingDoc(r) {
   const d = ((r.destinations || [])[0] || r.destination || '').toLowerCase();
   const k = /bali|indonesia/.test(d) ? 'bali' : /maldiv/.test(d) ? 'maldives' : 'srilanka';
   const names = lines(r.paging || r.rooming).length ? lines(r.paging || r.rooming) : [r.lead || ''];
-  const fs = names.length > 3 ? 40 : 54; const bd = brand(coById(r.company));
+  const fs = names.length > 3 ? 50 : names.length > 1 ? 62 : 72; const bd = brand(coById(r.company));
   return `<div style="position:relative;width:100%;aspect-ratio:1.414;background:url('${esc(ABS('brand/paging-' + k + (bd.cv ? '-plain' : '') + '.jpg'))}') center/contain no-repeat;font-family:Calibri,'Segoe UI',Arial,sans-serif">${bd.cv ? `<img src="${esc(bd.logo)}" style="position:absolute;left:5%;top:4.5%;height:15%;max-width:30%;object-fit:contain">` : ''}<div style="position:absolute;left:4%;right:4%;top:20%;bottom:30%;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;color:${bd.cv ? bd.color : '#3F95D7'};font-size:${fs}px;line-height:1.25">${names.map((n, i) => `${i ? `<div>&amp;</div>` : ''}<div>${esc(n)}</div>`).join('')}</div></div>`;
 }
 function driverLog(r) {
