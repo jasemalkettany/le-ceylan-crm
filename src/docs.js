@@ -127,7 +127,7 @@ function hotelVoucher(r) {
   return hs.map((ho, i) => { const s = S.suppliers.find(x => x.id === ho.supplierId) || {}; const n = nightsBetween(ho.checkIn, ho.checkOut);
     const rooms = []; ROOM_TYPES.forEach(([k, l, p]) => { for (let j = 0; j < num(ho.rooms?.[k]?.n); j++) rooms.push({ k, l, p, rate: num(ho.rooms[k].rate ?? ho.rooms[k].cost) }); });
     const nRooms = rooms.filter(x => !['EXB', 'CWB', 'CNB'].includes(x.k)).length;
-    const body = grid4([['Guest names', guestNames(r), 'Date', dmy(today())], ['Booking no.', ho.conf || r.no, 'Our ref.', (r.no || '') + '-H' + (i + 1)], ['Hotel', ho.name || s.name, 'Destination', [s.city || ho.city, s.destination || r.destination].filter(Boolean).join(', ')], ['Address', s.address, 'Hotel tel', s.phone],
+    const body = grid4([['Guest names', guestNames(r), 'Date', dmy(today())], ['Booking no.', ho.conf || r.no, 'Our ref.', (r.no || '') + '-H' + ((r._hOff || 0) + i + 1)], ['Hotel', ho.name || s.name, 'Destination', [s.city || ho.city, s.destination || r.destination].filter(Boolean).join(', ')], ['Address', s.address, 'Hotel tel', s.phone],
       ['Check in', `${longDate(ho.checkIn)} – from ${s.checkIn || '14:00'}`, 'Check out', `${longDate(ho.checkOut)} – until ${s.checkOut || '12:00'}`], ['Nights', String(n), 'No. of rooms', `${nRooms || rooms.length} (${paxTxt(r)})`], ['Nationality', r.nationality, 'Meal plan', ho.meal], ['Confirmed by', ho.confBy || '', 'Booked by', ho.bookedBy || '']])
       + subBar(b, 'Room details') + `<table style="width:100%;border-collapse:collapse;font-size:11.5px"><tr><th style="${TD};text-align:left">#</th><th style="${TD};text-align:left">Booking no.</th><th style="${TD};text-align:left">Room type</th><th style="${TD};text-align:left">Occupancy</th><th style="${TD};text-align:left">Meal</th><th style="${TD};text-align:right">Rate per night</th></tr>${rooms.map((x, j) => `<tr><td style="${TD}">${j + 1}</td><td style="${TD}">${esc(ho.conf || '')}</td><td style="${TD}">${esc([ho.category || (ho.catSel && ho.catSel !== '_other' ? ho.catSel : ''), ho.view].filter(Boolean).join(' · '))}</td><td style="${TD}">${esc(x.l)}</td><td style="${TD}">${esc(ho.meal || '')}</td><td style="${TD};text-align:right">${x.rate ? esc(fmt(x.rate, ho.currency || 'USD')) : ''}</td></tr>`).join('')}</table>`
       + (ho.amenities ? subBar(b, 'Amenities') + `<div style="padding:8px;white-space:pre-line">${esc(ho.amenities)}</div>` : '')
@@ -307,6 +307,13 @@ function quoteDoc(r, pr) { const co = coById(r.company), b = brand(co), t = tota
   return (pr ? letterhead(co) + `${docTitle(b, `Quotation`)}` : '') + itinDoc(r, pr, false); }
 
 const wrap = h => `<div style="${F}">${h}</div>`;
+/* a document as a real PDF file (for email attachments), A4 with 12 mm margins */
+export async function docPdf(d) {
+  const mod = await import('html2pdf.js'); const h2p = mod.default || mod;
+  const box = document.createElement('div'); box.style.cssText = 'position:fixed;left:-10000px;top:0;width:186mm;background:#fff'; box.innerHTML = d.html; document.body.appendChild(box);
+  try { await hydratePhotos(box); await Promise.all([...box.querySelectorAll('img')].map(i => i.complete ? 0 : new Promise(r => { i.onload = i.onerror = r; })));
+    return await h2p().set({ margin: 12, image: { type: 'jpeg', quality: 0.95 }, html2canvas: { scale: 2, useCORS: true, backgroundColor: '#ffffff' }, jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' }, pagebreak: { mode: ['css', 'legacy'], avoid: ['tr', 'table', '[style*="page-break-inside:avoid"]'] } }).from(box).outputPdf('blob');
+  } finally { box.remove(); } }
 export function buildDoc(kind, r) {
   const T = { itinPrice: 'Itinerary with price & logo', itinPlain: 'Itinerary without price & logo', itinBrochure: 'Itinerary brochure', itinPriceAr: 'Itinerary in Arabic, with price & logo', itinPlainAr: 'Itinerary in Arabic, without price & logo', itinBrochureAr: 'Itinerary brochure in Arabic', quotePrice: 'Quotation', quoteNoPrice: 'Tour proposal', proforma: 'Proforma invoice', tax: 'Tax invoice', icinv: 'Intercompany invoice', confirm: 'Confirmation voucher', hotelv: 'Hotel vouchers', paging: 'Airport paging sign', driverlog: 'Driver log sheet' };
   let h = '';

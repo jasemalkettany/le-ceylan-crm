@@ -5,6 +5,7 @@ import { V, EDIT } from './staff.js';
 import { P } from './portal.js';
 import { mediaFor } from './media.js';
 import { money } from './agentx.js';
+import { buildDoc, docPdf } from './docs.js';
 
 let rerender = () => { };
 export const setRender = f => { rerender = f; UI.redraw = () => redraw(); };
@@ -116,8 +117,10 @@ function gToken() {
 }
 const b64 = s => btoa(unescape(encodeURIComponent(s)));
 const b64url = s => b64(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
-export function mime({ to, cc, subject, text, from }) {
+export function mime({ to, cc, subject, text, from, atts }) {
   const html = `<div style="font:14px Arial,sans-serif;color:#1D2B38">${esc(text).replace(/\n/g, '<br>')}</div>`;
+  if ((atts || []).length) { const bd = 'lc' + Date.now().toString(36); const wrapB = x => x.match(/.{1,76}/g).join('\r\n');
+    return [from ? 'From: ' + from : '', 'To: ' + to, cc ? 'Cc: ' + cc : '', 'Subject: =?UTF-8?B?' + b64(subject) + '?=', 'MIME-Version: 1.0', `Content-Type: multipart/mixed; boundary="${bd}"`, '', `--${bd}`, 'Content-Type: text/html; charset=UTF-8', 'Content-Transfer-Encoding: base64', '', wrapB(b64(html)), ...atts.flatMap(a => [`--${bd}`, `Content-Type: ${a.type}; name="${a.name}"`, `Content-Disposition: attachment; filename="${a.name}"`, 'Content-Transfer-Encoding: base64', '', wrapB(a.b64)]), `--${bd}--`, ''].filter((l, i) => l || i > 4).join('\r\n'); }
   return [from ? 'From: ' + from : '', 'To: ' + to, cc ? 'Cc: ' + cc : '', 'Subject: =?UTF-8?B?' + b64(subject) + '?=', 'MIME-Version: 1.0', 'Content-Type: text/html; charset=UTF-8', 'Content-Transfer-Encoding: base64', '', b64(html)].filter((l, i, a) => l || i > a.indexOf('Content-Transfer-Encoding: base64')).join('\r\n');
 }
 export async function gmailSend(msg, threadId) {
@@ -129,14 +132,15 @@ export async function gmailSend(msg, threadId) {
 const mailCo = () => { const b = UI.edit?.rec; return b ? coById(b.opCompany || b.company) || {} : {}; };
 const mailVia = () => mailCo().mailVia || S.me?.mailVia || (/@leceylan\.ae$/i.test(S.me?.email || '') ? 'gmail' : 'app');
 const mailFrom = () => mailCo().emailFrom || S.me?.sendFrom || S.me?.email || '';
+const hvName = (b, idx) => { const h = (b.hotels || [])[+idx] || {}; return ['HV', b.no || '', h.name || '', b.lead || ''].filter(Boolean).join(' - ').replace(/[\/\\:*?"<>|]+/g, '-'); };
 const supFor = it => S.suppliers.find(s => s.id === it.supplierId) || S.suppliers.find(s => (s.name || '').toLowerCase() === (it.supplierName || it.name || '').toLowerCase()) || null;
 function mailDraft(b, k, idx) {
   const it = (b[k] || [])[+idx] || {}; const sup = supFor(it); const line = flatLines(b).find(x => x.sec === k && x.idx == idx) || {};
   const key = sup?.id || it.supplierName || it.name || ''; const prev = (b.emails || []).filter(e => e.supplier === key).slice(-1)[0];
-  const co = coById(b.company); const ref = b.tourNo || b.no || b.invoiceNo || '';
+  const co = mailCo(); const ref = b.tourNo || b.no || b.invoiceNo || '';
   const subject = prev ? (/^re:/i.test(prev.subject) ? prev.subject : 'Re: ' + prev.subject) : `Booking request ${ref} – ${b.lead || 'Guest'} – ${line.date || b.arrival || ''}`;
   const pax = `${num(b.adults)} adults${num(b.children) ? `, ${num(b.children)} children${b.childAges ? ' (' + b.childAges + ')' : ''}` : ''}`;
-  const text = `Dear ${sup?.contact || 'Reservations team'},\n\n${prev ? 'Following up on our booking below.' : 'Kindly book and confirm the following:'}\n\nOur reference: ${ref}\nGuest name: ${b.lead || ''}${b.nationality ? '\nNationality: ' + b.nationality : ''}\nService: ${line.desc || it.name || ''}\nDate: ${line.date || ''}${line.meal ? '\nMeal plan: ' + line.meal : ''}\nPax: ${pax}${it.notes ? '\nNotes: ' + it.notes : ''}\n\nPlease reply with the confirmation number.\n\n${S.me?.signature || `Best regards,\n${S.me?.name || ''}\n${co.name || ''}${co.phone ? '\n' + co.phone : ''}\n${S.me?.sendFrom || S.me?.email || ''}`}`;
+  const text = `Dear ${sup?.contact || 'Reservations team'},\n\n${prev ? 'Following up on our booking below.' : 'Kindly book and confirm the following:'}\n\nOur reference: ${ref}\nGuest name: ${b.lead || ''}${b.nationality ? '\nNationality: ' + b.nationality : ''}\nService: ${line.desc || it.name || ''}\nDate: ${line.date || ''}${line.meal ? '\nMeal plan: ' + line.meal : ''}\nPax: ${pax}${it.notes ? '\nNotes: ' + it.notes : ''}\n\nPlease reply with the confirmation number.\n\n${S.me?.signature || `Best regards,\n${S.me?.name || ''}\n${co.legalName || co.name || ''}${co.address ? '\n' + String(co.address).replace(/\n/g, ', ') : ''}${co.phone ? '\nTel ' + co.phone : ''}\n${co.resEmail || co.emailFrom || S.me?.sendFrom || S.me?.email || ''}${co.web ? '\n' + co.web : ''}`}`;
   return { to: sup?.email || (sup?.contacts || []).find(c => /reserv/i.test(c.role || ''))?.email || (sup?.contacts || [])[0]?.email || '', cc: mailFrom(), subject, text, key, threadId: prev?.threadId || '', supName: sup?.name || it.supplierName || it.name || '' };
 }
 const emailLog = b => (b.emails || []).length ? `<div class="card"><h2>Emails sent to suppliers</h2>${table(['Sent', 'To', 'Subject', 'By'], b.emails.slice().reverse().map(e => `<tr><td class="note">${esc((e.at || '').slice(0, 16).replace('T', ' '))}</td><td>${esc(e.supName || '')}<div class="note">${esc(e.to)}</div></td><td>${esc(e.subject)}</td><td>${esc(e.by)}</td></tr>`))}</div>` : '';
@@ -279,13 +283,16 @@ export const MORE_A = {
     const b = UI.edit?.rec; if (!b) return; if (!b.id) { toast('Save the booking first'); return; }
     const d = mailDraft(b, el.dataset.k, idx); UI.mail = { ...d, k: el.dataset.k, idx };
     loadGIS().catch(() => { });
-    openModal('Email ' + (d.supName || 'supplier'), `<div style="display:grid;gap:10px"><label>To<input id="mTo" type="email" value="${esc(d.to)}" placeholder="hotel reservations email"></label><label>Copy to<input id="mCc" value="${esc(d.cc)}"></label><label>Subject<input id="mSubj" value="${esc(d.subject)}"></label><label>Message<textarea id="mBody" style="min-height:280px">${esc(d.text)}</textarea></label>
+    openModal('Email ' + (d.supName || 'supplier'), `<div style="display:grid;gap:10px"><label>To<input id="mTo" type="email" value="${esc(d.to)}" placeholder="hotel reservations email"></label><label>Copy to<input id="mCc" value="${esc(d.cc)}"></label><label>Subject<input id="mSubj" value="${esc(d.subject)}"></label><label>Message<textarea id="mBody" style="min-height:280px">${esc(d.text)}</textarea></label>${el.dataset.k === 'hotels' ? `<label class="inl" style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="mAtt" checked style="width:auto"> Attach the hotel voucher as a PDF <span class="note">(${esc(hvName(b, idx))}.pdf, with ${esc(mailCo().name || '')} details)</span></label>` : ''}
       <div class="row"><span class="note">${mailVia() === 'gmail' ? `Sends from Gmail as ${esc(mailFrom())}. ${d.threadId ? 'Goes in the same email thread as before.' : ''}` : `Opens your email app with this email ready, sent from ${esc(mailFrom() || 'your mailbox')}. Press Send there.`}</span><span class="sp"></span><button class="btn p" data-act="mailSend">${mailVia() === 'gmail' ? 'Send email' : 'Open in my email app'}</button></div></div>`);
   },
   async mailSend(_, btn) {
     const m = UI.mail, b = UI.edit?.rec; if (!m || !b) return;
     const to = $('#mTo').value.trim(), cc = $('#mCc').value.trim(), subject = $('#mSubj').value.trim(), text = $('#mBody').value;
     if (!/.+@.+\..+/.test(to)) { toast('Add the supplier email'); return; }
+    let pdf = null; if ($('#mAtt')?.checked) { btn.disabled = true; btn.textContent = 'Making the PDF…'; try { const blob = await docPdf(buildDoc('hotelv', { ...b, hotels: [b.hotels[+m.idx]], _hOff: +m.idx })); pdf = new File([blob], hvName(b, m.idx) + '.pdf', { type: 'application/pdf' }); } catch (e) { btn.disabled = false; btn.textContent = mailVia() === 'gmail' ? 'Send email' : 'Open in my email app'; toast('Could not make the PDF: ' + (e.message || e)); return; } btn.disabled = false; }
+    if (mailVia() === 'app' && pdf) { // mail app: share the PDF straight into Mail where the computer allows it, otherwise download it to drag in
+      if (navigator.canShare?.({ files: [pdf] })) { try { await navigator.share({ files: [pdf], title: subject, text }); } catch (e) { } } else { const a = document.createElement('a'); a.href = URL.createObjectURL(pdf); a.download = pdf.name; document.body.appendChild(a); a.click(); a.remove(); toast('Voucher PDF downloaded – drag it into the email'); } }
     if (mailVia() === 'app') { // Tasjeel mailboxes: hand the ready email to the person's own mail app
       location.href = `mailto:${encodeURIComponent(to)}?cc=${encodeURIComponent(cc)}&subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(text)}`;
       const entry = { at: new Date().toISOString(), to, cc, subject, by: S.me?.name || S.me?.email || '', byUid: S.user.uid, supplier: m.key, supName: m.supName, sec: m.k, idx: +m.idx, via: 'mail app' };
@@ -295,7 +302,8 @@ export const MORE_A = {
     btn.disabled = true; btn.textContent = 'Sending…';
     try {
       const fa = mailFrom(); const sf = fa && fa.toLowerCase() !== (S.me?.email || '').toLowerCase() ? `${mailCo().name || S.me?.name || ''} <${fa}>` : ''; // Gmail "send mail as" address, e.g. reservation@leceylan.ae
-      const r = await gmailSend({ to, cc, subject, text, from: sf }, m.threadId);
+      const atts = pdf ? [{ name: pdf.name, type: 'application/pdf', b64: await new Promise(res => { const fr = new FileReader(); fr.onload = () => res(String(fr.result).split(',')[1]); fr.readAsDataURL(pdf); }) }] : [];
+      const r = await gmailSend({ to, cc, subject, text, from: sf, atts }, m.threadId);
       const entry = { at: new Date().toISOString(), to, cc, subject, by: S.me?.name || S.me?.email || '', byUid: S.user.uid, supplier: m.key, supName: m.supName, sec: m.k, idx: +m.idx, threadId: r.threadId || '' };
       const list = [...((S.bookings.find(x => x.id === b.id) || {}).emails || []), entry];
       await updateDoc(doc(db, 'bookings', b.id), { emails: list }); b.emails = list;

@@ -216,7 +216,7 @@ function onData() {
 const EDIT_TITLE = { passenger: 'Passengers', employee: 'Employees', dayplan: 'Day plans', quote: 'Quotations', booking: 'Bookings', agent: 'Travel Agents & Customers', supplier: 'Suppliers', rate: 'Rates', itinerary: 'Itineraries', offer: 'Portal Offers', request: 'Portal requests' };
 function setCrumbs(t) { const c = $('#crumbs'); if (c) c.innerHTML = `<span>Workspace</span><span class="sep">›</span><b>${esc(t)}</b>`; document.title = t + ' · Le Ceylan'; }
 setRender(() => render());
-window.LC = { S, UI, save, importRates: () => importRates(), render: () => render() };
+window.LC = { S, UI, save, importRates: () => importRates(), render: () => render(), buildDoc, docPdf: d => import('./docs.js').then(m => m.docPdf(d)) };
 /* the CRM takes the look of the company chosen at the top: Curative logo and green, Le Ceylan logo and blue */
 function applyTheme() { if (!isStaff()) return; coNames(); const al = S.me?.companies || []; const id = curCo() || (al.length === 1 ? al[0] : ''); const co = id ? coById(id) : {}; const cv = /curative/i.test((co.group || '') + ' ' + (co.name || ''));
   const R = document.documentElement.style; const set = (k, v) => v ? R.setProperty(k, v) : R.removeProperty(k);
