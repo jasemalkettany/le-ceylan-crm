@@ -19,7 +19,7 @@ const dmy = d => d ? d.split('-').reverse().join('/') : '';
 const longDate = d => d ? new Date(d + 'T00:00:00Z').toLocaleDateString('en-GB', { day: '2-digit', month: 'long', year: 'numeric', timeZone: 'UTC' }) : '';
 const short = d => d ? new Date(d + 'T00:00:00Z').toLocaleDateString('en-GB', { day: '2-digit', month: 'short', timeZone: 'UTC' }) : '';
 const money = (v, c) => num(v).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-const agentOf = r => S.agents.find(x => x.id === r.agent) || (S.myAgent?.id === r.agent ? S.myAgent : {}) || {};
+const agentOf = r => r.direct && !r.agent ? { name: r.clientName || r.lead || 'Direct client', phone: r.clientPhone || '', address: r.clientPhone || '' } : S.agents.find(x => x.id === r.agent) || (S.myAgent?.id === r.agent ? S.myAgent : {}) || {};
 const paxTxt = r => `${num(r.adults)} adult${num(r.adults) === 1 ? '' : 's'}${num(r.children) ? ', ' + num(r.children) + ' child' + (num(r.children) === 1 ? '' : 'ren') : ''}`;
 const guestNames = r => { const l = lines(r.rooming); return l.length ? l.join(' & ') : (r.lead || ''); };
 

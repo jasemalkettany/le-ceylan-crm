@@ -480,7 +480,7 @@ Object.assign(A, {
     if (r.request) { const q = S.requests.find(x => x.id === r.request); if (q && !q.quote) await save('requests', { ...q, quote: id, status: 'Quoted' }, { silent: true }); } learnRates(r).catch(() => { }); render(); },
   dupQuote() { const r = clone(UI.edit.rec); delete r.id; delete r.createdAt; delete r.createdBy; r.status = 'Draft'; const o = (r.option || 'Option A').match(/([A-Z])$/); r.option = o ? 'Option ' + String.fromCharCode(o[1].charCodeAt(0) + 1) : 'Option B'; UI.edit.rec = r; history.replaceState(null, '', '#/quote/new'); current = parseHash(); toast('Copied as ' + r.option + '. Change it, then Save'); render(); },
   async toBooking() {
-    const q = UI.edit.rec; if (!q.agent) { toast('Select the agent first'); UI.step = 0; render(); return; }
+    const q = UI.edit.rec; if (!q.agent && !q.direct) { toast('Select the agent or Direct client first'); UI.step = 0; render(); return; }
     if (!q.id) { await A.saveQuote(); if (!q.id) return; }
     const ex = S.bookings.find(b => b.quote === q.id); if (ex) { location.hash = '#/booking/' + ex.id; return; }
     const { id, no, status, option, validUntil, createdAt, updatedAt, createdBy, ...rest } = q;

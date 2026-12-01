@@ -92,7 +92,7 @@ export function syncHotels(q) {
 /* ---------- step 1: start ---------- */
 function agentBox(q) {
   const a = S.agents.find(x => x.id === q.agent);
-  return `<label>Agent ${help('Type part of the agency name or number, then pick it from the list. New agencies are added under Travel Agents.')}<input list="agentDL" id="agentPick" placeholder="Search agent…" value="${esc(a ? `${a.name}${a.code ? ' · ' + a.code : ''}` : '')}" autocomplete="off"><datalist id="agentDL">${S.agents.filter(x => x.type !== 'Direct customer' || true).sort((x, y) => (x.name || '').localeCompare(y.name || '')).map(x => `<option value="${esc(x.name)}${x.code ? ' · ' + esc(x.code) : ''}">${esc(x.country || '')}</option>`).join('')}</datalist></label>`;
+  return `<label>Agent ${help('Choose Direct client for a guest who books with us directly, or type part of the agency name or number and pick it from the list.')}<input list="agentDL" id="agentPick" placeholder="Direct client or search agent…" value="${esc(q.direct ? 'Direct client' : a ? `${a.name}${a.code ? ' · ' + a.code : ''}` : '')}" autocomplete="off"><datalist id="agentDL"><option value="Direct client">No agent, the guest books with us</option>${S.agents.filter(x => x.type !== 'Direct customer' || true).sort((x, y) => (x.name || '').localeCompare(y.name || '')).map(x => `<option value="${esc(x.name)}${x.code ? ' · ' + esc(x.code) : ''}">${esc(x.country || '')}</option>`).join('')}</datalist></label>${q.direct ? `<label>Client name <span class="note">(optional)</span>${P('clientName', q.clientName, 'text', 'placeholder="Can be added later"')}</label><label>Client phone <span class="note">(optional)</span>${P('clientPhone', q.clientPhone, 'tel', 'placeholder="+971 …"')}</label>` : ''}`;
 }
 function start(q) {
   const ds = q.destinations || [];
@@ -274,7 +274,7 @@ export const COST_A = {
     const d = buildDoc('itinPrice', q); const route = (q.route || []).map(r => r.to).filter((x, i, a) => x && x !== a[i - 1] && !/airport/i.test(x));
     try { await setDoc(doc(db, 'agentQuotes', 'st_' + q.id), { agentId: q.agent, fromStaff: true, quoteId: q.id, no: q.no || '', qname: `${(q.destinations || [])[0] || 'Tour'} ${nightsBetween(q.arrival, q.departure)} nights${q.lead ? ' · ' + q.lead : ''}`, routeText: route.join(' – '), pax: pax(q), total: Math.round(t.sell * 100) / 100, perPax: Math.round(t.perPax * 100) / 100, currency: q.currency || 'AED', arrival: q.arrival || '', departure: q.departure || '', html: d.html, status: 'Quoted', versions: [], updatedAt: new Date().toISOString() });
       q.status = 'Sent'; await UI.saveQuote(); toast('Shown in the agent portal'); } catch (e) { toast('Could not send: ' + (e.code || e.message)); } },
-  qtBook() { const q = UI.edit.rec; if (!q.agent) { toast('Choose the agent first'); return; }
+  qtBook() { const q = UI.edit.rec; if (!q.agent && !q.direct) { toast('Choose the agent or Direct client first'); return; }
     const cos = cfg().companies || []; const d = (q.destinations || []).join(' '); const sl = /sri lanka|maldives/i.test(d) || !d;
     const local = cos.filter(c => sl ? /sri lanka|\(pvt\)/i.test((c.country || '') + ' ' + c.name) : /bali|indonesia/i.test((c.country || '') + c.name));
     const uae = cos.find(c => /uae|llc/i.test((c.country || '') + ' ' + c.name)) || cos[0];
@@ -300,8 +300,9 @@ export function costHook(q, path) {
 }
 /* the agent picker (datalist) */
 export function pickAgentFromText(q, txt) {
+  if (/^\s*direct( client)?\s*$/i.test(txt)) { q.direct = true; q.agent = ''; return true; }
   const a = S.agents.find(x => `${x.name}${x.code ? ' · ' + x.code : ''}` === txt) || S.agents.find(x => (x.name || '').toLowerCase() === String(txt).toLowerCase());
-  if (!a) return false; q.agent = a.id; if (a.currency) q.currency = a.currency; return true;
+  if (!a) return false; q.direct = false; q.agent = a.id; if (a.currency) q.currency = a.currency; return true;
 }
 export function newCostingDefaults(q) {
   const cos = cfg().companies || []; const uae = cos.find(c => /uae|llc/i.test((c.country || '') + ' ' + c.name)); if (uae) q.company = uae.id;
