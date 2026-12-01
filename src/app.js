@@ -63,6 +63,7 @@ import { PEOPLE_A } from './people.js';
 import { FU_A } from './followups.js';
 import { ML_A } from './maillog.js';
 import { BV_A } from './bkview.js';
+import { brandedMail } from './mailtpl.js';
 import { HRPT_A } from './hotelreport.js';
 import { SIG_A, sigEditor, sigText, sigsToSave } from './sig.js';
 import { COST_A, costHook, pickAgentFromText, newCostingDefaults, syncCost, syncHotels, daysFromRoute, learnRates } from './costing.js';
@@ -546,7 +547,8 @@ Object.assign(A, {
     btn.disabled = true; btn.textContent = 'Making the PDF…';
     try { const kinds = m.kind === 'tax' ? ['tax'] : m.kind === 'confinv' ? ['confirm', 'tax'] : ['confirm']; const atts = [];
       for (const k of kinds) { const d = buildDoc(k, b); const blob = await window.LC.docPdf(d); const b64 = await new Promise(res => { const fr = new FileReader(); fr.onload = () => res(String(fr.result).split(',')[1]); fr.readAsDataURL(blob); }); atts.push({ name: (d.fn || k) + '.pdf', type: 'application/pdf', b64 }); }
-      btn.textContent = 'Sending…'; const text = $('#mdBody').value; const html = `<div style="font:14px Arial,sans-serif;color:#1D2B38">${esc(text).replace(/\n/g, '<br>')}</div><div style="margin-top:22px;border-top:1px solid #D0D5DD;padding-top:6px;font:10px Arial,sans-serif;letter-spacing:.1em;color:#9AA3AF">SYSTEM GENERATED EMAIL</div>`;
+      btn.textContent = 'Sending…'; const text = $('#mdBody').value; const co = coById(m.co) || {}; const tt = totals(b); const bal = tt.sell - (b.payments || []).reduce((x, p) => x + num(p.amount), 0) - (b.credits || []).reduce((x, c) => x + num(c.amount), 0); const pl = payLinks(co, b, bal, b.currency) || [];
+      const html = brandedMail({ co, title: m.kind === 'tax' ? 'Your invoice' : m.kind === 'confinv' ? 'Booking confirmed' : 'Your booking confirmation', text, rows: [['Booking no.', b.no || ''], ['Lead guest', b.lead || ''], ['Travel dates', b.arrival ? `${b.arrival} – ${b.departure || ''}` : ''], ...(m.kind !== 'vouchers' ? [['Invoice no.', b.invoiceNo || ''], ['Amount due', bal > 0.005 ? fmt(bal, b.currency) : 'Paid'], ['Due date', bal > 0.005 ? (b.dueDate || '') : '']] : [])], button: m.kind !== 'vouchers' && bal > 0.005 && pl[0] ? { label: 'Pay online', url: pl[0].url } : null, note: 'The documents are attached as PDF files.' });
       await sysSend({ co: m.co, to, cc: $('#mdCc').value.trim(), subject: $('#mdSubj').value.trim(), html, text: text + '\n\n-----\nSYSTEM GENERATED EMAIL', attachments: atts });
       const entry = { at: new Date().toISOString(), to, subject: $('#mdSubj').value.trim(), by: S.me?.name || '', byUid: S.user.uid, sec: m.kind === 'tax' ? 'invoice' : 'vouchers', idx: 0, via: 'system', files: atts.map(a => a.name) };
       const list = [...(b.emails || []), entry]; b.emails = list; await save('bookings', { ...b, emails: list }, { silent: true }); closeModal(); toast('Email sent to ' + to);
