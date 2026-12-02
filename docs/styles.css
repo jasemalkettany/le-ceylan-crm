@@ -720,3 +720,11 @@ html.cv body.staff :is(.pcrumb nav a,.rp-det summary,.rp-sup summary,.qb-more-d>
 html.cv body.staff :is(.ofblk-h,.slsteps button.on em,.slstop .sln,.slpp .tot,.rup-steps .on em,.rtpin span){background:var(--indigo)}
 html.cv body.staff :is(.slsteps button.on,.slhotel.on,.rup-steps .on,.rup-kind.on,.ghost2){border-color:var(--indigo)}
 html.cv body.staff .qhelp{border-color:var(--indigo);color:var(--indigo)}
+/* login pages in the new style */
+.login{font-family:CurSym,Inter,Poppins,ui-sans-serif,system-ui,sans-serif;background:linear-gradient(120deg,#2F6797 0%,#2C5C82 45%,#1F4A70 100%)}
+.login-l{border-radius:12px;box-shadow:0 18px 50px rgba(10,25,45,.35)}
+.login-l h1{font-weight:600;color:#464948}
+.login-l .btn.p{background:#3C79A9;border-color:#3C79A9}
+.login-r h2{font-weight:600;letter-spacing:-.01em}
+.login-r h2 span{text-decoration-thickness:3px;text-decoration-color:rgba(255,255,255,.45)}
+.login-r li{border-radius:8px;background:rgba(255,255,255,.1)}
