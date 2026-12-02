@@ -65,7 +65,7 @@ function drawMessages() {
 }
 
 export function chatView(id) {
-  const list = [...C.channels.values()].sort((a, b) => (b.lastAt || b.createdAt || '').localeCompare(a.lastAt || a.createdAt || ''));
+  const list = [...C.channels.values()].sort((a, b) => __cs(b.lastAt || b.createdAt).localeCompare__cs(a.lastAt || a.createdAt));
   const chans = list.filter(c => (!c.dm || c.kind === 'group') && c.kind !== 'booking'), dms = list.filter(c => c.dm && c.kind !== 'group'), files = list.filter(c => c.kind === 'booking').slice(0, 15);
   const cur = C.channels.get(id); const row = c => `<a href="#/chat/${esc(c.id)}" class="chrow ${c.id === id ? 'on' : ''} ${isUnread(c) && c.id !== id ? 'unread' : ''}"><b>${esc(chName(c))}</b><span>${esc(c.lastText || '')}</span></a>`;
   return `<div class="pagehead"><div><h1>Team chat</h1><p class="lead">Channels, direct messages and a thread on every booking — free, inside your CRM.</p></div><a class="btn" href="https://chat.google.com" target="_blank" rel="noopener">Open Google Chat ↗</a></div>

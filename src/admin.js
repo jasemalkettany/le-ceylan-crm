@@ -1,7 +1,7 @@
 import { photoTag, dayDate, prettyDate } from './core.js';
 import { photosField, programBuilder, dayPicker } from './widgets.js';
 export { dayPicker };
-import { S, UI, esc, num, fmt, today, cfg, agentName, userName, byNew, tagFor, qMatch, sel, inp, area, field, agentOpts, table, LINE_TYPES, MEALS, DEST, CURS, isAdmin, destArt, ROLES, roleName } from './core.js';
+import { S, UI, esc, num, fmt, today, cfg, agentName, userName, byNew, tagFor, qMatch, sel, inp, area, field, agentOpts, table, LINE_TYPES, MEALS, DEST, CURS, CURS_MAIN, isAdmin, destArt, ROLES, roleName } from './core.js';
 import { V, EDIT } from './staff.js';
 
 const go = h => `href="#/${h}"`;

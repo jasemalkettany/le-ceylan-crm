@@ -70,7 +70,8 @@ export const userName = id => { const u = S.users.find(x => x.id === id); return
 export const curCo = () => { let v = ''; try { v = localStorage.getItem('lc_co') || ''; } catch (e) { } const al = S.me?.companies || []; if (al.length && !al.includes(v)) return al.length === 1 ? al[0] : ''; return v; };
 export const inCo = r => { if (curCo()) return !r.company || r.company === curCo() || r.opCompany === curCo(); const al = S.me?.companies; return !al?.length || !r.company || al.includes(r.company); };
 export const fx = (amt, from, to) => { const r = cfg().fx || {}; if (from === to) return num(amt); const a = num(r[from]), b = num(r[to]); if (!a || !b) return NaN; return num(amt) * a / b; };
-export const byNew = (a, b) => (b.createdAt || '').localeCompare(a.createdAt || '');
+globalThis.__cs = v => typeof v === 'string' ? v : v && v.seconds !== undefined ? new Date(v.seconds * 1000).toISOString() : v && typeof v.toDate === 'function' ? v.toDate().toISOString() : v ? String(v) : '';
+export const byNew = (a, b) => __cs(b.createdAt).localeCompare__cs(a.createdAt);
 export const search = () => ($('#q')?.value || '').trim().toLowerCase();
 export const qMatch = r => { const q = search(); if (!q) return true; return JSON.stringify(r).toLowerCase().includes(q) || agentName(r.agent).toLowerCase().includes(q); };
 
