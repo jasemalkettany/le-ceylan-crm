@@ -8,6 +8,8 @@ import { redraw } from './more.js';
 import { showDoc, arOf, arPrepList, buildDoc } from './docs.js';
 import { mapDiv, routeSvg } from './geo.js';
 import { parseDays, RTL } from './studio.js';
+import { priceTable } from './pkgprice.js';
+const pTbl = o => priceTable(o, v => v, v => UI.amkShow ? fmt(Math.ceil(withMk(conv(v, o.currency))), agentCur()) : money(v, o.currency));
 // the chosen language of an itinerary: returns the translated copy, or the original
 export function inLang(i, L = UI.itLang) { const t = L && (i.tr || {})[L]; if (!t || !t.title) return i; const tdays = parseDays(t.days); return { ...i, title: t.title, summary: t.summary || i.summary, program: tdays.length ? tdays.map((d, n) => ({ ...(i.program || [])[n], ...d })) : i.program, _rtl: RTL.includes(L) }; }
 
@@ -109,7 +111,7 @@ function offerBody(txt) {
 P.offer = { title: 'Offer', render(id) {
   const o = (S.offers || []).find(x => x.id === id); if (!o || !visibleTo(o)) return '<div class="empty">This offer is no longer available.</div>';
   return `<h1 style="margin:4px 0 12px">${esc(o.title)}</h1>${gallery(o.photos || [])}
-  <div class="pcols"><div><div class="card"><div class="ptags">${o.badge ? `<span class="tag acc">${esc(o.badge)}</span>` : ''}${o.destination ? `<span class="tag">${esc(o.destination)}</span>` : ''}${o.travel ? `<span class="tag">Travel ${esc(o.travel)}</span>` : ''}</div><div style="margin-top:10px">${offerBody(o.body)}</div></div>${offerTable(o, UI.amkShow)}${days(o.program || [])}</div>${bookBox(o, 'offer')}</div>`;
+  <div class="pcols"><div><div class="card"><div class="ptags">${o.badge ? `<span class="tag acc">${esc(o.badge)}</span>` : ''}${o.destination ? `<span class="tag">${esc(o.destination)}</span>` : ''}${o.travel ? `<span class="tag">Travel ${esc(o.travel)}</span>` : ''}</div><div style="margin-top:10px">${offerBody(o.body)}</div></div>${pTbl(o)}${offerTable(o, UI.amkShow)}${days(o.program || [])}</div>${bookBox(o, 'offer')}</div>`;
 } };
 P.itinerary = { title: 'Itinerary', render(id) {
   const i0 = (S.itineraries || []).find(x => x.id === id); if (!i0 || !visibleTo(i0)) return '<div class="empty">This itinerary is no longer available.</div>';
@@ -118,7 +120,7 @@ P.itinerary = { title: 'Itinerary', render(id) {
   const blk = (t, v) => v ? `<div class="card"><h2>${t}</h2><div style="white-space:pre-line">${esc(v)}</div></div>` : '';
   const route = (i.program || []).map(x => x.overnight).filter(Boolean).filter((x, n, a) => x !== a[n - 1]);
   return `${langs.length ? `<div class="chips" style="float:right"><button class="chip ${!UI.itLang ? 'on' : ''}" data-act="itLang" data-id="">English</button>${langs.map(l => `<button class="chip ${UI.itLang === l ? 'on' : ''}" data-act="itLang" data-id="${esc(l)}">${esc(l)}</button>`).join('')}</div>` : ''}<h1 style="margin:4px 0 4px"${i._rtl ? ' dir="rtl"' : ''}>${esc(i.title)}</h1><p class="note" style="margin:0 0 12px">${num(i.nights) ? num(i.nights) + ' nights' : ''}${route.length ? ' · ' + esc(route.join(' → ')) : ''}</p>${gallery(ph)}
-  <div class="pcols"><div${i._rtl ? ' dir="rtl"' : ''}>${i.summary ? `<div class="card"><p style="margin:0">${esc(i.summary)}</p></div>` : ''}${(i.program || []).some(p => p.overnight) ? `<div class="card"><h2>Route map</h2>${mapDiv(['Airport', ...(i.program || []).map(p => p.overnight).filter(Boolean)], i.destination)}</div>` : ''}${(i.program || []).length ? days(i.program) : blk('Day by day', i.days)}<div class="g2">${blk('Hotel options', i.hotels)}${blk('Inclusions', i.inclusions)}${blk('Exclusions', i.exclusions)}</div>${blk('Terms & conditions', i.terms)}</div>${bookBox(i, 'itinerary')}</div>`;
+  <div class="pcols"><div${i._rtl ? ' dir="rtl"' : ''}>${i.summary ? `<div class="card"><p style="margin:0">${esc(i.summary)}</p></div>` : ''}${pTbl(i)}${(i.program || []).some(p => p.overnight) ? `<div class="card"><h2>Route map</h2>${mapDiv(['Airport', ...(i.program || []).map(p => p.overnight).filter(Boolean)], i.destination)}</div>` : ''}${(i.program || []).length ? days(i.program) : blk('Day by day', i.days)}<div class="g2">${blk('Hotel options', i.hotels)}${blk('Inclusions', i.inclusions)}${blk('Exclusions', i.exclusions)}</div>${blk('Terms & conditions', i.terms)}</div>${bookBox(i, 'itinerary')}</div>`;
 } };
 
 /* ---------- agent branding: logo, details, own markup ---------- */

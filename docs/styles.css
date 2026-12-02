@@ -658,3 +658,4 @@ input,select,textarea,button{font-family:CurSym,inherit}
 .leaflet-container{z-index:0;isolation:isolate}
 
 td.acts{text-align:right;white-space:normal;min-width:200px;max-width:330px}td.acts .btn{margin:3px 0 3px 4px;white-space:nowrap}
+.pp-tbl{min-width:640px}.pp-tbl th{font-size:12.5px;vertical-align:bottom}.pp-tbl td input{padding:6px 8px}

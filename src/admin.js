@@ -3,6 +3,7 @@ import { photosField, programBuilder, dayPicker } from './widgets.js';
 export { dayPicker };
 import { S, UI, esc, num, fmt, today, cfg, agentName, userName, byNew, tagFor, qMatch, sel, inp, area, field, agentOpts, table, LINE_TYPES, MEALS, DEST, CURS, CURS_MAIN, isAdmin, destArt, ROLES, roleName } from './core.js';
 import { V, EDIT } from './staff.js';
+import { priceGrid, dayPriceCard } from './pkgprice.js';
 
 const go = h => `href="#/${h}"`;
 /* ---------- day plans library ---------- */
@@ -19,6 +20,7 @@ EDIT.dayplan = r => `<div class="pagehead"><div><h1>${esc(r.title || 'New day pl
   <label style="margin-top:10px">Description<textarea data-f="description" style="min-height:160px">${esc(r.description)}</textarea></label>
   <label style="margin-top:10px">Transport (vehicle and cost reference)<textarea data-f="transport" style="min-height:60px" placeholder="Avanza 1-4 pax · Rebon 5-8 · Hiace 9-14">${esc(r.transport)}</textarea></label>
   <label style="margin-top:10px">Entrance tickets &amp; activities (priced separately, one per line: name | price | currency)<textarea data-f="extras" style="min-height:80px" placeholder="Tegallalang rice terrace | 0 | IDR">${esc(r.extras)}</textarea></label></div>
+  ${dayPriceCard(r)}
   <div class="card"><h2>Photos <span class="sub">the first photo is the cover</span></h2>${photosField('photos', r.photos)}</div>
   <div class="row"><button class="btn p" data-act="saveDayPlan">Save</button><span class="sp"></span>${r.id ? `<button class="btn d s" data-act="delRec" data-id="dayplans">Delete</button>` : ''}</div>`;
 
@@ -60,6 +62,7 @@ V.itineraries = { title: 'Itineraries', render() {
 EDIT.itinerary = r => `<div class="pagehead"><div><h1>${esc(r.title || 'New itinerary')}</h1><p class="lead">${tagFor(r.published ? 'Published' : 'Draft')}</p></div><a class="link" href="#/itineraries">All itineraries</a></div>
   <div class="card"><div class="grid">${field('Title', inp('title', r.title, 'text', 'placeholder="Sri Lanka Highlights 7 Nights"'))}${field('Code', inp('code', r.code))}${field('Destination', sel('destination', DEST, r.destination))}${field('Nights', inp('nights', r.nights, 'number'))}${field('Price from (per person)', inp('priceFrom', r.priceFrom, 'number', 'step="any"'))}${field('Currency', sel('currency', CURS, r.currency))}${field('Valid until', inp('validTo', r.validTo, 'date'))}${field('Style', inp('style', r.style, 'text', 'placeholder="Culture, Hills, Beach"'))}${field('Route', inp('route', r.route, 'text', 'placeholder="Negombo – Sigiriya – Kandy – Ella"'))}</div>
   <label style="margin-top:10px">Short summary<textarea data-f="summary" style="min-height:70px">${esc(r.summary)}</textarea></label></div>
+  ${priceGrid(r)}
   <div class="card"><h2>Photos <span class="sub">cover and gallery shown to agents</span></h2>${photosField('photos', r.photos)}</div>
   ${programBuilder(r)}
   ${(r.program || []).length ? '' : `<div class="card"><h2>Day-by-day text <span class="sub">used when there are no programme days above</span></h2><textarea data-f="days" style="min-height:200px">${esc(r.days)}</textarea></div>`}
@@ -76,6 +79,7 @@ V.offers = { title: 'Portal offers', render() {
   <div class="tiles">${r.map(o => `<a class="tile" style="text-decoration:none;color:inherit" ${go('offer/' + esc(o.id))}><div class="cover">${photoTag((o.photos || [])[0])}</div><div class="bd"><div class="row">${tagFor(o.published ? (o.validTo && o.validTo < today() ? 'Expired' : 'Published') : 'Draft')}${o.validTo ? `<span class="note">until ${esc(o.validTo)}</span>` : ''}</div><h3>${esc(o.title || 'Untitled')}</h3>${num(o.priceFrom) ? `<div class="price">From ${esc(fmt(o.priceFrom, o.currency))}</div>` : ''}</div></a>`).join('') || '<div class="empty">No offers yet.</div>'}</div>`;
 } };
 EDIT.offer = r => `<div class="card"><h2>${esc(r.title || 'New offer')} ${tagFor(r.published ? 'Published' : 'Draft')}</h2><div class="grid">${field('Title', inp('title', r.title, 'text', 'placeholder="Maldives early-bird: 4th night free"'))}${field('Destination', sel('destination', DEST, r.destination))}${field('Price from', inp('priceFrom', r.priceFrom, 'number', 'step="any"'))}${field('Currency', sel('currency', CURS, r.currency))}${field('Book by', inp('validTo', r.validTo, 'date'))}${field('Travel window', inp('travel', r.travel, 'text', 'placeholder="1 Jan – 31 Mar 2027"'))}</div><div style="margin-top:10px">${field('Offer details', area('body', r.body, 'style="min-height:180px"'))}</div></div>
+  ${priceGrid(r)}
   <div class="card"><h2>Photos <span class="sub">the first photo is the cover agents see</span></h2>${photosField('photos', r.photos)}</div>
   <div class="row"><button class="btn p" data-act="saveOffer">Save</button>${r.published ? `<button class="btn" data-act="publishOffer" data-id="0">Unpublish</button>` : `<button class="btn a" data-act="publishOffer" data-id="1">Publish to agent portal</button>`}<a class="btn" href="#/offers">Back</a><span class="sp"></span>${r.id ? `<button class="btn d" data-act="delRec" data-id="offers">Delete</button>` : ''}</div>`;
 

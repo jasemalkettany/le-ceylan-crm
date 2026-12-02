@@ -1,4 +1,5 @@
 import { auth, db, doc, getDoc, setDoc, writeBatch, collection, onAuthStateChanged, signInWithEmailAndPassword, signOut, sendPasswordResetEmail, createLogin, sysSend } from './fb.js';
+import { PKG_A, pkgFrom } from './pkgprice.js';
 import { uploadPhotos, hydratePhotos, programText } from './core.js';
 import { S, UI, $, esc, num, fmt, today, addDays, toast, clone, cfg, coById, agentName, supName, isStaff, isAdmin, curCo, totals, flatLines, save, remove, nextNo, savePortalCopy, startData, stopAll,
   openModal, closeModal, confirmBtn, download, csv, LINE_TYPES, DEST, CURS, tagFor, destsOk, destCur, dailyFx, tourNo, opCompanyFor, icAmount, countryCur, payLinks, received, nameSync, coNames, nextAgentCode } from './core.js';
@@ -446,7 +447,7 @@ function readAccess(box, role) {
 
 /* ---------- actions ---------- */
 const A = MORE_A; UI.saveQuote = () => A.saveQuote(); UI.toBooking = () => A.toBooking();
-Object.assign(A, PEOPLE_A, SIG_A, FU_A, ML_A, BV_A, HRPT_A, AGENTBK_A, CHAT_A, QM_A);
+Object.assign(A, PKG_A, PEOPLE_A, SIG_A, FU_A, ML_A, BV_A, HRPT_A, AGENTBK_A, CHAT_A, QM_A);
 for (const k of ['saveQuote', 'saveBooking', 'saveSimple']) { const f = A[k]; if (f) A[k] = async function (...a) { const e = UI.edit; const before = e?.rec ? JSON.stringify(e.rec).length : 0; const r = await f.apply(this, a); if (e && (e.rec?.id || !before)) e.dirty = false; return r; }; }
 Object.assign(A, {
   menu() { $('#sub').classList.toggle('open'); },
@@ -596,9 +597,9 @@ Object.assign(A, {
   importRates, importSheet, importQB,
   sheetTemplate(kind) { const ex = { offers: ['Maldives early-bird 4th night free', 'Maldives', '4999', 'AED', '2027-01-31', '1 Feb – 30 Apr 2027', 'Stay 4 pay 3 at selected resorts. Seaplane transfers included.', 'https://example.com/photo.jpg', 'Yes'], itineraries: ['Sri Lanka Highlights', 'SL-7N', 'Sri Lanka', '7', '899', 'USD', '2027-10-31', 'Culture, tea country and beach in one week.', '1', 'Arrival in Colombo', 'Meet and greet at the airport, transfer to Negombo.', 'Negombo', 'Dinner', 'https://example.com/day1.jpg', 'Jetwing Lagoon; Earl\'s Regency', 'Private car and chauffeur guide', 'Flights', 'Yes'], dayplans: ['Colombo to Kandy', 'Sri Lanka', 'Kandy', 'Kandy', 'Breakfast, Dinner', 'Drive to Kandy via the Pinnawala elephant orphanage. Evening visit to the Temple of the Tooth.', 'https://example.com/kandy.jpg'] }[kind]; download(kind + '-template.csv', csv([SHEET_COLS[kind], ex])); },
   async delRates(_, btn) { const f = UI.filter; let r = S.rates.filter(x => (UI.rateTypes || []).includes(x.type)); const q = ($('#q')?.value || '').toLowerCase(); if (f.rdest) r = r.filter(x => x.destination === f.rdest); if (q) r = r.filter(x => JSON.stringify(x).toLowerCase().includes(q)); if (!confirmBtn(btn, `Click again to delete ${r.length} rates`)) return; let batch = writeBatch(db), n = 0; for (const x of r) { batch.delete(doc(db, 'rates', x.id)); if (++n >= 400) { await batch.commit(); batch = writeBatch(db); n = 0; } } if (n) await batch.commit(); toast(r.length + ' rates deleted'); },
-  async saveItin() { const r = UI.edit.rec; if (!r.title) { toast('Title is needed'); return; } if ((r.program || []).length) { r.days = programText(r); if (!r.nights) r.nights = Math.max(0, r.program.length - 1); } const id = await save('itineraries', r); if (id && !r.id) location.hash = '#/itinerary/' + id; },
+  async saveItin() { const r = UI.edit.rec; if (!r.title) { toast('Title is needed'); return; } if (pkgFrom(r)) r.priceFrom = pkgFrom(r); if ((r.program || []).length) { r.days = programText(r); if (!r.nights) r.nights = Math.max(0, r.program.length - 1); } const id = await save('itineraries', r); if (id && !r.id) location.hash = '#/itinerary/' + id; },
   async publishItin(f) { const r = UI.edit.rec; if (!r.title) { toast('Title is needed'); return; } if ((r.program || []).length) r.days = programText(r); r.published = f === '1'; const id = await save('itineraries', r, { silent: true }); if (id) { r.id = id; toast(r.published ? 'Published to the agent portal' : 'Unpublished'); render(); } },
-  async saveOffer() { const r = UI.edit.rec; if (!r.title) { toast('Title is needed'); return; } const id = await save('offers', r); if (id && !r.id) location.hash = '#/offer/' + id; },
+  async saveOffer() { const r = UI.edit.rec; if (!r.title) { toast('Title is needed'); return; } if (pkgFrom(r)) r.priceFrom = pkgFrom(r); const id = await save('offers', r); if (id && !r.id) location.hash = '#/offer/' + id; },
   async publishOffer(f) { const r = UI.edit.rec; if (!r.title) { toast('Title is needed'); return; } r.published = f === '1'; const id = await save('offers', r, { silent: true }); if (id) { r.id = id; toast(r.published ? 'Published to the agent portal' : 'Unpublished'); render(); } },
   async saveRequest() { if (await save('requests', UI.edit.rec)) location.hash = '#/requests'; },
   reqToQuote() { location.hash = '#/quote/new?req=' + UI.edit.rec.id; },
