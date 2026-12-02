@@ -656,3 +656,5 @@ input,select,textarea,button{font-family:CurSym,inherit}
 /* lists stay on one line per row; long names end with … and show in full on hover */
 @media(min-width:601px){table.stack td{white-space:nowrap;max-width:230px;overflow:hidden;text-overflow:ellipsis;vertical-align:middle}table.stack th{white-space:nowrap}}
 .leaflet-container{z-index:0;isolation:isolate}
+
+td.acts{text-align:right;white-space:normal;min-width:200px;max-width:330px}td.acts .btn{margin:3px 0 3px 4px;white-space:nowrap}
