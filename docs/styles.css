@@ -661,13 +661,15 @@ td.acts{text-align:right;white-space:normal;min-width:200px;max-width:330px}td.a
 .pp-tbl{min-width:640px}.pp-tbl th{font-size:12.5px;vertical-align:bottom}.pp-tbl td input{padding:6px 8px}
 .ib-n:not(:empty){font-style:normal;background:#C0392B;color:#fff;border-radius:9px;padding:0 6px;font-size:11px;margin-left:6px}
 /* ===== Design v2 (Dec 2026): CRM = Executive Navy in Le Ceylan colours, agents = TravelDoor-style ===== */
-:root{--ink:#464948;--ink2:#5A5F5E;--mute:#6E7372;--line:#E3E8ED;--navy:#2C5C82;--navy2:#1F4A70;--cta:#E0A23B;--cta-d:#C98B26}
-html,body{font-family:CurSym,Inter,Poppins,ui-sans-serif,system-ui,sans-serif}
-h1,h2,h3{font-weight:600;color:var(--ink)}
-.card{border-radius:10px;box-shadow:0 1px 2px rgba(20,40,70,.04)}
-.card>h2{color:var(--ink);font-size:15px}
-th{background:#F5F7FA;color:var(--mute);font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:.05em;border-bottom:1px solid var(--line)}
-th:first-child,th:last-child{border-radius:0}
+:root{--navy:#2C5C82;--navy2:#1F4A70;--side-on:#3C79A9;--side-hov:#EEF3F8;--cta:#E0A23B;--cta-d:#C98B26}
+body.staff,body.agent{--ink:#464948;--ink2:#5A5F5E;--mute:#6E7372;--line:#E3E8ED}
+html.cv{--navy:#3B5C31;--navy2:#2F4A27;--side-on:#4F7942;--side-hov:#EEF3EA}
+body.staff,body.agent{font-family:CurSym,Inter,Poppins,ui-sans-serif,system-ui,sans-serif}
+body.staff :is(h1,h2,h3),body.agent main :is(h1,h2,h3){font-weight:600;color:var(--ink)}
+body.staff .card,body.agent .card{border-radius:10px;box-shadow:0 1px 2px rgba(20,40,70,.04)}
+body.staff .card>h2,body.agent .card>h2{color:var(--ink);font-size:15px}
+body.staff th,body.agent th{background:#F5F7FA;color:var(--mute);font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:.05em;border-bottom:1px solid var(--line)}
+body.staff th,body.agent th{border-radius:0!important}
 .btn{font-weight:500}
 /* --- CRM (staff) --- */
 body.staff{background:#F5F7FA}
@@ -676,7 +678,7 @@ body.staff{background:#F5F7FA}
  body.staff .mods{position:fixed;left:0;top:0;bottom:0;width:224px;flex-direction:column;justify-content:flex-start;flex-wrap:nowrap;gap:2px;background:var(--navy);padding:18px 12px;border:0;overflow-y:auto;z-index:40}
  body.staff .mods a{color:#D6E4F0;text-transform:none;letter-spacing:0;font-weight:500;font-size:14px;border-bottom:0;border-radius:6px;padding:9px 12px}
  body.staff .mods a:hover{background:rgba(255,255,255,.1);color:#fff}
- body.staff .mods a.on{background:#3C79A9;color:#fff;font-weight:600}
+ body.staff .mods a.on{background:var(--side-on);color:#fff;font-weight:600}
  body.staff .mods .badge{position:static;margin-left:auto}
  body.staff .mods a.modlogo{display:flex;flex-direction:column;align-items:flex-start;gap:4px;padding:0 6px 16px;margin-bottom:6px;border-bottom:1px solid rgba(255,255,255,.12);border-radius:0}
  body.staff .mods a.modlogo:hover{background:none}
@@ -686,14 +688,11 @@ body.staff{background:#F5F7FA}
  body.staff .hdr{background:#fff;padding:10px 32px}
  body.staff .hdr .brand{display:none}
  body.staff .body{margin:0 0 0 224px;max-width:none;padding:24px 32px 60px}
- html.cv body.staff .mods{background:#3B5C31}
- html.cv body.staff .mods a.on{background:#4F7942}
 }
 body.staff .subbox a{background:transparent;color:var(--ink)}
-body.staff .subbox a:hover{background:#EEF3F8;color:var(--navy)}
-body.staff .subbox a.on{background:#3C79A9;color:#fff}
+body.staff .subbox a:hover{background:var(--side-hov);color:var(--navy)}
+body.staff .subbox a.on{background:var(--side-on);color:#fff}
 body.staff .sub h3{color:var(--ink);font-size:16px}
-html.cv body.staff .subbox a.on{background:#4F7942}
 /* --- Agent portal (TravelDoor style) --- */
 body.agent{background:#F4F6F9}
 body.agent .hdr{background:linear-gradient(90deg,#2F6797,var(--navy2));border:0;color:#fff;padding:10px clamp(16px,3vw,36px)}
@@ -715,3 +714,9 @@ body.agent .rh-form .btn.p,body.agent .btn.a{background:var(--cta);border-color:
 body.agent .rh-form .btn.p:hover,body.agent .btn.a:hover{background:var(--cta-d)}
 body.agent .rh-stars{color:var(--cta)}
 body.agent .tcard,body.agent .rh-hotel{border-radius:12px;box-shadow:0 2px 6px rgba(20,40,70,.06)}
+/* Curative: no Le Ceylan blue inside the CRM */
+html.cv body.staff :is(.rc-tot b,.rh-rate.bk b,.bt-mock b){color:var(--indigo-d)}
+html.cv body.staff :is(.pcrumb nav a,.rp-det summary,.rp-sup summary,.qb-more-d>summary,.slg,.bt-cur,.ghost2){color:var(--indigo)}
+html.cv body.staff :is(.ofblk-h,.slsteps button.on em,.slstop .sln,.slpp .tot,.rup-steps .on em,.rtpin span){background:var(--indigo)}
+html.cv body.staff :is(.slsteps button.on,.slhotel.on,.rup-steps .on,.rup-kind.on,.ghost2){border-color:var(--indigo)}
+html.cv body.staff .qhelp{border-color:var(--indigo);color:var(--indigo)}
