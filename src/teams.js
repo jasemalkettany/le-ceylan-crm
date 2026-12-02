@@ -99,7 +99,7 @@ export const TEAMS_A = {
         <div class="row" style="margin-top:10px"><span class="sp"></span>${d.phone ? `<a class="btn" target="_blank" rel="noopener" href="https://wa.me/${esc(d.phone.replace(/\D/g, ''))}?text=${encodeURIComponent(msg)}">Send by WhatsApp</a>` : ''}<button class="btn" data-act="tmCopy">Copy</button><button class="btn p" data-act="closeModal">Done</button></div>`);
     } catch (x) { btn.disabled = false; btn.textContent = 'Create login'; toast(x.code === 'auth/email-already-in-use' ? 'That email already has a login' : 'Could not create: ' + (x.code || x.message)); } },
   tmCopy() { const t = $('#tmMsg'); if (!t) return; t.select(); navigator.clipboard?.writeText(t.value); toast('Copied'); },
-  async tmNumbers(_, btn) { btn.disabled = true; const list = staff().filter(u => !u.staffNo).sort((a, b) => __cs(a.createdAt).localeCompare__cs(b.createdAt));
+  async tmNumbers(_, btn) { btn.disabled = true; const list = staff().filter(u => !u.staffNo).sort((a, b) => __cs(a.createdAt).localeCompare(__cs(b.createdAt)));
     for (const u of list) await save('users', { ...u, staffNo: await staffNo() }, { silent: true }); toast(list.length + ' staff numbers given'); },
   async tmSeed() { const list = [['Managers', 'Management'], ['Sales', 'Sales'], ['Operations', 'Operations'], ['Accounting', 'Accounting'], ['HR', 'HR']].map(([name, dept], i) => ({ id: 't' + Date.now().toString(36) + i, name, dept, head: S.user?.uid || '', leader: '', members: [], companies: [] }));
     try { await saveTeams(list); toast('Teams created'); UI.redraw?.(); location.hash = '#/teams'; } catch (e) { toast('Could not save: ' + (e.code || e.message)); } },

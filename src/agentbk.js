@@ -81,7 +81,7 @@ P.agbooking = { title: 'Booking', render(id) {
 
 /* ---------- my cancellation requests ---------- */
 P.cxreqs = { title: 'Cancellation requests', render() {
-  const r = (S.requests || []).filter(q => q.kind === 'cancel').sort((a, b) => __cs(b.createdAt).localeCompare__cs(a.createdAt));
+  const r = (S.requests || []).filter(q => q.kind === 'cancel').sort((a, b) => __cs(b.createdAt).localeCompare(__cs(a.createdAt)));
   return `<div class="pagehead"><div><h1>Cancellation requests</h1><p class="lead">Every cancellation you asked for, and our reply.</p></div><button class="btn" data-act="cxXls">Download Excel</button></div>
   <div class="card">${table(['Requested', 'Booking', 'Guest', 'Travel dates', 'Reason', 'Status', 'Our reply'], r.map(q => `<tr><td>${esc((q.createdAt || '').slice(0, 10))}</td><td>${q.booking ? `<a href="#/agbooking/${esc(q.booking)}"><b>${esc(q.bookingNo || '')}</b></a>` : esc(q.bookingNo || '')}</td><td>${esc(q.lead || '')}</td><td>${esc(q.arrival || '')} – ${esc(q.departure || '')}</td><td class="note">${esc(String(q.notes || '').replace(/^.*Reason: /s, ''))}</td><td>${tagFor(q.status || '')}</td><td class="note">${esc(q.reply || '')}</td></tr>`), 'No cancellation requests.')}</div>`;
 } };

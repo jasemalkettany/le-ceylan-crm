@@ -371,14 +371,14 @@ for (const k of ['offer', 'itinerary']) { const base = EDIT[k]; if (!base) conti
 
 /* ---------- agent sign-ups ---------- */
 V.registrations = { title: 'Agent sign-ups', render() {
-  const r = (S.registrations || []).slice().sort((a, b) => __cs(b.createdAt).localeCompare__cs(a.createdAt));
+  const r = (S.registrations || []).slice().sort((a, b) => __cs(b.createdAt).localeCompare(__cs(a.createdAt)));
   return `<div class="pagehead"><div><h1>Agent sign-ups</h1><p class="lead">Agencies that registered from the portal. Approving creates the agent and their login, and emails them a set-password link.</p></div><button class="btn" data-act="copyReg">Copy registration link</button></div>
   <div class="card">${table(['Date', 'Agency', 'Contact', 'Country', 'Currency', 'Status', ''], r.map(x => `<tr class="click" data-act="regReview" data-id="${esc(x.id)}"><td class="note">${esc((x.createdAt || '').slice(0, 10))}</td><td><b>${esc(x.agency)}</b><div class="note">${esc(x.license || '')}</div></td><td>${esc(x.name)}<div class="note">${esc(x.email)} · ${esc(x.phone)}</div></td><td>${esc(x.country)}</td><td>${esc(x.currency)}</td><td>${tagFor(x.status || 'New request')}</td><td>${x.status === 'Approved' ? '' : `<div class="row"><button class="btn s p" data-act="regReview" data-id="${esc(x.id)}">Review & approve</button><button class="btn s d" data-act="rejectReg" data-id="${esc(x.id)}">Reject</button></div>`}</td></tr>`), 'No sign-ups yet.')}</div>`;
 } };
 
 /* ---------- visa requests ---------- */
 V.visareq = { title: 'Visa requests', render() {
-  const r = (S.visaRequests || []).slice().sort((a, b) => __cs(b.createdAt).localeCompare__cs(a.createdAt));
+  const r = (S.visaRequests || []).slice().sort((a, b) => __cs(b.createdAt).localeCompare(__cs(a.createdAt)));
   return `<div class="pagehead"><div><h1>Visa requests</h1><p class="lead">Sent by agents from the portal with their documents.</p></div></div>
   <div class="card">${table(['Date', 'Agent', 'Country', 'Traveller', 'Travel', 'Files', 'Status'], r.map(x => `<tr><td class="note">${esc((x.createdAt || '').slice(0, 10))}</td><td>${esc(x.agentName)}<div class="note">${esc(x.byName)}</div></td><td>${esc(x.country)}</td><td>${esc(x.name)}<div class="note">${esc(x.nationality || '')}</div></td><td>${esc(x.travelDate || '')}</td><td><button class="btn s p" data-act="vzDetails" data-id="${esc(x.id)}">Details</button> <button class="btn s" data-act="visaFiles" data-id="${esc(x.id)}">${num(x.fileCount)} files</button></td><td><select data-act-change="visaStatus" data-id="${esc(x.id)}">${['New request', 'Under process', 'Approved', 'Rejected'].map(s => `<option ${s === (x.status || 'New request') ? 'selected' : ''}>${s}</option>`).join('')}</select></td></tr>`), 'No visa requests yet.')}</div>`;
 } };
@@ -405,7 +405,7 @@ V.contacts = { title: 'Agent contacts', render() {
 const DEFAULT_CAMPAIGN = { subject: 'Our new agent portal is live', body: `Dear {name},\n\nWe are happy to invite {agency} to the new Le Ceylan agent portal.\n\nCheck our latest offers, build Sri Lanka packages with instant prices, search hotels and tours in Bali, Maldives, Thailand and Malaysia, and follow your bookings and invoices, all in one place.\n\nRegister here: {register}\n\nWe look forward to working with you.\n\nBest regards,\nLe Ceylan Destinations` };
 V.campaigns = { title: 'Email campaigns', render() {
   const c = UI.camp = UI.camp || { ...DEFAULT_CAMPAIGN, to: 'notreg', country: '', lang: '' };
-  const aud = campAudience(c); const past = (S.campaigns || []).slice().sort((a, b) => __cs(b.createdAt).localeCompare__cs(a.createdAt));
+  const aud = campAudience(c); const past = (S.campaigns || []).slice().sort((a, b) => __cs(b.createdAt).localeCompare(__cs(a.createdAt)));
   const countries = [...new Set(contactList().map(x => x.country).filter(Boolean))].sort(), langs = [...new Set(contactList().map(x => x.lang).filter(Boolean))].sort();
   return `<div class="pagehead"><div><h1>Email campaigns</h1><p class="lead">Emails go one by one from your own Gmail, addressed to each agent by name, with an unsubscribe link. Bounced and unsubscribed contacts are skipped.</p></div></div>
   <div class="pcols"><div class="card"><h2>Write</h2><label>Subject<input id="cp_subj" value="${esc(c.subject)}"></label><label style="margin-top:10px">Message <span class="note">· {name} {agency} {register} {portal} are filled in for each agent</span><textarea id="cp_body" style="min-height:300px">${esc(c.body)}</textarea></label>
