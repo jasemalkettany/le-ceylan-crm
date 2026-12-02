@@ -665,9 +665,10 @@ td.acts{text-align:right;white-space:normal;min-width:200px;max-width:330px}td.a
 body.staff,body.agent{--ink:#464948;--ink2:#5A5F5E;--mute:#6E7372;--line:#E3E8ED}
 html.cv{--navy:#3B5C31;--navy2:#2F4A27;--side-on:#4F7942;--side-hov:#EEF3EA}
 body.staff,body.agent{font-family:CurSym,Inter,Poppins,ui-sans-serif,system-ui,sans-serif}
-body.staff :is(h1,h2,h3),body.agent main :is(h1,h2,h3){font-weight:600;color:var(--ink)}
+:where(body.staff,body.agent main) :is(h1,h2,h3){font-weight:600;color:var(--ink)}
+:where(.rh-band,.phero,.b-deep,.s-hero,.s-cta,.slcta,.login-r) :is(h1,h2,h3){color:#fff}
 body.staff .card,body.agent .card{border-radius:10px;box-shadow:0 1px 2px rgba(20,40,70,.04)}
-body.staff .card>h2,body.agent .card>h2{color:var(--ink);font-size:15px}
+:where(body.staff,body.agent) .card>h2{color:var(--ink);font-size:15px}
 body.staff th,body.agent th{background:#F5F7FA;color:var(--mute);font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:.05em;border-bottom:1px solid var(--line)}
 body.staff th,body.agent th{border-radius:0!important}
 .btn{font-weight:500}
