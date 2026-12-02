@@ -169,6 +169,7 @@ function drawNav(routeKey) {
   document.querySelectorAll('[data-mod]').forEach(a => a.classList.toggle('on', a.dataset.mod === m.k));
   const sub = $('#sub'); if (!sub) return;
   const full = (location.hash || '').replace(/^#\/?/, '').split('?')[0];
+  if (isStaff()) { document.querySelectorAll('.mods .msub').forEach(x => x.remove()); const on = document.querySelector('.mods a.on[data-mod]'); if (on) { const its = m.items.filter(([h]) => UI.canHR || !HR_ONLY.includes(h)); if (its.length > 1) on.insertAdjacentHTML('afterend', `<div class="msub">${its.map(([h, l]) => `<a href="#/${h}" class="${h === full || h === routeKey ? 'on' : ''}">${esc(l)}</a>`).join('')}</div>`); } }
   sub.innerHTML = `<h3>${esc(m.label)}</h3><div class="subbox">${m.items.filter(([h]) => UI.canHR || !HR_ONLY.includes(h)).map(([h, l]) => `<a href="#/${h}" class="${h === full || h === routeKey ? 'on' : ''}">${esc(l)}</a>`).join('')}</div>
     ${isStaff() ? `<div class="subbox help"><b>Your account manager</b><span>${esc(cfg().companies.map(c => c.name).filter(Boolean).join(' · ') || 'Le Ceylan')}</span></div>` : `<div class="subbox help"><b>Your account manager</b><span>${esc(cfg().companies[0]?.phone || '')}</span><span>${esc(cfg().companies[0]?.email || '')}</span></div>`}`;
 }

@@ -737,3 +737,13 @@ html:not(.cv) body.staff{--ok:#2C5C82;--ok2:#E7F0F7}
 html:not(.cv) body.staff :is(.rp-tbl td.ok,.of-sec.ok li:before){color:#2C5C82}
 html:not(.cv) body.staff :is(.slsteps button.done em,.rup-steps .done em){background:#2C5C82}
 html:not(.cv) body.staff .sltour.on{border-color:#3C79A9;box-shadow:0 0 0 2px #D7E6F3}
+/* CRM: sub pages as a drop-down inside the blue menu (no second column) */
+.msub{display:none}
+@media(min-width:961px){
+ body.staff .body{grid-template-columns:minmax(0,1fr)}
+ body.staff .body>.sub{display:none}
+ body.staff .mods .msub{display:flex;flex-direction:column;gap:1px;margin:2px 0 8px 22px;padding-left:10px;border-left:1px solid rgba(255,255,255,.25)}
+ body.staff .mods .msub a{font-size:13px;padding:6px 10px;color:rgba(255,255,255,.85);border-radius:6px}
+ body.staff .mods .msub a:hover{background:rgba(255,255,255,.1);color:#fff}
+ body.staff .mods .msub a.on{background:rgba(255,255,255,.18);color:#fff;font-weight:600}
+}
