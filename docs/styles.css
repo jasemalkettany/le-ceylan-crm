@@ -659,3 +659,4 @@ input,select,textarea,button{font-family:CurSym,inherit}
 
 td.acts{text-align:right;white-space:normal;min-width:200px;max-width:330px}td.acts .btn{margin:3px 0 3px 4px;white-space:nowrap}
 .pp-tbl{min-width:640px}.pp-tbl th{font-size:12.5px;vertical-align:bottom}.pp-tbl td input{padding:6px 8px}
+.ib-n:not(:empty){font-style:normal;background:#C0392B;color:#fff;border-radius:9px;padding:0 6px;font-size:11px;margin-left:6px}

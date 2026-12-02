@@ -74,9 +74,65 @@ ff.cloudEvent('mailQueueRaw', async ce => {
     for (const f of (d.files || []).slice(0, 10)) { const m = (await db.doc('files/' + f.id).get()).data(); if (!m) continue; let data = ''; for (let i = 0; i < m.parts; i++) data += ((await db.doc(`files/${f.id}/parts/${i}`).get()).data() || {}).d || ''; atts.push({ filename: f.name || m.name, content: Buffer.from(data.split(',')[1] || '', 'base64'), contentType: m.type || 'application/pdf' }); }
     const t = nodemailer.createTransport({ host, port, secure: port === 465, auth: { user, pass }, connectionTimeout: 20000 });
     const from = `"${(co.name || '').replace(/"/g, '')}" <${co.emailFrom || user}>`;
-    const info = await t.sendMail({ from, to: d.to, cc: d.cc || undefined, bcc: [d.bcc, co.emailBcc].filter(Boolean).join(',') || undefined, subject: d.subject, html: d.html, text: d.text, attachments: atts });
+    const info = await t.sendMail({ from, to: d.to, cc: d.cc || undefined, bcc: [d.bcc, co.emailBcc].filter(Boolean).join(',') || undefined, subject: d.subject, html: d.html, text: d.text, attachments: atts, inReplyTo: d.inReplyTo || undefined, references: d.references || undefined });
     await ref.update({ status: 'sent', sentAt: new Date().toISOString(), from, messageId: info.messageId || '' });
     // the PDFs are not kept once sent: the booking's history keeps what was sent and what changed
     for (const f of (d.files || [])) { try { const fr = db.doc('files/' + f.id); const ps = await fr.collection('parts').listDocuments(); for (const p of ps) await p.delete(); await fr.delete(); } catch (x) { console.error('cleanup', x); } }
   } catch (e) { console.error('mail error', e); await ref.update({ status: 'error', error: String(e.response || e.message || e).slice(0, 500), at2: new Date().toISOString() }); }
+});
+
+
+/* ---------- Inbox: reads replies from the Tasjeel mailboxes (IMAP, read-only, messages stay unread in the mailbox) ---------- */
+const { ImapFlow } = require('imapflow');
+const { simpleParser } = require('mailparser');
+const BOXES = [
+  { key: 'lc', user: 'reservation@leceylan.me', host: 'mail.leceylan.me', env: 'LC_SMTP_PASS' },
+  { key: 'cv', user: 'reservation@curativevacations.com', host: 'mail.curativevacations.com', env: 'CV_SMTP_PASS' },
+];
+const refOf = s => (String(s || '').match(/\b(?:LCD|LCB|LCL|CV)[\/-]?\d{2}[\/-]?\d{3,6}\b|\bPF-\d{3,6}\b|\bCV\d{2}-\d{4,6}\b/i) || [''])[0].toUpperCase();
+async function pullBox(b, db) {
+  const pass = process.env[b.env]; if (!pass) return { box: b.key, error: 'no password' };
+  const st = db.doc('inboxState/' + b.key); const s0 = (await st.get()).data() || {};
+  const c = new ImapFlow({ host: b.host, port: 993, secure: true, auth: { user: b.user, pass }, logger: false, socketTimeout: 40000 });
+  let added = 0, last = s0.lastUid || 0, uv = s0.uidValidity || 0;
+  await c.connect();
+  try {
+    const mb = await c.mailboxOpen('INBOX', { readOnly: true });
+    const v = Number(mb.uidValidity); if (v !== uv) { last = 0; uv = v; }
+    let range;
+    if (!last) { const n = mb.exists; if (!n) { await st.set({ lastUid: 0, uidValidity: uv, at: new Date().toISOString() }); return { box: b.key, added: 0 }; } range = { seq: `${Math.max(1, n - 60)}:*` }; }
+    const q = range ? range.seq : `${last + 1}:*`;
+    for await (const m of c.fetch(q, { uid: true, source: true, size: true }, { uid: !range })) {
+      if (m.uid <= last) continue;
+      if (m.size > 8e6) { last = Math.max(last, m.uid); continue; }
+      const p = await simpleParser(m.source);
+      const from = (p.from && p.from.value && p.from.value[0]) || {};
+      const text = (p.text || '').slice(0, 30000);
+      const html = (p.html || '').replace(/<script[\s\S]*?<\/script>/gi, '').slice(0, 200000);
+      await db.doc(`inbox/${b.key}_${uv}_${m.uid}`).set({
+        box: b.key, mailbox: b.user, uid: m.uid, from: from.address || '', fromName: from.name || '', to: p.to ? p.to.text : '', cc: p.cc ? p.cc.text : '',
+        subject: p.subject || '(no subject)', date: (p.date || new Date()).toISOString(), text, html, messageId: p.messageId || '', inReplyTo: p.inReplyTo || '',
+        references: Array.isArray(p.references) ? p.references.join(' ') : (p.references || ''), files: (p.attachments || []).map(a => ({ name: a.filename || 'file', size: a.size || 0 })),
+        ref: refOf(p.subject) || refOf(text.slice(0, 3000)), read: false, at: new Date().toISOString(),
+      });
+      added++; last = Math.max(last, m.uid);
+    }
+    await st.set({ lastUid: last, uidValidity: uv, at: new Date().toISOString() });
+  } finally { await c.logout().catch(() => {}); }
+  return { box: b.key, added };
+}
+ff.http('inboxCheck', async (req, res) => {
+  res.set('Access-Control-Allow-Origin', '*'); res.set('Access-Control-Allow-Headers', 'Authorization, Content-Type');
+  if (req.method === 'OPTIONS') { res.status(204).send(''); return; }
+  try {
+    const tok = String(req.get('Authorization') || '').replace(/^Bearer\s+/i, '');
+    const key = req.get('X-Inbox-Key') || '';
+    if (!(process.env.INBOX_KEY && key === process.env.INBOX_KEY)) {
+      const u = await admin.auth().verifyIdToken(tok); const me = (await admin.firestore().doc('users/' + u.uid).get()).data() || {};
+      if (!STAFF.includes(me.role) || me.active === false) { res.status(403).json({ error: 'Only the team' }); return; }
+    }
+    const db = admin.firestore(); const out = [];
+    for (const b of BOXES) { try { out.push(await pullBox(b, db)); } catch (e) { console.error(b.key, e); out.push({ box: b.key, error: String(e.responseText || e.message || e).slice(0, 200) }); } }
+    res.json({ ok: true, boxes: out });
+  } catch (e) { res.status(401).json({ error: 'Sign in first' }); }
 });
