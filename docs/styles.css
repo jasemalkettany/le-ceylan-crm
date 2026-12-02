@@ -661,9 +661,9 @@ td.acts{text-align:right;white-space:normal;min-width:200px;max-width:330px}td.a
 .pp-tbl{min-width:640px}.pp-tbl th{font-size:12.5px;vertical-align:bottom}.pp-tbl td input{padding:6px 8px}
 .ib-n:not(:empty){font-style:normal;background:#C0392B;color:#fff;border-radius:9px;padding:0 6px;font-size:11px;margin-left:6px}
 /* ===== Design v2 (Dec 2026): CRM = Executive Navy in Le Ceylan colours, agents = TravelDoor-style ===== */
-:root{--navy:#2C5C82;--navy2:#1F4A70;--side-on:#3C79A9;--side-hov:#EEF3F8;--cta:#E0A23B;--cta-d:#C98B26}
+:root{--navy:#3C79A9;--navy2:#2C5C82;--side-on:#2C5C82;--side-hov:#EEF3F8;--cta:#E0A23B;--cta-d:#C98B26}
 body.staff,body.agent{--ink:#464948;--ink2:#5A5F5E;--mute:#6E7372;--line:#E3E8ED}
-html.cv{--navy:#3B5C31;--navy2:#2F4A27;--side-on:#4F7942;--side-hov:#EEF3EA}
+html.cv{--navy:#4F7942;--navy2:#3B5C31;--side-on:#3B5C31;--side-hov:#EEF3EA}
 body.staff,body.agent{font-family:CurSym,Inter,Poppins,ui-sans-serif,system-ui,sans-serif}
 :where(body.staff,body.agent main) :is(h1,h2,h3){font-weight:600;color:var(--ink)}
 :where(.rh-band,.phero,.b-deep,.s-hero,.s-cta,.slcta,.login-r) :is(h1,h2,h3){color:#fff}
@@ -696,7 +696,7 @@ body.staff .subbox a.on{background:var(--side-on);color:#fff}
 body.staff .sub h3{color:var(--ink);font-size:16px}
 /* --- Agent portal (TravelDoor style) --- */
 body.agent{background:#F4F6F9}
-body.agent .hdr{background:linear-gradient(90deg,#2F6797,var(--navy2));border:0;color:#fff;padding:10px clamp(16px,3vw,36px)}
+body.agent .hdr{background:#3C79A9;border:0;color:#fff;padding:10px clamp(16px,3vw,36px)}
 body.agent .hdr .lclogo{content:url("brand/lc-logo-white.png");height:46px}
 body.agent .brand-sub{border-left-color:rgba(255,255,255,.3)}
 body.agent .brand-sub b,body.agent .brand-sub span{color:#fff}
@@ -709,8 +709,8 @@ body.agent .hdr #q{background:#fff;border-color:transparent}
 body.agent .mods{background:transparent;border:0;justify-content:flex-start;gap:10px;padding:16px clamp(16px,3vw,36px) 0;max-width:1440px;margin:0 auto}
 body.agent .mods a{background:#fff;border:1px solid var(--line);border-radius:8px;color:var(--ink);text-transform:none;letter-spacing:0;font-weight:500;font-size:14px;padding:9px 16px;box-shadow:0 1px 2px rgba(0,0,0,.05)}
 body.agent .mods a:hover{border-color:#3C79A9;background:#fff;color:#3C79A9}
-body.agent .mods a.on{background:var(--navy2);border-color:var(--navy2);color:#fff}
-body.agent .rh-band{background:linear-gradient(90deg,#2F6797,var(--navy2));border-radius:12px}
+body.agent .mods a.on{background:#3C79A9;border-color:#3C79A9;color:#fff}
+body.agent .rh-band{background:#3C79A9;border-radius:12px}
 body.agent .rh-form .btn.p,body.agent .btn.a{background:var(--cta);border-color:var(--cta);color:#fff}
 body.agent .rh-form .btn.p:hover,body.agent .btn.a:hover{background:var(--cta-d)}
 body.agent .rh-stars{color:var(--cta)}
@@ -722,10 +722,13 @@ html.cv body.staff :is(.ofblk-h,.slsteps button.on em,.slstop .sln,.slpp .tot,.r
 html.cv body.staff :is(.slsteps button.on,.slhotel.on,.rup-steps .on,.rup-kind.on,.ghost2){border-color:var(--indigo)}
 html.cv body.staff .qhelp{border-color:var(--indigo);color:var(--indigo)}
 /* login pages in the new style */
-.login{font-family:CurSym,Inter,Poppins,ui-sans-serif,system-ui,sans-serif;background:linear-gradient(120deg,#2F6797 0%,#2C5C82 45%,#1F4A70 100%)}
+.login{font-family:CurSym,Inter,Poppins,ui-sans-serif,system-ui,sans-serif;background:linear-gradient(120deg,#3C79A9,#346C98)}
 .login-l{border-radius:12px;box-shadow:0 18px 50px rgba(10,25,45,.35)}
 .login-l h1{font-weight:600;color:#464948}
 .login-l .btn.p{background:#3C79A9;border-color:#3C79A9}
 .login-r h2{font-weight:600;letter-spacing:-.01em}
 .login-r h2 span{text-decoration-thickness:3px;text-decoration-color:rgba(255,255,255,.45)}
 .login-r li{border-radius:8px;background:rgba(255,255,255,.1)}
+
+body.agent .rh-band{background:#3C79A9}
+body.agent .pagehead h1,body.agent main>h1{color:#3C79A9}
