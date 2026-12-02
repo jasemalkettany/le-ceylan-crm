@@ -112,15 +112,23 @@ async function publishPortal(btn) {
   try {
     const kitT = []; for (const c of ['Sri Lanka', 'Indonesia', 'Maldives', 'Thailand', 'Malaysia', 'UAE']) { try { const ks = await getDoc(doc(db, 'settings', c === 'Sri Lanka' ? 'srilanka' : 'kit_' + c.toLowerCase().replace(/[^a-z]+/g, ''))); if (ks.exists()) kitT.push({ ...ks.data(), country: c }); } catch (e) { } }
     const { out, skipped, hotels, tours } = buildPortal(kitT); const now = new Date().toISOString();
+    const say = t => { document.querySelectorAll('[data-act="publishPortal"]').forEach(b => { b.disabled = true; b.textContent = t; }); };
+    say('Publishing… checking');
     const old = await getDocs(collection(db, 'portalHotels'));
-    let batch = writeBatch(db), n = 0; const flush = async () => { if (n) { await batch.commit(); batch = writeBatch(db); n = 0; } };
-    for (const d of old.docs) if (!out[d.id]) { batch.delete(d.ref); if (++n >= 400) await flush(); }
-    for (const [id, v] of Object.entries(out)) { batch.set(doc(db, 'portalHotels', id), { ...v, updatedAt: now }); if (++n >= 400) await flush(); }
+    // only write what changed: unchanged hotels and tours are skipped, so a publish takes seconds instead of minutes
+    const stab = v => Array.isArray(v) ? '[' + v.map(stab).join(',') + ']' : v && typeof v === 'object' ? '{' + Object.keys(v).filter(k => k !== 'updatedAt' && v[k] !== undefined).sort().map(k => JSON.stringify(k) + ':' + stab(v[k])).join(',') + '}' : JSON.stringify(v ?? null);
+    const same = (a, b) => stab(a) === stab(b);
+    const prev = {}; old.docs.forEach(d => { prev[d.id] = d.data(); });
+    const todo = Object.entries(out).filter(([id, v]) => !prev[id] || !same(JSON.parse(JSON.stringify(v)), prev[id]));
+    const dels = old.docs.filter(d => !out[d.id]); const total = todo.length + dels.length; let done = 0;
+    let batch = writeBatch(db), n = 0; const flush = async () => { if (n) { await batch.commit(); done += n; say(`Publishing… ${Math.round(done / Math.max(total, 1) * 100)}%`); batch = writeBatch(db); n = 0; } };
+    for (const d of dels) { batch.delete(d.ref); if (++n >= 200) await flush(); }
+    for (const [id, v] of todo) { batch.set(doc(db, 'portalHotels', id), { ...v, updatedAt: now }); if (++n >= 200) await flush(); }
     await flush();
     await setDoc(doc(db, 'settings', 'main'), { portal: { ...portal(), published: now } }, { merge: true });
-    toast(`Published ${hotels} hotels and ${tours} tours${skipped ? ` · ${skipped} rates skipped (missing exchange rate)` : ''}`);
+    toast(`Published ${hotels} hotels and ${tours} tours (${total} updated)${skipped ? ` · ${skipped} rates skipped (missing exchange rate)` : ''}`);
   } catch (e) { console.error(e); toast('Could not publish: ' + (e.code || e.message)); }
-  if (btn) { btn.disabled = false; btn.textContent = 'Publish hotel & tour prices'; }
+  document.querySelectorAll('[data-act="publishPortal"]').forEach(b => { b.disabled = false; b.textContent = 'Publish prices to agents'; });
 }
 
 /* ---------- Gmail: each user sends from his own mailbox ---------- */
