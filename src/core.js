@@ -59,7 +59,7 @@ export const cfg = () => S.settings || { companies: [], fx: { AED: 1, USD: 3.672
 /* every email that goes out from reservation@leceylan.ae (Le Ceylan companies) is copied to the team */
 export const TEAM_CC = ['riny@leceylan.me', 'reshelle@leceylan.ae', 'jasem@leceylan.ae', 'emile@leceylan.ae', 'saif@leceylan.ae'];
 export const withTeamCc = (cc, to) => { const list = (cfg().teamCc ? String(cfg().teamCc).split(/[,;\s]+/) : TEAM_CC).filter(Boolean); const have = String(cc || '').split(/[,;]\s*/).map(x => x.trim()).filter(Boolean); const skip = new Set([...have, ...String(to || '').split(/[,;]\s*/)].map(x => x.trim().toLowerCase())); return [...have, ...list.filter(x => !skip.has(x.toLowerCase()))].join(', '); };
-globalThis.__teamCc = (coId, cc, to) => { const c = (cfg().companies || []).find(x => x.id === coId) || {}; const from = c.emailFrom || ''; const lc = /reservation@leceylan\.(ae|me)/i.test(from) || (!/curative/i.test((c.group || '') + ' ' + (c.name || '')) && !from); return lc ? withTeamCc(cc, to) : cc; };
+globalThis.__teamCc = (coId, cc, to) => cc; const __teamCcOld = (coId, cc, to) => { const c = (cfg().companies || []).find(x => x.id === coId) || {}; const from = c.emailFrom || ''; const lc = /reservation@leceylan\.(ae|me)/i.test(from) || (!/curative/i.test((c.group || '') + ' ' + (c.name || '')) && !from); return lc ? withTeamCc(cc, to) : cc; };
 export const isStaff = () => STAFF_ROLES.includes(S.me?.role) && S.me?.active !== false;
 export const isAdmin = () => ['admin', 'manager'].includes(S.me?.role) && S.me?.active !== false;
 export const coById = id => cfg().companies.find(c => c.id === id) || { name: '', currency: 'AED' };
