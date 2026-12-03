@@ -8,7 +8,7 @@ import { redraw, reqModal } from './more.js';
 import { money, agentCur, conv, AREAS, liveOffers, liveItins } from './agentx.js';
 import { regionsOf, regionOf, isRegion, mergedRegion } from './regions.js';
 /* area filter: a plain area, or a whole region written as R:South coast */
-const cityOk = (h, c) => !c || (String(c).startsWith('R:') ? regionOf(h.city, h.destination) === c.slice(2) : h.city === c);
+const cityOk = (h, c) => !c || String(c).toLowerCase() === String(h.destination || '').toLowerCase() || (String(c).startsWith('R:') ? regionOf(h.city, h.destination) === c.slice(2) : h.city === c);
 
 const go = h => `href="#/${h}"`;
 const portal = () => cfg().portal || {};
@@ -158,7 +158,8 @@ const totalFor = (r, n, rooms) => (perNight(r.unit) && !/^Extra night/i.test(r.s
 P.hotels = { title: 'Hotels', render() {
   const s = hs(); const all = hotels();
   const dests = [...new Set(all.map(h => h.destination).filter(Boolean))].sort(); if (!s.dest && dests.length) s.dest = dests[0];
-  const cities = [...new Set(all.filter(h => h.destination === s.dest).map(h => h.city).filter(Boolean))].sort();
+  if (s.city && s.city.toLowerCase() === String(s.dest || '').toLowerCase()) s.city = '';
+  const cities = [...new Set(all.filter(h => h.destination === s.dest).map(h => h.city).filter(c => c && c.toLowerCase() !== String(s.dest || '').toLowerCase()))].sort();
   const meals = [...new Set(all.filter(h => h.destination === s.dest).flatMap(h => (h.rooms || []).map(r => r.meal || 'Room only')))].sort();
   const { res, n, rooms } = results(); const mapView = s.view === 'map';
   const sel = mapView ? (res.find(x => x.h.id === s.mapH) || res[0]) : null;
@@ -411,4 +412,3 @@ export const RH_A = {
   rhJump() { $('#rhRooms')?.scrollIntoView({ behavior: 'smooth' }); },
   rhOpenRecent(id, el) { const s = hs(); if (el.dataset.cin) { s.cin = el.dataset.cin; s.cout = el.dataset.cout; } location.hash = '#/hotel/' + id; },
 };
-globalThis.__rhDbg = { stayQuote, offersFor, results, hs: () => hs() };
