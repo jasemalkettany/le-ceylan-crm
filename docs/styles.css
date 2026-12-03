@@ -832,3 +832,4 @@ html:not(.cv) body.staff .sltour.on{border-color:#3C79A9;box-shadow:0 0 0 2px #D
 .aglogo img{max-height:38px;max-width:170px;object-fit:contain;background:#fff;border-radius:6px;padding:3px 6px}
 body.staff .aglogo{display:none}
 @media (max-width:640px){.aglogo{max-width:110px}.aglogo img{max-height:30px;max-width:100px}}
+.aglogo[hidden]{display:none}
