@@ -27,9 +27,9 @@ function attentionBox() { const t = []; const ago = d => { const s = String(d ||
   for (const m of (UI.inbox || []).filter(m => !m.read).slice(0, 8)) t.push({ c: 'em', i: '📧', l: 'Email received', d: `${m.fromName || m.from || ''} · ${m.subject || ''}`, at: m.date, st: 'New request', go: 'inbox' });
   const nw = t.filter(x => isNew(x.st)).sort((a, b) => String(b.at || '').localeCompare(String(a.at || ''))), wip = t.filter(x => !isNew(x.st)).sort((a, b) => String(b.at || '').localeCompare(String(a.at || '')));
   const row = x => `<a class="attn-row ${x.c} ${isNew(x.st) ? (String(x.at || '') > new Date(Date.now() - 864e5).toISOString() ? 'fresh' : '') : 'wip'}" href="#/${esc(x.go)}"><span class="attn-i">${x.i}</span><span class="attn-b"><b>${esc(x.l)}</b><span class="note">${esc(x.d)}</span></span><span class="attn-r">${isNew(x.st) ? '' : `<span class="attn-st">${esc(x.st)}</span>`}<span class="note">${esc(ago(x.at))}</span></span></a>`;
-  return `<div class="card attn ${nw.length ? 'has' : ''}"><h2>Needs attention <span class="sub">${nw.length} new · ${wip.length} in progress</span></h2>
-  ${nw.length ? `<div class="attn-h">New</div><div class="attn-list">${nw.slice(0, 20).map(row).join('')}</div>` : '<p class="note">Nothing new.</p>'}
-  ${wip.length ? `<div class="attn-h">In progress <span class="note">until marked Quoted, Confirmed, Approved, Declined or Rejected</span></div><div class="attn-list">${wip.slice(0, 20).map(row).join('')}</div>` : ''}</div>`; }
+  return `<div class="card attn ${nw.length ? 'has' : ''}"><h2>Needs attention <span class="sub">${nw.length} new</span></h2>
+  ${nw.length ? `<div class="attn-list">${nw.slice(0, 20).map(row).join('')}</div>` : '<p class="note">Nothing new.</p>'}
+  </div>${wip.length ? `<div class="card attn wipbox"><h2>In progress <span class="sub">${wip.length} · stays here until marked Quoted, Confirmed, Approved, Declined or Rejected</span></h2><div class="attn-list">${wip.slice(0, 20).map(row).join('')}</div></div>` : ''}`; }
 V.dashboard = { title: 'Dashboard', render() {
   const qs = S.quotes.filter(inCo), bk = S.bookings.filter(inCo);
   const t = today();
