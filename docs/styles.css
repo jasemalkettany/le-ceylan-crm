@@ -848,3 +848,13 @@ input[list],input[data-ta-list],input[data-f="country"],input[data-f="nationalit
 input.hasflag{background-position:10px center,right 11px center!important;background-size:20px 15px,12px 8px!important}
 select{appearance:none;-webkit-appearance:none;background-image:var(--chev);background-repeat:no-repeat;background-position:right 11px center;background-size:12px 8px;padding-right:32px}
 select[multiple]{background-image:none;padding-right:11px}
+/* Sri Lanka builder: places grouped by region, a round for the whole area and tick boxes for the towns */
+.slgroups{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:10px}
+.slgrp{border:1px solid var(--line,#DDE4EC);border-radius:10px;padding:10px 12px;background:#fff}.slgrp>b{display:block;font-size:13.5px;margin-bottom:6px;color:var(--ink)}
+.slgrp-row{display:flex;flex-wrap:wrap;gap:4px 14px}
+.slpick{display:inline-flex;align-items:center;gap:6px;background:none;border:0;padding:3px 0;font:inherit;font-size:13.5px;color:var(--ink);cursor:pointer}
+.slpick i{width:15px;height:15px;border:1.5px solid #A9B8C7;background:#fff;flex:none;display:inline-block;position:relative}
+.slpick.dot i{border-radius:50%}.slpick.tick i{border-radius:4px}
+.slpick.on i{background:#2F6FD6;border-color:#2F6FD6}.slpick.dot.on i{box-shadow:inset 0 0 0 3px #fff}
+.slpick.tick.on i::after{content:'';position:absolute;left:4px;top:1px;width:4px;height:8px;border:solid #fff;border-width:0 2px 2px 0;transform:rotate(45deg)}
+.slpick.dot{font-weight:600}.slpick:hover i{border-color:#2F6FD6}
