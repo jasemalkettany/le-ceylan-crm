@@ -189,9 +189,9 @@ const dAdd = (d, n) => { const t = new Date(d + 'T12:00:00Z'); t.setUTCDate(t.ge
 const covers = (r, d) => (!r.validFrom || r.validFrom <= d) && (!r.validTo || r.validTo >= d);
 const catOf = sv => String(sv || '').replace(/\s*\((q4 campaign|campaign[^)]*|low[^)]*|high[^)]*|peak[^)]*|season[^)]*|shoulder[^)]*|regular[^)]*|green[^)]*|w2\d|s2\d|winter[^)]*|summer[^)]*)\)/ig, '').trim();
 const MEALN = { RO: 'Room only', BB: 'Bed & breakfast', HB: 'Half board', FB: 'Full board', AI: 'All inclusive' };
-function suppKind(r) { if (r.kind) return r.kind; const t = r.service || '';
+function suppKind(r) { if (r.kind) return r.kind; const t = r.service || ''; const ch = /child/i.test(t) ? 'mealChild:' : 'meal:';
   if (/surcharge/i.test(t)) return 'surcharge'; if (/seaplane|speedboat|transfer/i.test(t)) return /child/i.test(t) ? 'transferChild' : 'transfer';
-  if (/half board|\bHB\b/i.test(t)) return 'meal:HB'; if (/full board|\bFB\b/i.test(t)) return 'meal:FB'; if (/all inclusive|\bAI\b/i.test(t)) return 'meal:AI';
+  if (/half board|\bHB\b/i.test(t)) return ch + 'HB'; if (/full board|\bFB\b/i.test(t)) return ch + 'FB'; if (/all inclusive|\bAI\b/i.test(t)) return ch + 'AI';
   if (/child/i.test(t) && !/adult|12\+/i.test(t)) return 'child'; if (/extra (bed|mattress|person|adult)|adult/i.test(t)) return 'adult'; return 'other'; }
 const perPkg = r => /package/i.test(r.unit || '');
 export function stayQuote(h, q) {
@@ -230,7 +230,7 @@ export function stayQuote(h, q) {
       if (!r0 && /sri lanka|indonesia|bali/i.test(h.destination || '')) { lines.push(q.cbed === 'bed' ? [`Child × ${C} with extra bed (50% of adult rate)`, room / 2 * 0.5 * C] : [`Child × ${C} sharing with parents (25% of adult rate)`, room / 2 * 0.25 * C]); }
       else if (!r0) lines.push([`Child × ${C} (rate on request)`, NaN]); else { const v = perPkg(r0) ? r0.price + (n - (g.pkgs.filter(p => p.N <= n).sort((a, b) => b.N - a.N)[0]?.N || n)) * ((pick('child', `Extra night · ${g.cat}`) || {}).price || 0) : /stay/i.test(r0.unit || '') ? r0.price : dates.reduce((s2, d) => s2 + ((pick('child', g.cat, d) || r0).price), 0); lines.push([`Child × ${C}${r0.price ? '' : ' (free)'}`, v * C]); } }
     // meal plan upgrade
-    if (q.meal && q.meal !== g.meal) { const r = pick('meal:' + q.meal, g.cat); if (r) lines.push([`${MEALN[q.meal] || q.meal} supplement × ${A + C}`, r.price * n * (A + C)]); else continue; }
+    if (q.meal && q.meal !== g.meal) { const r = pick('meal:' + q.meal, g.cat); if (r) { const rc = C ? pick('mealChild:' + q.meal, g.cat) : null; lines.push([`${MEALN[q.meal] || q.meal} supplement × ${A} adult${A > 1 ? 's' : ''}`, r.price * n * A]); if (C) lines.push([`${MEALN[q.meal] || q.meal} supplement × ${C} child${C > 1 ? 'ren' : ''}`, (rc ? rc.price : r.price) * n * C]); } else continue; }
     // resort transfers (Maldives)
     const ta = pick('transfer'), tc = pick('transferChild'); if (ta) lines.push([`${/seaplane/i.test(ta.service) ? 'Return seaplane' : 'Return speedboat'} × ${A} adult${A > 1 ? 's' : ''}`, ta.price * A]); if (tc && C) lines.push([`Transfer × ${C} child${C > 1 ? 'ren' : ''}`, tc.price * C]);
     const bad = lines.some(l => isNaN(l[1])); out.push({ ...g, meal: q.meal && pick('meal:' + q.meal, g.cat) ? q.meal : g.meal, ok: true, how, lines, total: lines.reduce((s2, l) => s2 + (isNaN(l[1]) ? 0 : l[1]), 0), bad });
