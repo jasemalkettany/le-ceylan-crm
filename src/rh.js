@@ -264,6 +264,7 @@ function stayQuote0(h, q) {
     if (q.meal && q.meal !== g.meal) { const r = pick('meal:' + q.meal, g.cat); if (r) { const rc = C ? pick('mealChild:' + q.meal, g.cat) : null; lines.push([`${MEALN[q.meal] || q.meal} supplement × ${A} adult${A > 1 ? 's' : ''}`, r.price * n * A]); if (C) lines.push([`${MEALN[q.meal] || q.meal} supplement × ${C} child${C > 1 ? 'ren' : ''}`, (rc ? rc.price : r.price) * n * C]); } else continue; }
     // resort transfers (Maldives)
     const ta = pick('transfer'), tc = pick('transferChild'); if (ta) lines.push([`${/seaplane/i.test(ta.service) ? 'Return seaplane' : 'Return speedboat'} × ${A} adult${A > 1 ? 's' : ''}`, ta.price * A]); if (tc && C) lines.push([`Transfer × ${C} child${C > 1 ? 'ren' : ''}`, tc.price * C]);
+    if (h.pkgMk && num(h.pkgMk.v)) { const pm = h.pkgMk; const add = pm.m === 'pct' ? lines.reduce((s2, l) => s2 + (isNaN(l[1]) ? 0 : l[1]), 0) * num(pm.v) / 100 : pm.m === 'pp' ? num(pm.v) * (A + C) : num(pm.v) * R; lines[0][1] += add; } // the package profit, once per stay
     const bad = lines.some(l => isNaN(l[1])); out.push({ ...g, meal: q.meal && pick('meal:' + q.meal, g.cat) ? q.meal : g.meal, ok: true, how, lines, total: lines.reduce((s2, l) => s2 + (isNaN(l[1]) ? 0 : l[1]), 0), bad });
   }
   return out.sort((a, b) => (b.ok - a.ok) || a.total - b.total);
