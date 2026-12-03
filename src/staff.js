@@ -15,7 +15,7 @@ const paxOf = r => num(r.adults) + num(r.children);
 
 /* ---------- dashboard ---------- */
 /* everything new that needs someone: requests, visa, agent changes, sign-ups, cancellations, emails */
-const DONE_RX = /^(quoted|confirmed|declined|approved|rejected|cancelled|done|closed|booked|seen)$/i;
+const DONE_RX = /^(quoted|confirmed|completed|declined|approved|rejected|cancelled|done|closed|booked|seen)$/i;
 const isNew = st => !st || st === 'New request';
 function attentionBox() { const t = []; const ago = d => { const s = String(d || ''); if (!s) return ''; const m = Math.round((Date.now() - new Date(s)) / 6e4); return m < 60 ? m + ' min ago' : m < 1440 ? Math.round(m / 60) + ' h ago' : s.slice(0, 10); };
   const open = st => !DONE_RX.test(st || '');
@@ -29,7 +29,7 @@ function attentionBox() { const t = []; const ago = d => { const s = String(d ||
   const row = x => `<a class="attn-row ${x.c} ${isNew(x.st) ? (String(x.at || '') > new Date(Date.now() - 864e5).toISOString() ? 'fresh' : '') : 'wip'}" href="#/${esc(x.go)}"><span class="attn-i">${x.i}</span><span class="attn-b"><b>${esc(x.l)}</b><span class="note">${esc(x.d)}</span></span><span class="attn-r">${isNew(x.st) ? '' : `<span class="attn-st">${esc(x.st)}</span>`}<span class="note">${esc(ago(x.at))}</span></span></a>`;
   return `<div class="card attn ${nw.length ? 'has' : ''}"><h2>Needs attention <span class="sub">${nw.length} new</span></h2>
   ${nw.length ? `<div class="attn-list">${nw.slice(0, 20).map(row).join('')}</div>` : '<p class="note">Nothing new.</p>'}
-  </div>${wip.length ? `<div class="card attn wipbox"><h2>In progress <span class="sub">${wip.length} · stays here until marked Quoted, Confirmed, Approved, Declined or Rejected</span></h2><div class="attn-list">${wip.slice(0, 20).map(row).join('')}</div></div>` : ''}`; }
+  </div>${wip.length ? `<div class="card attn wipbox"><h2>In progress <span class="sub">${wip.length} · stays here until marked Completed (or Quoted, Confirmed, Declined, Rejected)</span></h2><div class="attn-list">${wip.slice(0, 20).map(row).join('')}</div></div>` : ''}`; }
 V.dashboard = { title: 'Dashboard', render() {
   const qs = S.quotes.filter(inCo), bk = S.bookings.filter(inCo);
   const t = today();
