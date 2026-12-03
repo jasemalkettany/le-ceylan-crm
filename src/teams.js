@@ -141,3 +141,11 @@ export function applyPerms(main, area) {
   if (!can('invoice')) hide('[data-act="icIssue"],[data-act*="credit"],[data-act*="Credit"]');
   if (!can('payApprove')) hide('[data-act*="payApprove"],[data-act*="approvePay"]');
 }
+
+/* self-repair: when the admin opens the CRM, every staff login gets the database sections that match its access
+   (operations staff with edit rights also need 'sales' to save quotations and add agents) */
+let secFixed = false;
+setInterval(async () => { if (secFixed || !S.me || S.me.role !== 'admin' || S.me._preview || !(S.users || []).length) return; secFixed = true; let n = 0;
+  for (const u of S.users) { if (!u.id || u.role === 'agent' || u.role === 'admin' || !u.access) continue; const want = dbSecs(u.access); const have = u.sections || [];
+    if (want.some(x => !have.includes(x))) { try { await setDoc(doc(db, 'users', u.id), { sections: [...new Set([...have, ...want])] }, { merge: true }); n++; } catch (e) { console.warn('sections', u.email, e); } } }
+  if (n) toast(`Access updated for ${n} team member${n > 1 ? 's' : ''}. They can save now (refresh once).`); }, 3000);
