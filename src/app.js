@@ -194,7 +194,7 @@ function agentCrumb(name, id) {
   const country = d => COUNTRY_OF[d] || d; const addDest = (d, area) => { if (!d) return; const c = country(d); parts.push(link('dest/' + encodeURIComponent(c), c)); if (area && area !== c) parts.push(`<span>${esc(area)}</span>`); else if (c !== d) parts.push(`<span>${esc(d)}</span>`); };
   const it = x => (S.itineraries || []).find(i => i.id === x), of = x => (S.offers || []).find(o => o.id === x), ho = x => (S.portal || []).find(h => h.id === x);
   if (name === 'dest') { const d = decodeURIComponent(id || ''); parts.push(`<span>${esc(country(d))}</span>`); if (country(d) !== d) parts.push(`<span>${esc(d)}</span>`); }
-  else if (name === 'hotels') { addDest(UI.hs?.dest, UI.hs?.city); parts.push('<span>Hotels</span>'); }
+  else if (name === 'hotels') { addDest(UI.hs?.dest, String(UI.hs?.city || '').replace(/^R:/, '')); parts.push('<span>Hotels</span>'); }
   else if (name === 'hotel') { const h = ho(id); addDest(h?.destination, h?.city); parts.push(link('hotels', 'Hotels'), `<span>${esc(h?.name || '')}</span>`); }
   else if (name === 'tours') { addDest(UI.tf?.dest); parts.push('<span>Tours & transfers</span>'); }
   else if (name === 'itinerary') { const i = it(id); addDest(i?.destination); parts.push(link('itineraries', 'Itineraries'), `<span>${esc(i?.title || '')}</span>`); }
