@@ -46,12 +46,8 @@ export const QCHAT_A = {
 
 /* staff: a bar at the top of every page while an agent's request is waiting */
 let shown = new Set();
-export function staffBar() { let bar = document.getElementById('qmBar'); const un = unreadAgent();
-  if (!un.length) { bar?.remove(); return; }
-  if (!bar) { bar = document.createElement('div'); bar.id = 'qmBar'; document.body.appendChild(bar); }
-  const top = un.sort((a, b) => at(b).localeCompare(at(a)))[0]; const q = (S.quotes || []).find(x => x.id === top.quoteId);
-  bar.innerHTML = `<span>🔔</span><b>${esc(top.byName || agentName(top.agentId))}${top.action === 'confirm' ? ' confirmed ' : top.action === 'amend' ? ' asked for changes on ' : ' wrote on '}${esc(top.no || q?.no || 'a quotation')}</b><span class="qmtx">${esc((top.text || '').slice(0, 90))}</span>${un.length > 1 ? `<span class="note">+${un.length - 1} more</span>` : ''}<a class="btn s p" href="#/quote/${esc(top.quoteId)}">Open</a>`;
-  for (const m of un) if (!shown.has(m.id)) { shown.add(m.id); if (shown.size > un.length || document.visibilityState === 'visible') toast(`${m.byName || 'Agent'}: ${m.action === 'amend' ? 'changes requested' : m.action === 'confirm' ? 'confirmed' : 'new message'} on ${m.no || 'a quotation'}`); }
+export function staffBar() { document.getElementById('qmBar')?.remove(); // everything new is shown in the dashboard's "Needs attention" box
+  for (const m of unreadAgent()) if (!shown.has(m.id)) { shown.add(m.id); if (shown.size > 1 && document.visibilityState === 'visible') toast(`${m.byName || 'Agent'}: ${m.action === 'amend' ? 'changes requested' : m.action === 'confirm' ? 'confirmed' : 'new message'} on ${m.no || 'a quotation'}`); }
 }
 
 /* staff: new visa requests from agents pop up at the top, and one email goes to reservations (sent once, by the first team member online) */
@@ -61,8 +57,7 @@ function signupWatch() { for (const g of (S.registrations || []).filter(g => (g.
     updateDoc(doc(db, 'registrations', g.id), { notifiedAt: new Date().toISOString() }).then(() => { const text = `New agent sign-up from the website:\n\nAgency: ${g.agency || ''}\nName: ${g.name || ''}\nEmail: ${g.email || ''}\nPhone: ${g.phone || ''}\nCountry: ${g.country || ''}\nCurrency: ${g.currency || ''}\nLicence / IATA: ${g.license || ''}\n\nReview it in the CRM: https://crm.leceylan.ae/#/registrations`;
       toast('🆕 New agent sign-up: ' + (g.agency || '')); return sysSend({ to, subject: `New agent sign-up – ${g.agency || ''}`, text, html: text.replace(/\n/g, '<br>') }); }).catch(e => console.warn('signup notify', e)); } }
 export function visaWatch() { signupWatch(); const nw = (S.visaRequests || []).filter(v => (v.status || 'New request') === 'New request'); let bar = document.getElementById('vzBar');
-  if (!nw.length) { bar?.remove(); } else { if (!bar) { bar = document.createElement('div'); bar.id = 'vzBar'; document.body.appendChild(bar); } const v = nw.sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)))[0];
-    bar.innerHTML = `<span>🛂</span><b>New visa request: ${esc(v.name || '')} · ${esc(v.country || '')}</b><span class="note">${esc(v.agentName || agentName(v.agentId) || '')}${nw.length > 1 ? ` · +${nw.length - 1} more` : ''}</span><a class="btn s p" href="#/visareq">Open</a>`; }
+  bar?.remove();
   for (const v of nw) { if (v.notifiedAt || vzSent.has(v.id)) continue; vzSent.add(v.id);
     const to = (cfg().portal || {}).email || 'reservation@leceylan.me';
     updateDoc(doc(db, 'visaRequests', v.id), { notifiedAt: new Date().toISOString(), notifiedBy: S.me?.name || '' }).then(() => {
