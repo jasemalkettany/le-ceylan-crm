@@ -191,4 +191,5 @@ export function whiteLogo(src) { return new Promise(res => { try { const im = ne
   for (let k = 0; k < p.length; k += 4) { let a = p[k + 3];
     if (!clear && a > 0) { const df = Math.abs(p[k] - avg[0]) + Math.abs(p[k + 1] - avg[1]) + Math.abs(p[k + 2] - avg[2]); a = df < 70 ? 0 : df < 130 ? Math.round(a * (df - 70) / 60) : a; }
     p[k] = p[k + 1] = p[k + 2] = 255; p[k + 3] = a; }
+  let on = 0; for (let k = 3; k < p.length; k += 4) if (p[k] > 100) on++; if (on < w * h * .01) return res('');
   x.putImageData(d, 0, 0); res(c.toDataURL('image/png')); } catch (e) { res(src); } }; im.onerror = () => res(src); im.src = src; } catch (e) { res(src); } }); }

@@ -199,7 +199,7 @@ function itinDoc(r, priced, brochure, lang = 'en') {
   let h = `<div dir="${AR ? 'rtl' : 'ltr'}" style="${BODY};color:#1F2A37">`;
   // cover page: a destination photo, our logo on it, and "<Destination> Offer" in the corner
   { const ctry0 = (r.destinations || [])[0] || r.destination || ''; const cov = coverFor(r, ctry0);
-    if (COVER && !brochure && cov) { const isCv = brand(coById(r.company)).cv; const lg = AB ? (AB.logoCover || AB.logo || '') : ABS(isCv ? 'brand/cv-logo-white.png' : 'brand/lc-logo-white.png');
+    if (COVER && !brochure && cov) { const isCv = brand(coById(r.company)).cv; const lg = AB ? (AB.logoCover === 'NAME' ? '' : AB.logoCover || AB.logo || '') : ABS(isCv ? 'brand/cv-logo-white.png' : 'brand/lc-logo-white.png');
       const bg = /^https?:/.test(cov) ? `<img src="${esc(cov)}" alt="" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover">` : photoTag(cov, 'position:absolute;inset:0;width:100%;height:100%;object-fit:cover');
       h += `<div data-cover="1" dir="${AR ? 'rtl' : 'ltr'}" style="font-family:${AR ? 'Tajawal,' : ''}Poppins,Arial,sans-serif;position:relative;height:268mm;border-radius:6px;overflow:hidden;background:#0F4C5C;page-break-after:always;break-after:page;margin-bottom:12px">${bg}
         <div style="position:absolute;inset:0;background:linear-gradient(180deg,rgba(0,0,0,.6) 0%,rgba(0,0,0,.25) 18%,rgba(0,0,0,0) 32%,rgba(0,0,0,0) 60%,rgba(0,0,0,.6) 100%)"></div>

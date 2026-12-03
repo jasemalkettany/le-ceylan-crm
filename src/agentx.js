@@ -130,7 +130,7 @@ P.itinerary = { title: 'Itinerary', render(id) {
 } };
 
 /* ---------- agent branding: logo, details, own markup ---------- */
-export async function loadProfile(force) { if (UI.prof && !force) return UI.prof; const aid = S.me?.agentId; if (!aid) return {}; try { const s = await getDoc(doc(db, 'agentProfiles', aid)); UI.prof = s.exists() ? s.data() : {}; } catch (e) { UI.prof = {}; } if (UI.prof.logo) { try { const { whiteLogo, cleanLogo } = await import('./ux.js'); UI.prof._logoWhite = await whiteLogo(UI.prof.logo); UI.prof._logoClean = await cleanLogo(UI.prof.logo); } catch (e) { } } return UI.prof; }
+export async function loadProfile(force) { if (UI.prof && !force) return UI.prof; const aid = S.me?.agentId; if (!aid) return {}; try { const s = await getDoc(doc(db, 'agentProfiles', aid)); UI.prof = s.exists() ? s.data() : {}; } catch (e) { UI.prof = {}; } if (UI.prof.logo) { try { const { whiteLogo, cleanLogo } = await import('./ux.js'); UI.prof._logoWhite = (await whiteLogo(UI.prof.logo)) || 'NAME'; UI.prof._logoClean = await cleanLogo(UI.prof.logo); } catch (e) { } } return UI.prof; }
 export const prof = () => UI.prof || {};
 const accountBase = P.account.render;
 P.account = { title: 'My account', render() {
