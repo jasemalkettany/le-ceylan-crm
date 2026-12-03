@@ -38,7 +38,7 @@ function open(el) { field = el; hi = 0; if (!pop) { pop = document.createElement
   el.setAttribute('role', 'combobox'); el.setAttribute('aria-autocomplete', 'list'); el.setAttribute('aria-controls', 'cpick'); el.setAttribute('aria-expanded', 'true'); el.setAttribute('autocomplete', 'off'); pop.hidden = false; draw(); showFlag(el); }
 function close() { if (pop) pop.hidden = true; if (field) field.setAttribute('aria-expanded', 'false'); field = null; }
 function choose(name) { const el = field; if (!el) return; el.value = name; el.dispatchEvent(new Event('input', { bubbles: true })); el.dispatchEvent(new Event('change', { bubbles: true })); showFlag(el); close(); }
-function showFlag(el) { const code = countryCode(el.value); el.style.backgroundImage = code ? `url(https://flagcdn.com/w40/${code}.png)` : ''; el.classList.toggle('hasflag', !!code); }
+function showFlag(el) { const code = countryCode(el.value); el.style.backgroundImage = code ? `url(https://flagcdn.com/w40/${code}.png), var(--chev)` : ''; el.classList.toggle('hasflag', !!code); }
 /* ---------- city list follows the country; phone numbers get the dialling code and are checked per country ---------- */
 const scopeOf = el => el.closest('.card, form, .modal, .grid') || document;
 const countryNear = el => { const sc = scopeOf(el); const c = [...sc.querySelectorAll(SEL)].find(x => !/nationality/i.test(x.dataset.f || x.name || x.dataset.path || '') && countryCode(x.value)) || [...sc.querySelectorAll(SEL)].find(x => countryCode(x.value)); return c ? countryCode(c.value).toUpperCase() : ''; };
