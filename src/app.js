@@ -91,7 +91,7 @@ const ico = k => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" str
 // modules across the top; each has its own side menu (RezLive-style layout, VoyEngine features)
 const MODS_STAFF = [
   { k: 'dashboard', label: 'Dashboard', icon: 'dashboard', items: [['dashboard', 'Dashboard'], ['requests', 'Portal requests']] },
-  { k: 'sales', label: 'Sales', icon: 'quotes', items: [['agents', 'Travel Agents & Customers'], ['agentlogins', 'Agent logins'], ['requests', 'Portal requests'], ['aquotes', 'Agent quotations'], ['visareq', 'Visa requests'], ['enquiries', 'Website enquiries'], ['maillog', 'Sent emails'], ['registrations', 'Agent sign-ups']] },
+  { k: 'sales', label: 'Sales', icon: 'quotes', items: [['agents', 'Travel Agents & Customers'], ['requests', 'Portal requests'], ['aquotes', 'Agent quotations'], ['visareq', 'Visa requests'], ['enquiries', 'Website enquiries'], ['maillog', 'Sent emails'], ['registrations', 'Agent sign-ups']] },
   { k: 'operations', label: 'Operations', icon: 'bookings', items: [['quotes', 'Quotations'], ['quote/new', 'New quotation'], ['bookings', 'Bookings'], ['pastbookings', 'Past bookings'], ['arrivals', 'Arrivals & departures'], ['passengers', 'Passengers'], ['drivers', 'Chauffeurs']] },
   { k: 'rates', label: 'Rates & supply', icon: 'hotelRates', items: [['rateSheet', 'Rate sheet'], ['rateUpload', 'Upload rates'], ['slkit', 'Package builder: areas & route order'], ['hotelRates', 'Hotels & Rates'], ['hotelReport', 'Hotels report'], ['transportRates', 'Transport & Tours'], ['sldist', 'Sri Lanka distances'], ['activityRates', 'Activities'], ['guideRates', 'Guides'], ['hotels', 'Hotels'], ['suppliers', 'Suppliers'], ['dayplans', 'Day plans'], ['itineraries', 'Itineraries'], ['offers', 'Portal Offers'], ['approvals', 'Waiting approval']] },
   { k: 'finance', label: 'Finance', icon: 'finance', items: [['finance/sales', 'Sales'], ['finance/recv', 'Invoices'], ['finance/remind', 'Payment reminders'], ['pastbookings', 'Past bookings'], ['finance/customers', 'Customers'], ['finance/pay', 'Bills & expenses'], ['finance/aging', 'Reports'], ['books/home', 'Books (accounting)'], ['finance/qb', 'QuickBooks']] },
@@ -680,6 +680,8 @@ Object.assign(A, {
   async saveAccess(id) { const u = S.users.find(x => x.id === id); if (!u) return; const role = $('#roleEdit').value; const acc = readAccess($('#mbody'), role);
     if (!acc.companies.length && ![...$('#mbody').querySelectorAll('input[name=co]:checked')].length) { toast('Tick at least one company'); return; }
     if (await save('users', { ...u, role, ...acc }, { silent: true })) { closeModal(); toast('Access updated'); } },
+  agLoginNew(id) { const a = S.agents.find(x => x.id === id); if (!a) return;
+    openModal('Create portal login · ' + (a.name || ''), `<form id="newLogin" style="display:grid;gap:12px"><input type="hidden" data-f="agentId" value="${esc(a.id)}"><label>Full name<input data-f="name" required value="${esc(a.contact || a.name || '')}"></label><label>Login email<input data-f="email" type="email" required value="${esc(a.email || a.resEmail || '')}"></label><p class="note" style="margin:0">They get an email to set their own password. They can add their own staff from their portal (My account → My team).</p><div><button class="btn p" type="submit">Create login</button></div></form>`); },
   async resetPw(id) { const u = S.users.find(x => x.id === id); if (!u) return; try { await sendPasswordResetEmail(auth, u.email); toast('Password email sent to ' + u.email); } catch (e) { toast('Could not send: ' + (e.code || '')); } },
   async toggleUser(id, btn) { const u = S.users.find(x => x.id === id); if (!u) return; if (u.active !== false && !confirmBtn(btn, 'Click again to suspend')) return; await save('users', { ...u, active: u.active === false }, { silent: true }); toast(u.active === false ? 'Reactivated' : 'Suspended'); },
   addCo() { collectSettings(); S.settings.companies.push({ id: 'co' + Date.now().toString(36), name: '', currency: 'AED' }); render(); },
@@ -718,7 +720,7 @@ document.addEventListener('submit', async e => {
       const access = isAgent ? {} : readAccess(f, data.role);
       await setDoc(doc(db, 'users', uid), { email: data.email.toLowerCase(), name: data.name, role: isAgent ? 'agent' : data.role, agentId: isAgent ? data.agentId : '', ...(isAgent ? { agentAdmin: true } : {}), active: true, ...access, createdAt: new Date().toISOString(), createdBy: S.user.uid });
       await sendPasswordResetEmail(auth, data.email);
-      toast('Login created. A set-password email went to ' + data.email); f.reset();
+      toast('Login created. A set-password email went to ' + data.email); f.reset(); if (f.closest('#modal')) closeModal();
     } catch (x) { toast(x.code === 'auth/email-already-in-use' ? 'That email already has a login' : 'Could not create: ' + (x.code || x.message)); }
     btn.disabled = false; btn.textContent = 'Create login'; return;
   }
