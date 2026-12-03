@@ -67,7 +67,7 @@ P.home = { title: 'Home', render() {
   <div class="chips">${['Top deals', ...dests].map(d => `<button class="chip ${tab === d ? 'on' : ''}" data-act="dealTab" data-id="${esc(d)}">${esc(d === 'Top deals' ? d : d + ' deals')}</button>`).join('')}</div>
   <div class="tgrid">${deck.map(([o, k]) => card(o, k)).join('') || '<div class="empty">No deals right now. Build a package or search hotels below.</div>'}</div>
   <h2 style="font-size:22px;margin:28px 0 10px">Destinations</h2>
-  <div class="dgrid">${MAIN_DEST.map(d => `<div class="dcard"><b>${d}</b><div class="note">${d === 'Sri Lanka' ? 'Packages by route · build your own' : d === 'Maldives' ? 'Resorts with transfers and meal plans' : 'Hotels, tours and transfers'}</div><div class="row" style="margin-top:10px;flex-wrap:wrap;gap:6px">${d === 'Sri Lanka' ? `<a class="btn s p" ${go('slbuild')}>Build a package</a>` : `<a class="btn s p" ${go('hotels')} data-act="hsDest" data-id="${d}">Hotels</a>`}<a class="btn s" ${go('dest/' + encodeURIComponent(d))}>Deals & itineraries</a></div></div>`).join('')}</div>`;
+  <div class="dgrid">${MAIN_DEST.map(d => `<div class="dcard"><b>${d}</b><div class="note">${d === 'Sri Lanka' || d === 'Indonesia' ? 'Hotels, tours and transfers · build your own package' : d === 'Maldives' ? 'Resorts with transfers and meal plans' : 'Hotels, tours and transfers'}</div><div class="row" style="margin-top:10px;flex-wrap:wrap;gap:6px">${d === 'Sri Lanka' ? `<a class="btn s p" ${go('slbuild')}>Build a package</a>` : d === 'Indonesia' ? `<a class="btn s p" ${go('idbuild')}>Build a package</a>` : ''}<a class="btn s ${d === 'Sri Lanka' || d === 'Indonesia' ? '' : 'p'}" ${go('hotels')} data-act="hsDest" data-id="${d}">Hotels</a><a class="btn s" ${go('dest/' + encodeURIComponent(d))}>Deals & itineraries</a></div></div>`).join('')}</div>`;
 } };
 
 /* ---------- destination list ---------- */
@@ -125,7 +125,7 @@ P.itinerary = { title: 'Itinerary', render(id) {
 
 /* ---------- agent branding: logo, details, own markup ---------- */
 export async function loadProfile(force) { if (UI.prof && !force) return UI.prof; const aid = S.me?.agentId; if (!aid) return {}; try { const s = await getDoc(doc(db, 'agentProfiles', aid)); UI.prof = s.exists() ? s.data() : {}; } catch (e) { UI.prof = {}; } return UI.prof; }
-const prof = () => UI.prof || {};
+export const prof = () => UI.prof || {};
 const accountBase = P.account.render;
 P.account = { title: 'My account', render() {
   if (!UI.prof) { loadProfile().then(() => redraw()); }
@@ -139,7 +139,7 @@ P.account = { title: 'My account', render() {
 
 /* client document under the agent's logo, with the agent's own profit added */
 const CD_AR = { 'Route': 'المسار', 'Hotels': 'الفنادق', 'Rooms': 'الغرف', 'Transport': 'المواصلات', 'Tours & entrance': 'الجولات ورسوم الدخول', 'Total package price': 'السعر الإجمالي للباقة', 'Per person': 'للشخص', 'Day': 'اليوم', 'Overnight': 'المبيت', 'Your route': 'مسار الرحلة' };
-function clientDoc({ title, sub, lines = [], dayList = [], priceLines = [], notes = '', extraHtml = '', lang = 'en' }) {
+export function clientDoc({ title, sub, lines = [], dayList = [], priceLines = [], notes = '', extraHtml = '', lang = 'en' }) {
   const p = prof(), a = me(), AR = lang === 'ar', tr = k => AR && CD_AR[k] ? CD_AR[k] : k;
   const X = v => AR ? String(v ?? '').split('\n').map(l => l.split(' · ').map(x => arOf(x.trim())).join(' · ')).join('\n') : v;
   if (AR) { title = X(title); sub = X(sub); lines = lines.map(([k, v]) => [k, k === 'Hotels' ? v : X(v)]); dayList = dayList.map(d => ({ ...d, title: d.titleAr || X(d.title), description: d.descriptionAr || X(d.description), overnight: X(d.overnight), titleAr: '', descriptionAr: '' })); notes = X(notes); }
@@ -151,9 +151,9 @@ function clientDoc({ title, sub, lines = [], dayList = [], priceLines = [], note
   ${priceLines.length ? `<div style="background:#F5F9FC;border:1px solid #E1E9F1;border-radius:8px;padding:12px 14px;margin-top:10px">${priceLines.map(([k, v]) => `<div style="display:flex;justify-content:space-between"><span>${esc(tr(k))}</span><b dir="ltr">${esc(v)}</b></div>`).join('')}</div>` : ''}
   ${notes ? `<p style="color:#6C7C8E;font-size:12px;margin-top:14px;white-space:pre-line">${esc(notes)}</p>` : ''}</div>`;
 }
-function printHtml(html, title, win) { const w = win || window.open('', '_blank'); if (!w) { toast('Allow pop-ups to download the PDF'); return; } w.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>${esc(title)}</title><style>@page{margin:14mm}body{margin:0}</style></head><body>${html}<script>setTimeout(()=>print(),400)<\/script></body></html>`); w.document.close(); }
-const amk = () => UI.amk || { v: num(prof().markupPct ?? 10), t: 'pct' };
-const withMk = v => { const m = amk(); return m.t === 'amt' ? v + num(m.v) : v * (1 + num(m.v) / 100); };
+export function printHtml(html, title, win) { const w = win || window.open('', '_blank'); if (!w) { toast('Allow pop-ups to download the PDF'); return; } w.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>${esc(title)}</title><style>@page{margin:14mm}body{margin:0}</style></head><body>${html}<script>setTimeout(()=>print(),400)<\/script></body></html>`); w.document.close(); }
+export const amk = () => UI.amk || { v: num(prof().markupPct ?? 10), t: 'pct' };
+export const withMk = v => { const m = amk(); return m.t === 'amt' ? v + num(m.v) : v * (1 + num(m.v) / 100); };
 /* offer price table in the agent's currency, with or without the agent's markup */
 function offerTable(o, mk, html) {
   const t = o.table; if (!t || !(t.rows || []).length) return '';
@@ -369,8 +369,8 @@ function slPick(k) {
 /* ---------- my quotations with versions ---------- */
 P.myquotes = { title: 'My quotations', render() {
   const r = (S.agentQuotes || []).slice().sort((a, b) => (b.updatedAt || '').localeCompare(a.updatedAt || ''));
-  return `<div class="pagehead"><div><h1>My quotations</h1><p class="lead">Every package you build is saved here with its versions.</p></div><a class="btn p" ${go('slbuild')}>New Sri Lanka package</a></div>
-  <div class="card">${table(['Quote', 'Route', 'Guests', 'Total', 'Versions', 'Updated', ''], r.map(q => `<tr><td><b>${esc(q.qname || q.title)}</b><div class="note">${esc(q.no || '')}${q.fromStaff ? ' · from Le Ceylan' : ''}</div></td><td class="note">${esc(q.routeText || '')}</td><td>${num(q.pax)}</td><td class="num">${esc(money(q.total, q.currency))}</td><td>${(q.versions || []).length}</td><td class="note">${esc((q.updatedAt || '').slice(0, 10))}</td><td><button class="btn s ${q.fromStaff ? 'p' : ''}" data-act="${q.fromStaff ? 'aqView' : 'slOpen'}" data-id="${esc(q.id)}">Open</button></td></tr>`), 'No saved quotations yet.')}</div>`;
+  return `<div class="pagehead"><div><h1>My quotations</h1><p class="lead">Every package you build is saved here with its versions.</p></div><a class="btn p" ${go('build')}>Build a new package</a></div>
+  <div class="card">${table(['Quote', 'Route', 'Guests', 'Total', 'Versions', 'Updated', ''], r.map(q => `<tr><td><b>${esc(q.qname || q.title)}</b><div class="note">${esc(q.no || '')}${q.fromStaff ? ' · from Le Ceylan' : ''}</div></td><td class="note">${esc(q.routeText || '')}</td><td>${num(q.pax)}</td><td class="num">${esc(money(q.total, q.currency))}</td><td>${(q.versions || []).length}</td><td class="note">${esc((q.updatedAt || '').slice(0, 10))}</td><td><button class="btn s ${q.fromStaff ? 'p' : ''}" data-act="${q.fromStaff ? 'aqView' : q.kind === 'id' ? 'idOpen' : 'slOpen'}" data-id="${esc(q.id)}">Open</button></td></tr>`), 'No saved quotations yet.')}</div>`;
 } };
 
 /* ---------- visa ---------- */
@@ -398,7 +398,7 @@ P.help = { title: 'Help', render() {
 
 /* ---------- actions ---------- */
 const nightsFromRoute = r => r.stops.flatMap(x => Array(Math.max(1, num(x.nights))).fill(x.area));
-const req = (title, text, extra = {}) => { UI.hsReq = { title, text, ...extra }; const co = coById(me().company); const wa = String(co.whatsapp || portal().whatsapp || co.phone || '').replace(/[^\d]/g, ''); const em = portal().email || co.email || '';
+export const req = (title, text, extra = {}) => { UI.hsReq = { title, text, ...extra }; const co = coById(me().company); const wa = String(co.whatsapp || portal().whatsapp || co.phone || '').replace(/[^\d]/g, ''); const em = portal().email || co.email || '';
   openModal('Check availability', `<p class="note">Choose how to send it. We reply with availability and confirmation.</p><textarea id="hsText" style="min-height:200px">${esc(text)}</textarea><div class="row" style="margin-top:12px"><button class="btn p" data-act="hsSend" data-k="wa" ${wa ? '' : 'disabled'}>Send on WhatsApp</button><button class="btn" data-act="hsSend" data-k="mail" ${em ? '' : 'disabled'}>Send by email</button></div>`); };
 function slText(k, s, res) { return `Sri Lanka package: ${s.title}${s.qname ? ' (' + s.qname + ')' : ''}\nArrival: ${s.start || '…'} · ${s.nights.length} nights · ${res.pax} guests (${num(s.adults)} adults${num(s.children) ? ', ' + num(s.children) + ' children' : ''})\nRoute: ${res.stops.map(x => `${x.nights}N ${x.area}${x.hotel ? ' (' + x.hotel.name + ')' : ''}`).join(' → ')}\nVehicle: ${res.vehicle.name}${res.needGuide ? ` · national guide ${s.guideLang || ''}` : ''}\nTotal: ${money(res.total, res.cur)} (${money(res.perPerson, res.cur)} per person)${s.no ? '\nQuote ref: ' + s.no : ''}\n\nAgent: ${me().name || ''} · ${S.me?.name || ''}`; }
 export const AGENT_A = {

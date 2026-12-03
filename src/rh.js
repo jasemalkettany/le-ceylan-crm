@@ -92,17 +92,26 @@ function qbar(compact) {
 const MAIN_DEST = ['Sri Lanka', 'Bali', 'Maldives', 'Thailand', 'Malaysia'];
 const COUNTRIES = ['Sri Lanka', 'Indonesia', 'Maldives', 'Thailand', 'Malaysia', 'UAE'];
 const ctyOf = d => d === 'Bali' ? 'Indonesia' : d;
+export const BUILD_DEST = [['Sri Lanka', 'slbuild', 'Pick the places and nights. We order the route, choose hotels, car and guide, and write the itinerary.'], ['Indonesia', 'idbuild', 'Bali and beyond: choose your areas and nights, hotels, transfers and tours.']];
+export const BUILD_SOON = ['Thailand', 'Malaysia', 'UAE'];
+function whereList(cs) { const hl = hotels(); return [...new Set([...cs, ...cs.flatMap(c => AREAS[c] || []), ...hl.map(h => h.city).filter(c => c && c !== 'Bali')])]; }
+function whereOf(v, cs) { const q = String(v || '').trim().toLowerCase(); if (!q) return { c: cs[0], ar: '' };
+  const c = cs.find(x => x.toLowerCase() === q) || (q === 'bali' ? 'Indonesia' : ''); if (c) return { c, ar: q === 'bali' ? 'Bali' : '' };
+  for (const x of cs) { const ar = (AREAS[x] || []).find(a => a.toLowerCase() === q); if (ar) return { c: x, ar }; }
+  const h = hotels().find(y => (y.city || '').toLowerCase() === q); if (h) return { c: ctyOf(h.destination), ar: h.city };
+  const p = cs.find(x => x.toLowerCase().startsWith(q)); return { c: p || cs[0], ar: '' }; }
 function searchBand() {
-  const s = hs(), tab = UI.rhTab || 'package';
+  const s = hs(), tab = UI.rhTab || 'hotels';
   const cs = COUNTRIES.filter(d => !isCurative(me().company) || CV_DEST.includes(d)); const c = cs.includes(ctyOf(s.country || s.dest)) ? ctyOf(s.country || s.dest) : cs[0];
-  const areas = [...new Set([...(AREAS[c] || []), ...(tab === 'hotels' ? hotels().filter(h => h.destination === c || (c === 'Indonesia' && h.destination === 'Bali')).map(h => h.city).filter(Boolean) : [])])];
-  const tabs = [['package', 'Full package'], ['hotels', 'Accommodation'], ['transport', 'Transport'], ['tours', 'Tours & excursions'], ['offline', 'Offline request']];
+  const types = [['hotels', 'Accommodation'], ['package', 'Ready packages'], ['build', 'Build your package'], ['transport', 'Transfers'], ['tours', 'Tours & excursions'], ['offline', 'Offline request']];
   const dates = `<label><span>Check-in</span><input id="rb_cin" type="date" value="${esc(s.cin)}" min="${today()}"></label><label><span>Check-out</span><input id="rb_cout" type="date" value="${esc(s.cout)}" min="${today()}"></label>`;
-  const who = `<label><span>Rooms</span><input id="rb_rooms" type="number" min="1" value="${esc(s.rooms || 1)}"></label><label><span>Adults</span><input id="rb_ad" type="number" min="1" value="${esc(s.adults || s.guests || 2)}"></label><label><span>Children</span><input id="rb_ch" type="number" min="0" value="${esc(s.children || 0)}"></label>`;
-  const where = `<label><span>Country</span><select id="rb_country" data-act-change="rbCountry">${cs.map(d => `<option ${d === c ? 'selected' : ''}>${esc(d)}</option>`).join('')}</select></label><label><span>Destination</span><select id="rb_area"><option value="">All of ${esc(c)}</option>${areas.map(a => `<option ${a === s.area ? 'selected' : ''}>${esc(a)}</option>`).join('')}</select></label>`;
+  const who = `<label class="sm"><span>Adults</span><input id="rb_ad" type="number" min="1" value="${esc(s.adults || s.guests || 2)}"></label><label class="sm"><span>Children</span><input id="rb_ch" type="number" min="0" value="${esc(s.children || 0)}"></label>`;
+  const where = `<label class="q"><span>Where to?</span><input id="rb_where" list="rb_wl" value="${esc(s.area || c)}" placeholder="Type a country or area" autocomplete="off"><datalist id="rb_wl">${whereList(cs).map(o => `<option value="${esc(o)}">`).join('')}</datalist></label>`;
+  const bd = BUILD_DEST.filter(([d]) => cs.includes(d));
   const body = tab === 'hotels' ? qbar() : tab === 'offline' ? `<div class="rh-form one"><p>Groups, special requests or anything not listed: send it to our team.</p><a class="btn p" href="#/request/new">New offline request</a></div>`
+    : tab === 'build' ? `<div class="rh-form one rh-build">${bd.map(([d, r]) => `<a class="btn p" href="#/${r}" data-act="buildGo" data-id="${esc(d)}">Build a ${esc(d)} package</a>`).join('')}${BUILD_SOON.filter(d => cs.includes(d)).map(d => `<span class="btn dis" aria-disabled="true">${esc(d)} · coming soon</span>`).join('')}</div>`
     : `<div class="rh-form rh-form2">${where}${tab === 'transport' || tab === 'tours' ? `<label><span>Date</span><input id="rb_cin" type="date" value="${esc(s.cin)}" min="${today()}"></label>` : dates}${who}<button class="btn p" data-act="rhSearch">Search</button></div>`;
-  return `<div class="rh-band"><h1>${esc(portal().headline || 'Welcome')}${me().name ? ', ' + esc(me().name) : ''}</h1><p>${esc(portal().welcome || 'Search packages, hotels, transport and tours in one place.')}</p><div class="rh-tabs" role="tablist">${tabs.map(([k, l]) => `<button role="tab" aria-selected="${k === tab}" class="${k === tab ? 'on' : ''}" data-act="rhTab" data-id="${k}">${l}</button>`).join('')}</div>${body}</div>`;
+  return `<div class="rh-band"><h1>${esc(portal().headline || 'Welcome')}${me().name ? ', ' + esc(me().name) : ''}</h1><p>${esc(portal().welcome || 'Search packages, hotels, transport and tours in one place.')}</p><div class="rh-types" role="radiogroup" aria-label="What are you looking for?">${types.map(([k, l]) => `<label class="rdot"><input type="radio" name="rhType" data-act-change="rhTabR" data-id="${k}" ${k === tab ? 'checked' : ''}><span>${l}</span></label>`).join('')}</div>${body}</div>`;
 }
 
 /* full package results: packages for the chosen country and area, valid on the dates, same number of nights first */
@@ -330,6 +339,8 @@ export const RH_A = {
     reqModal(`Check availability · ${h.name} · ${o.cat}`, text, { arrival: s.cin, departure: s.cout, destination: h.destination }); },
   rcCalc() { const s = hs(); const v = k => $('#' + k)?.value ?? ''; Object.assign(s, { cin: v('rc_cin'), cout: v('rc_cout'), rooms: v('rc_rooms') || 1, adults: v('rc_ad') || 2, children: v('rc_ch') || 0, meal: v('rc_meal'), cbed: v('rc_cbed') || 'share' }); s.guests = num(s.adults) + num(s.children); if (s.cin && s.cout && s.cout <= s.cin) { toast('Check-out must be after check-in'); return; } s.rpEdit = false; redraw(); setTimeout(() => ($('#rhRooms') || $('#rcCard'))?.scrollIntoView({ block: 'start' }), 50); },
   rhTab(id) { UI.rhTab = id; redraw(); },
+  rhTabR(id) { UI.rhTab = id; redraw(); },
+  buildGo(d) { if (d === 'Sri Lanka') { UI.slCountry = d; } },
   rhPn(id) { hs().pn = id; redraw(); },
   rpEdit() { hs().rpEdit = true; redraw(); setTimeout(() => $('#rhRooms')?.scrollIntoView({ block: 'start' }), 50); },
   rpMeal(_, el) { hs().rpMeal = el.value; redraw(); },
@@ -348,8 +359,8 @@ export const RH_A = {
     else if (qv) { const part = hl.filter(h => (h.name || '').toLowerCase().includes(lq)); if (part.length) { s.dest = part[0].destination; s.city = ''; s.name = qv; } else { toast('No hotel or destination found for "' + qv + '"'); return; } }
     s.q = qv; location.hash = '#/hotels'; redraw(); },
   rbCountry(_, el) { const s = hs(); s.country = el.value; s.area = ''; redraw(); },
-  rhSearch() { const s = hs(); const v = k => $('#' + k)?.value ?? ''; const tab = UI.rhTab || 'package'; const c = v('rb_country'), ar = v('rb_area');
-    Object.assign(s, { country: c, area: ar, cin: v('rb_cin'), cout: v('rb_cout') || s.cout, rooms: v('rb_rooms') || 1, adults: v('rb_ad') || 2, children: v('rb_ch') || 0, guests: num(v('rb_ad') || 2) + num(v('rb_ch') || 0) });
+  rhSearch() { const s = hs(); const v = k => $('#' + k)?.value ?? ''; const tab = UI.rhTab || 'hotels'; const cs = COUNTRIES.filter(d => !isCurative(me().company) || CV_DEST.includes(d)); const W = whereOf(v('rb_where'), cs); const c = W.c, ar = W.ar;
+    Object.assign(s, { country: c, area: ar, cin: v('rb_cin'), cout: v('rb_cout') || s.cout, rooms: v('rb_rooms') || s.rooms || 1, adults: v('rb_ad') || 2, children: v('rb_ch') || 0, guests: num(v('rb_ad') || 2) + num(v('rb_ch') || 0) });
     if (tab !== 'transport' && tab !== 'tours' && s.cin && s.cout && s.cout <= s.cin) { toast('Check-out must be after check-in'); return; }
     if (tab === 'package') { location.hash = '#/pkgsearch'; redraw(); return; }
     if (tab === 'transport' || tab === 'tours') { UI.tf = { dest: c, kind: tab === 'transport' ? 'Transfer' : '', from: '', to: '', car: '', pax: s.guests, bags: '', name: ar, sort: 'price' }; location.hash = '#/tours'; redraw(); return; }

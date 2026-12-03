@@ -782,3 +782,28 @@ html:not(.cv) body.staff .sltour.on{border-color:#3C79A9;box-shadow:0 0 0 2px #D
 .auditlog{flex-basis:100%}.auditlog summary{cursor:pointer;color:#3C79A9}.auditlog .kvrow{font-size:12.5px}
 .vpnwall{position:fixed;inset:0;z-index:9999;background:rgba(20,33,61,.92);display:flex;align-items:center;justify-content:center;padding:20px}
 .vpnwall>div{background:#fff;border-radius:14px;padding:28px;max-width:460px;text-align:center}
+/* ---- simple search: round dots for the type, one Where box ---- */
+.rh-types{display:flex;flex-wrap:wrap;gap:6px 18px;margin:14px 0 12px}
+.rdot{display:inline-flex;align-items:center;gap:7px;cursor:pointer;font-size:14px;line-height:1.3;padding:3px 0}
+.rdot input{appearance:none;-webkit-appearance:none;width:16px;height:16px;border:2px solid #9DB3C8;border-radius:50%;margin:0;flex:none;background:#fff;display:grid;place-content:center;cursor:pointer}
+.rdot input:checked{border-color:var(--navy)}
+.rdot input:checked::after{content:"";width:8px;height:8px;border-radius:50%;background:var(--navy)}
+.rdot.sq input{border-radius:4px}
+.rdot.sq input:checked{background:var(--navy)}
+.rdot.sq input:checked::after{width:8px;height:5px;border:2px solid #fff;border-top:0;border-right:0;border-radius:0;background:none;transform:rotate(-45deg) translate(1px,-1px)}
+.rh-band .rh-types .rdot{color:#fff}
+.rh-band .rh-types .rdot input{border-color:rgba(255,255,255,.8);background:transparent}
+.rh-band .rh-types .rdot input:checked{border-color:#fff}
+.rh-band .rh-types .rdot input:checked::after{background:#fff}
+.rh-band .rh-types .rdot input:checked+span{font-weight:600}
+.rh-build{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.btn.dis{opacity:.55;cursor:default;pointer-events:none}
+.tcard.soon{opacity:.6}
+.bd-ph{display:grid;place-content:center;background:linear-gradient(135deg,var(--navy),var(--navy2));color:#fff;font-size:22px;font-weight:700;letter-spacing:.3px}
+.idtour{display:flex;align-items:center;flex-wrap:wrap;gap:8px 12px;padding:8px 0;border-bottom:1px solid var(--line,#E3E8ED)}
+.idtour:last-child{border-bottom:0}
+.idtour.on{background:#F4F8FB;margin:0 -10px;padding:8px 10px;border-radius:8px}
+.idtour label.sm{display:flex;align-items:center;gap:6px;font-size:13px}
+.idh{display:flex;gap:12px;align-items:flex-start;margin-top:10px}
+#idSaved{margin-left:8px;color:#4F7A5B}
+.tapop li{font-size:14px}

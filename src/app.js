@@ -10,6 +10,7 @@ import { P } from './portal.js';
 import { MORE_A, setRender, syncTiers, pendingCount, portalFooter } from './more.js';
 import { AGENT_A, loadProfile } from './agentx.js';
 import { RH_A } from './rh.js';
+import './idbuild.js';
 import { VISA_A } from './visa.js';
 import { BOOKS_A } from './books.js';
 import { TEAMS_A, applyPerms } from './teams.js';
@@ -110,7 +111,7 @@ const MODS_AGENT = [
   { k: 'hotels', label: 'Hotels', icon: 'hotelRates', items: [['hotels', 'Hotel search']] },
   { k: 'tours', label: 'Transfers & tours', icon: 'bookings', items: [['tours', 'Transfers & tours']] },
   { k: 'offerlist', label: 'Offers', icon: 'offers', items: [['offerlist', 'Hotel & resort offers']] },
-  { k: 'packages', label: 'Full packages', icon: 'itineraries', items: [['packages', 'Full packages'], ['slbuild', 'Build a package']] },
+  { k: 'packages', label: 'Full packages', icon: 'itineraries', items: [['packages', 'Full packages'], ['build', 'Build your package']] },
   { k: 'requests', label: 'Requests', icon: 'requests', items: [['requests', 'My requests'], ['myquotes', 'My quotations'], ['request/new', 'Request availability']] },
   { k: 'bookings', label: 'Bookings', icon: 'bookings', items: [['bookings', 'My bookings'], ['cxreqs', 'Cancellation requests']] },
   { k: 'accounts', label: 'Accounts', icon: 'finance', items: [['invoices', 'Invoices'], ['credit', 'Credit statement'], ['statement', 'Statement of account']] },
@@ -157,7 +158,7 @@ finishEmailLink().catch(() => {}).finally(() => onAuthStateChanged(auth, async u
   if (CRM_LIVE && ON_OWN && isStaff() && ON_AGENTS) { await signOut(auth); loginView('This is a Le Ceylan team login. Please use crm.leceylan.ae.'); return; }
   if (CRM_LIVE && ON_OWN && isStaff() && !ON_CRM) { location.href = CRM_URL; return; }
   if (ON_OWN && !isStaff() && (ON_CRM || (AGENTS_LIVE && !ON_AGENTS))) { await signOut(auth); location.href = AGENT_URL; return; }
-  const open = () => { shell(); startData(onData); try { wlStart(); } catch (e) { } vpnGuard(); if (isStaff()) startChat(onChat);
+  const open = () => { uiLoad(); shell(); startData(onData); try { wlStart(); } catch (e) { } vpnGuard(); if (isStaff()) startChat(onChat);
     if (!location.hash || location.hash === '#/') location.hash = isStaff() ? '#/dashboard' : '#/home'; else route(); };
   if (!S.me._preview && !(await securityGate(user, S.me, root, open))) return;
   open();
@@ -261,7 +262,14 @@ function applyTheme() { if (!isStaff()) return; coNames(); const al = S.me?.comp
   document.body.classList.toggle('cv', cv); document.documentElement.classList.toggle('cv', cv); { const fi = document.getElementById('favicon'); if (fi) fi.href = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23" + (cv ? '4F7942' : '3F7BAB') + "'/%3E%3Ctext x='16' y='22' text-anchor='middle' font-family='Georgia,serif' font-size='16' font-weight='700' font-style='italic' fill='white'%3E" + (cv ? 'CV' : 'LC') + "%3C/text%3E%3C/svg%3E"; } document.querySelectorAll('.modlogo img').forEach(img => { const w = cv ? 'brand/cv-logo-white.png' : 'brand/lc-logo-white.png'; if (img.getAttribute('src') !== w) img.setAttribute('src', w); }); document.querySelectorAll('.hdr .brand img').forEach(img => { const want = cv ? (co.logo || 'brand/cv-logo.png') : 'logo.png'; if (img.getAttribute('src') !== want) { img.setAttribute('src', want); img.alt = cv ? (co.name || 'Curative') : 'Le Ceylan Destinations'; } }); }
 // full text on hover for cells cut with …
 document.addEventListener('mouseover', e => { const td = e.target.closest?.('table.stack td'); if (td && !td.title && td.scrollWidth > td.clientWidth) td.title = td.innerText.trim(); });
-function render() {
+/* the page keeps its state when it is refreshed or reopened: search, chosen tab, the package being built */
+const UI_KEYS = ['hs', 'rhTab', 'sl', 'slStep', 'slCountry', 'idb', 'idStep', 'amk', 'amkShow', 'dealTab', 'ofPer', 'df', 'pkC', 'ofC', 'dArea', 'tf', 'idTq'];
+const uiKey = () => 'lc_ui_' + (S.user?.uid || '') + (S.me?._preview ? '_pv' : '');
+function uiLoad() { try { const o = JSON.parse(localStorage.getItem(uiKey()) || 'null'); if (o) UI_KEYS.forEach(k => { if (o[k] !== undefined && UI[k] === undefined) UI[k] = o[k]; }); } catch (e) { } }
+function uiStore() { try { const o = {}; UI_KEYS.forEach(k => { if (UI[k] !== undefined) o[k] = UI[k]; }); localStorage.setItem(uiKey(), JSON.stringify(o)); } catch (e) { } }
+addEventListener('pagehide', uiStore);
+function render() { try { renderIn(); } finally { if (S.me) setTimeout(uiStore, 0); } }
+function renderIn() {
   const m = $('#main'); if (!m) return; document.body.dataset.role = S.me?.role || ''; applyTheme(); const pf = $('#pfoot'); if (pf) pf.innerHTML = portalFooter(); const { name, id, params } = current;
   const navKey = EDIT_NAV[name] || (name === 'rate' ? UI.ratePage || 'hotelRates' : name === 'finance' ? 'finance/' + (id || 'recv') : name === 'request' && !isStaff() ? 'request/new' : name);
   drawNav(navKey);
@@ -337,8 +345,8 @@ document.addEventListener('change', e => {
   if (['supplier', 'rate'].includes(UI.edit.kind)) { const r = UI.edit.rec; if (fk === 'currency') UI.edit.curSet = true; else if ((fk === 'destination' || fk === 'type') && !UI.edit.curSet) { r.currency = destCur(r.destination, r.type); render(); return; } }
   if (el.tagName === 'SELECT' && /(^currency$|\.currency$|^markupMethod$|\.method$)/.test(fk)) render(); else refreshCalcs();
 });
-function markDirty() { if (UI.edit) UI.edit.dirty = true; const s = $('#saveState'); if (s) s.textContent = 'Unsaved changes'; if (UI.edit?.kind === 'quote') { const first = !UI.edit.unsaved; UI.edit.unsaved = true; if (first && !UI.edit.rec?.id) setTimeout(quoteAutoSave, 2500); } }
-/* quotations save themselves as a draft: straight after the first change, then every 60 seconds while there are unsaved changes */
+function markDirty() { if (UI.edit) UI.edit.dirty = true; const s = $('#saveState'); if (s) s.textContent = 'Unsaved changes'; if (UI.edit?.kind === 'quote') { UI.edit.unsaved = true; clearTimeout(UI.qAutoT); UI.qAutoT = setTimeout(quoteAutoSave, 3000); } }
+/* quotations save themselves: 3 seconds after each change (each day, hotel or excursion added), and every 60 seconds as a safety net */
 async function quoteAutoSave() { const e = UI.edit; if (!e || e.kind !== 'quote' || !e.unsaved || UI.autoSaving || !isStaff()) return; const r = e.rec; if (!r) return; UI.autoSaving = true;
   try { if (Array.isArray(r.route)) syncCost(r); if ((r.program || []).length) r.itinerary = programText(r); if (!r.no) r.no = await nextNo('pf', 'PF-', 1000); if (!r.status) r.status = 'Draft';
     const id = await save('quotes', r, { silent: true }); if (id && UI.edit === e) { if (!r.id) { r.id = id; history.replaceState(null, '', '#/quote/' + id); current = parseHash(); } e.unsaved = false; const s = $('#saveState'); if (s) s.textContent = 'Saved automatically ' + new Date().toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }); } }

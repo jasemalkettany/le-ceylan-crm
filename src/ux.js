@@ -144,3 +144,30 @@ const spOk = el => el && el.tagName === 'SELECT' && !el.multiple && !el.disabled
 addEventListener('mousedown', e => { if (sp && !e.target.closest('.spop')) spClose(); const el = e.target; if (spOk(el) && e.button === 0) { e.preventDefault(); el.focus(); spOpen(el); } }, true);
 addEventListener('keydown', e => { const el = e.target; if (!spOk(el) || sp) return; if (e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey) { e.preventDefault(); spOpen(el, e.key); } else if (e.key === 'Enter' || e.key === ' ' || (e.altKey && e.key === 'ArrowDown')) { e.preventDefault(); spOpen(el); } }, true);
 addEventListener('scroll', e => { if (sp && !e.target.closest?.('.spop')) spClose(); }, true);
+
+/* ---------- type-ahead boxes ---------- */
+// Any text box with suggestions (a datalist) shows its own list under the box: type a letter and it narrows down, words starting with it first.
+let ta = null, taEl = null, taHi = 0;
+const taClose = () => { ta?.remove(); ta = null; taEl = null; };
+function taOpts(el) { if (!el._ta) { const dl = el.list || (el.getAttribute('list') && document.getElementById(el.getAttribute('list'))); el._ta = dl ? [...dl.options].map(o => o.value).filter(Boolean) : []; if (el.getAttribute('list')) { el.dataset.taList = el.getAttribute('list'); el.removeAttribute('list'); } el.setAttribute('autocomplete', 'off'); } return el._ta; }
+function taDraw() {
+  if (!ta || !taEl) return; const q = taEl.value.trim().toLowerCase(); const all = taOpts(taEl);
+  const a = all.filter(v => !q || v.toLowerCase().startsWith(q)), b = q ? all.filter(v => !v.toLowerCase().startsWith(q) && v.toLowerCase().includes(q)) : [];
+  const list = [...new Set([...a, ...b])].slice(0, 80); taHi = Math.min(taHi, Math.max(0, list.length - 1));
+  if (!list.length || (list.length === 1 && list[0].toLowerCase() === q)) { ta.hidden = true; return; } ta.hidden = false;
+  ta.querySelector('ul').innerHTML = list.map((v, i) => `<li role="option" data-v="${esc(v)}" class="${i === taHi ? 'hi' : ''}">${esc(v)}</li>`).join('');
+  const r = taEl.getBoundingClientRect(); const w = Math.max(r.width, 240); ta.style.width = w + 'px'; ta.style.left = Math.min(r.left + scrollX, scrollX + innerWidth - w - 8) + 'px'; ta.style.top = r.bottom + scrollY + 2 + 'px';
+  ta.querySelector('li.hi')?.scrollIntoView({ block: 'nearest' });
+}
+function taPick(v) { const el = taEl; taClose(); if (!el) return; el.value = v; el.dispatchEvent(new Event('input', { bubbles: true })); el.dispatchEvent(new Event('change', { bubbles: true })); taClose(); }
+function taOpen(el) { if (taEl === el && ta) { taDraw(); return; } taClose(); taEl = el; taHi = 0; ta = document.createElement('div'); ta.className = 'spop tapop'; ta.innerHTML = '<ul role="listbox"></ul>'; document.body.appendChild(ta);
+  ta.addEventListener('mousedown', e => { const li = e.target.closest('li[data-v]'); if (li) { e.preventDefault(); taPick(li.dataset.v); } }); taDraw(); }
+const taOk = el => el && el.tagName === 'INPUT' && (el.getAttribute('list') || el.dataset.taList || el._ta) && !el.closest('.spop') && !el.matches(SEL);
+addEventListener('focusin', e => { if (taOk(e.target)) taOpen(e.target); });
+addEventListener('input', e => { if (taOk(e.target) && e.isTrusted) { taHi = 0; taOpen(e.target); } });
+addEventListener('keydown', e => { if (!ta || e.target !== taEl) return; const n = ta.querySelectorAll('li[data-v]').length;
+  if (e.key === 'ArrowDown') { taHi = Math.min(taHi + 1, n - 1); taDraw(); e.preventDefault(); } else if (e.key === 'ArrowUp') { taHi = Math.max(taHi - 1, 0); taDraw(); e.preventDefault(); }
+  else if (e.key === 'Enter' && !ta.hidden && n) { const li = ta.querySelectorAll('li[data-v]')[taHi]; if (li) { e.preventDefault(); taPick(li.dataset.v); } } else if (e.key === 'Escape' || e.key === 'Tab') taClose(); }, true);
+addEventListener('mousedown', e => { if (ta && e.target !== taEl && !e.target.closest('.tapop')) taClose(); }, true);
+addEventListener('scroll', e => { if (ta && !e.target.closest?.('.tapop')) taClose(); }, true);
+addEventListener('hashchange', taClose);
