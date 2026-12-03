@@ -245,7 +245,7 @@ export async function save(col, rec, { silent } = {}) {
   data.updatedAt = now; if (!data.createdAt) data.createdAt = now; if (!data.createdBy) data.createdBy = S.user?.uid || '';
   if (AUDIT_COLS.includes(col)) audit(col, id, data, now);
   const ref = id ? doc(db, col, id) : doc(collection(db, col));
-  try { await setDoc(ref, clone(data)); if (!silent) toast('Saved'); if (UI.edit && UI.edit.rec === rec) { UI.edit.dirty = false; UI.edit.unsaved = false; } return ref.id; }
+  try { await setDoc(ref, clone(data)); if (!silent) toast('Saved'); if (UI.edit && UI.edit.rec === rec) { UI.edit.dirty = false; UI.edit.unsaved = false; if (!rec.id) { rec.id = ref.id; rec.createdAt = data.createdAt; } } return ref.id; }
   catch (e) { console.error(e); toast('Could not save: ' + (e.code || e.message)); return null; }
 }
 // Agents never read the real booking (it holds your costs and markups).
