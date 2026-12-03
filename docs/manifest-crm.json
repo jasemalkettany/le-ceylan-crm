@@ -1,0 +1,25 @@
+{
+ "id": "/crm",
+ "name": "Le Ceylan CRM",
+ "short_name": "LC CRM",
+ "description": "Le Ceylan CRM",
+ "start_url": "./",
+ "scope": "./",
+ "display": "standalone",
+ "background_color": "#ffffff",
+ "theme_color": "#3C79A9",
+ "icons": [
+  {
+   "src": "app-crm-192.png",
+   "sizes": "192x192",
+   "type": "image/png",
+   "purpose": "any"
+  },
+  {
+   "src": "app-crm-512.png",
+   "sizes": "512x512",
+   "type": "image/png",
+   "purpose": "any"
+  }
+ ]
+}
