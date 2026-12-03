@@ -3,7 +3,7 @@
 // system reads (transport, activities, hotels, misc) are rebuilt from them by syncCost().
 import { regionOf, regionPlaces, isRegionPlace, placeName, hubOf } from './regions.js';
 import { db, doc, getDoc, setDoc, collection } from './fb.js';
-import { S, UI, esc, num, fmt, today, addDays, cfg, coById, field, table, ROOM_TYPES, nightsBetween, CURS, DEST, totals, rateTo, openModal, closeModal, toast, personFields, splitName, finalPP, SUPP_PER, suppQty, suppNet } from './core.js';
+import { S, UI, esc, num, fmt, today, addDays, cfg, coById, field, table, ROOM_TYPES, nightsBetween, CURS, DEST, totals, rateTo, openModal, closeModal, toast, personFields, splitName, finalPP, SUPP_PER, suppQty, suppNet, occPrices } from './core.js';
 import { programBuilder } from './widgets.js';
 import { buildDoc } from './docs.js';
 import { toursFor } from './daytours.js';
@@ -118,6 +118,14 @@ export function syncHotels(q) {
 export function hotelsFollow(q) { const want = stays(q).map(s => s.area + s.checkIn + s.checkOut).join(','); const have = (q.hotels || []).map(h => h.area + h.checkIn + h.checkOut).join(','); if (want !== have) { syncHotels(q); return true; } return false; }
 const routeSig = q => JSON.stringify([q.arrival, (q.route || []).map(r => [r.from, r.to, r.kind, r.trip, r.via, (r.acts || []).map(a => a.name)])]);
 /* the day-by-day follows the route too, unless someone has edited the days by hand */
+/* what the agent may see of a quotation: the itinerary and our selling prices, never our costs */
+function portalRec(q, t) { const occ = (occPrices(q, t) || []).filter(o => isFinite(o.v) && o.v > 0).map(o => ({ k: o.k, v: Math.round(o.v * 100) / 100 }));
+  return JSON.parse(JSON.stringify({ title: q.title || '', titleAr: q.titleAr || '', subtitle: q.subtitle || '', destinations: q.destinations || [], destination: q.destination || '', arrival: q.arrival || '', departure: q.departure || '', company: q.company || '', currency: q.currency || 'AED', no: q.no || '', lead: q.lead || '', adults: num(q.adults), children: num(q.children), validUntil: q.validUntil || '',
+    program: (q.program || []).map(d => ({ title: d.title || '', description: d.description || '', overnight: d.overnight || '', meals: d.meals || '', photos: (d.photos || []).slice(0, 3) })),
+    route: (q.route || []).map(r => ({ from: r.from || '', to: r.to || '', km: r.km || '', kind: r.kind || '', trip: r.trip || '' })),
+    hotelsIncluded: q.hotelsIncluded !== false, hotels: (q.hotelsIncluded === false ? [] : q.hotels || []).map(h => ({ name: h.name || '', category: h.category || (h.catSel && h.catSel !== '_other' ? h.catSel : ''), view: h.view || '', meal: h.meal || '', checkIn: h.checkIn || '', checkOut: h.checkOut || '', area: h.area || '', rooms: Object.fromEntries(['SGL', 'DBL', 'TPL'].map(k => [k, { n: num(h.rooms?.[k]?.n) }])) })),
+    inclusions: q.inclusions || '', exclusions: q.exclusions || '', inclusionsAr: q.inclusionsAr || '', exclusionsAr: q.exclusionsAr || '', terms: q.terms || '', termsAr: q.termsAr || '', misc: (q.misc || []).map(m => ({ item: m.item || '', desc: m.desc || '' })),
+    perPax: Math.round(num(t.perPax) * 100) / 100, total: Math.round(num(t.sell) * 100) / 100, occ })); }
 export function daysFollow(q) { const sig = routeSig(q); if (!(q.program || []).length) { q.program = daysFromRoute(q); q.progSig = sig; q.progAuto = JSON.stringify(q.program); return; }
   if (q.progSig === sig) return; if (q.progAuto && q.progAuto === JSON.stringify(q.program)) { q.program = daysFromRoute(q); q.progSig = sig; q.progAuto = JSON.stringify(q.program); } else q.progStale = true; }
 
@@ -365,7 +373,7 @@ export const COST_A = {
   qtDays() { const q = UI.edit.rec; q.program = daysFromRoute(q); q.progSig = routeSig(q); q.progAuto = JSON.stringify(q.program); q.progStale = false; UI.edit.dirty = true; UI.redraw(); toast('Days written from the route'); },
   async qtToPortal() { const q = UI.edit.rec; if (!q.agent) { toast('Choose the agent first'); return; } if (!q.id) { await UI.saveQuote(); if (!q.id) return; } syncCost(q); const t = totals(q);
     const d = buildDoc('itinPrice', q); const route = (q.route || []).map(r => r.to).filter((x, i, a) => x && x !== a[i - 1] && !/airport/i.test(x));
-    try { await setDoc(doc(db, 'requests', 'sq_' + q.id), { kind: 'staffQuote', title: 'Quotation ' + (q.no || ''), agentId: q.agent, fromStaff: true, quoteId: q.id, no: q.no || '', qname: `${(q.destinations || [])[0] || 'Tour'} ${nightsBetween(q.arrival, q.departure)} nights${q.lead ? ' · ' + q.lead : ''}`, routeText: route.join(' – '), pax: pax(q), total: Math.round(t.sell * 100) / 100, perPax: Math.round(t.perPax * 100) / 100, currency: q.currency || 'AED', arrival: q.arrival || '', departure: q.departure || '', html: d.html, status: 'Quoted', versions: [], updatedAt: new Date().toISOString() });
+    try { await setDoc(doc(db, 'requests', 'sq_' + q.id), { kind: 'staffQuote', title: 'Quotation ' + (q.no || ''), agentId: q.agent, fromStaff: true, quoteId: q.id, no: q.no || '', qname: `${(q.destinations || [])[0] || 'Tour'} ${nightsBetween(q.arrival, q.departure)} nights${q.lead ? ' · ' + q.lead : ''}`, routeText: route.join(' – '), pax: pax(q), total: Math.round(t.sell * 100) / 100, perPax: Math.round(t.perPax * 100) / 100, currency: q.currency || 'AED', arrival: q.arrival || '', departure: q.departure || '', html: d.html, rec: portalRec(q, t), status: 'Quoted', versions: [], updatedAt: new Date().toISOString() });
       q.status = 'Sent'; await UI.saveQuote(); toast('Shown in the agent portal'); } catch (e) { toast('Could not send: ' + (e.code || e.message)); } },
   qtBook() { const q = UI.edit.rec; if (!q.agent && !q.direct) { toast('Choose the agent or Direct client first'); return; }
     const cos = cfg().companies || []; const d = (q.destinations || []).join(' '); const sl = /sri lanka|maldives/i.test(d) || !d;

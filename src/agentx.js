@@ -447,7 +447,6 @@ export const AGENT_A = {
   amkSet() { UI.amk = { v: num($('#amkV').value), t: $('#amkT').value }; UI.amkShow = true; redraw(); toast('Markup applied. Download the PDF to send it to your client.'); },
   amkShow(_, el) { UI.amkShow = el.checked; redraw(); },
   dArea(a) { UI.dArea = a; redraw(); },
-  aqView(id) { const q = [...(S.agentQuotes || []), ...(S.requests || [])].find(x => x.id === id); if (q?.html) showDoc({ title: 'Quotation ' + (q.no || ''), html: q.html }); },
   pSearch() { const d = $('#ps_where').value; UI.df = { max: '', nights: '' }; if (kits().some(x => (x.country || 'Sri Lanka') === d)) { UI.slCountry = d; UI.sl = null; location.hash = '#/slbuild'; } else location.hash = '#/dest/' + encodeURIComponent(d); },
   slGo(d) { UI.slCountry = d; UI.sl = null; location.hash = '#/slbuild'; },
   dealTab(id) { UI.dealTab = id; redraw(); },
@@ -569,3 +568,35 @@ export const agentUnread = () => { const s = ntSeen(); return agentNotes().filte
 P.notifs = { title: 'Notifications', render() { const seen = ntSeen(); const list = agentNotes(); setTimeout(() => { try { localStorage.setItem(ntKey(), new Date().toISOString()); } catch (e) { } const b = document.getElementById('ntBadge'); if (b) b.hidden = true; }, 1500);
   return `<div class="pagehead"><div><h1>Notifications</h1><p class="lead">New quotations from Le Ceylan, answers to your requests and booking updates.</p></div></div>
   <div class="card">${list.length ? list.map(n => `<div class="ntrow ${n.t > seen ? 'new' : ''}"><span class="nti">${n.icon}</span><div class="ntb"><b>${esc(n.title)}</b>${n.text ? `<div class="note">${esc(n.text)}</div>` : ''}<div class="note">${esc(n.t.slice(0, 16).replace('T', ' '))}</div></div>${n.t > seen ? '<span class="tag acc">New</span>' : ''}${n.act.startsWith('href') ? `<a class="btn s" ${n.act}>${n.btn}</a>` : `<button class="btn s p" ${n.act}>${n.btn}</button>`}</div>`).join('') : '<p class="note">No notifications yet.</p>'}</div>`; } };
+
+/* ---------- a quotation sent by Le Ceylan: see it on screen, add your profit, download it with our logo, your logo or no logo ---------- */
+const AQV = [['lcNet', 'Le Ceylan logo · our price', 'what we charge you'], ['lcMy', 'Le Ceylan logo · your price', 'with your profit'], ['myMy', 'Your logo · your price', 'your logo and details'], ['myNP', 'Your logo · no price', 'itinerary only'], ['noMy', 'No logo · your price', 'nobody named'], ['noNP', 'No logo · no price', 'plain itinerary']];
+const aqFind = id => [...(S.requests || []), ...(S.agentQuotes || [])].find(x => x.id === id);
+function aqMk() { const p = prof(); const st = UI.aqMk || (UI.aqMk = { v: p.markupPct ?? 10, t: 'pct' }); return st; }
+function aqRec(q, mode) { const a = me(), p = prof(), rec = q.rec; const m = aqMk(), pax = Math.max(1, num(rec.adults) + num(rec.children));
+  const mine = !/Net$/.test(mode); const f = v => !mine ? v : m.t === 'pct' ? v * (1 + num(m.v) / 100) : v + num(m.v);
+  const r = { ...rec, sellTotal: 0, hotelNames: undefined, _occ: (rec.occ || []).map(o => ({ k: o.k, v: Math.ceil(f(o.v)) })), _priceFrom: Math.ceil(f(num((rec.occ || []).find(o => o.k === 'DBL')?.v) || num(rec.perPax))) };
+  if (/^my/.test(mode)) r._agentBrand = { name: p.name || a.name || '', logo: p.logo || '', phone: p.phone || a.phone || '', email: p.email || a.email || '' };
+  if (/^no/.test(mode)) r._noLogo = true; if (/NP$/.test(mode)) r._noPrice = true; r._clientTotal = mine ? (m.t === 'pct' ? num(rec.total) * (1 + num(m.v) / 100) : num(rec.total) + num(m.v) * pax) : num(rec.total);
+  return r; }
+const aqDoc = (q, mode) => buildDoc(mode === 'noNP' ? 'itinPlain' : 'itinPrice', aqRec(q, mode));
+P.aq = { title: 'Quotation', render(id) { const q = aqFind(id); if (!q) return '<div class="empty">This quotation is not available.</div>';
+  if (!q.rec) return `<div class="pagehead"><div><h1>${esc(q.qname || 'Quotation')}</h1><p class="lead">${esc(q.no || '')}</p></div><a class="btn" href="#/myquotes">My quotations</a></div><div class="card"><div style="max-width:820px;margin:auto">${q.html || ''}</div></div>`;
+  const rec = q.rec, m = aqMk(), pax = Math.max(1, num(rec.adults) + num(rec.children)), cur = rec.currency; const cl = aqRec(q, 'myMy'); const mode = UI.aqMode || 'lcNet';
+  const nights = rec.arrival && rec.departure ? Math.round((new Date(rec.departure) - new Date(rec.arrival)) / 864e5) : (rec.program || []).length - 1;
+  return `<div class="pagehead"><div><h1>${esc(q.qname || rec.title || 'Quotation')}</h1><p class="lead">${esc(rec.no || '')} · from Le Ceylan · ${esc(q.routeText || '')}</p></div><a class="btn" href="#/myquotes">My quotations</a></div>
+  <div class="aqgrid"><div class="card"><h2>Trip</h2><div class="kvrow"><span>Dates</span><b>${esc(rec.arrival || '')} → ${esc(rec.departure || '')}${nights > 0 ? ` · ${nights} nights` : ''}</b></div><div class="kvrow"><span>Guests</span><b>${num(rec.adults)} adults${num(rec.children) ? ' · ' + num(rec.children) + ' children' : ''}</b></div>
+    ${(rec.hotels || []).map(h => `<div class="kvrow"><span>${esc(h.area || '')}</span><b>${esc(h.name || 'Hotel to be confirmed')}${h.category ? ' · ' + esc(h.category) : ''}${h.meal ? ' · ' + esc(h.meal) : ''}</b></div>`).join('')}
+    <div class="kvrow"><span>Our price</span><b>${esc(fmt(rec.total, cur))} total · ${esc(fmt(rec.perPax, cur))} per person</b></div>${(rec.occ || []).length > 1 ? (rec.occ || []).map(o => `<div class="kvrow"><span class="note">${{ SGL: 'Single room', DBL: 'Double room', TPL: 'Triple room', CHD: 'Child' }[o.k] || o.k} per person</span><b class="note">${esc(fmt(o.v, cur))}</b></div>`).join('') : ''}</div>
+  <div class="card"><h2>Your profit</h2><div class="mkpair"><input type="number" step="any" value="${esc(m.v)}" data-act-change="aqMkV" aria-label="Your profit"><select data-act-change="aqMkT" aria-label="Profit type"><option value="pct" ${m.t === 'pct' ? 'selected' : ''}>%</option><option value="pp" ${m.t === 'pp' ? 'selected' : ''}>${esc(cur)} per person</option></select></div>
+    <div class="kvrow" style="margin-top:10px"><span>Price for your client</span><b>${esc(fmt(Math.ceil(cl._clientTotal), cur))} total · ${esc(fmt(Math.ceil(cl._clientTotal / pax), cur))} per person</b></div><div class="kvrow"><span>Your profit</span><b>${esc(fmt(Math.ceil(cl._clientTotal - num(rec.total)), cur))}</b></div>
+    <h3 style="margin:14px 0 6px">Download</h3><div class="aqdl">${AQV.map(([k, l, d]) => `<button class="btn ${mode === k ? 'p' : ''}" data-act="aqShow" data-id="${esc(q.id)}" data-k="${k}"><b>${l}</b><span class="note">${d}</span></button>`).join('')}</div>
+    <button class="btn p" style="margin-top:10px;width:100%" data-act="aqPdf" data-id="${esc(q.id)}">⬇ Download PDF: ${esc(AQV.find(v => v[0] === mode)[1])}</button></div></div>
+  <div class="card"><h2>Preview <span class="sub">${esc(AQV.find(v => v[0] === mode)[1])}</span></h2><div class="aqprev">${aqDoc(q, mode).html}</div></div>`; } };
+Object.assign(AGENT_A, {
+  aqView(id) { location.hash = '#/aq/' + id; },
+  aqMkV(_, el) { aqMk().v = el.value; redraw(); },
+  aqMkT(_, el) { aqMk().t = el.value; redraw(); },
+  async aqShow(id, el) { await loadProfile(); UI.aqMode = el.dataset.k; redraw(); },
+  async aqPdf(id) { await loadProfile(); const q = aqFind(id); if (!q) return; showDoc(aqDoc(q, UI.aqMode || 'lcNet')); },
+});
