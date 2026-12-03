@@ -801,3 +801,7 @@ html:not(.cv) body.staff .sltour.on{border-color:#3C79A9;box-shadow:0 0 0 2px #D
 .idh{display:flex;gap:12px;align-items:flex-start;margin-top:10px}
 #idSaved{margin-left:8px;color:#4F7A5B}
 .tapop li{font-size:14px}
+.sltrip{padding:10px 0;border-bottom:1px solid var(--line,#E3E8ED)}
+.sltrip:last-of-type{border-bottom:0}
+.sltrip select{width:auto;min-width:240px;display:inline-block}
+.sltrip .chip .link{margin-left:4px;padding:0;font-size:12px}
