@@ -1,7 +1,7 @@
 // Costing (quotation) builder: Start → Routing & activities → Hotels → Miscellaneous → Quote & book.
 // Routing, vehicle, guide and activities are kept as the team enters them; the money lines the rest of the
 // system reads (transport, activities, hotels, misc) are rebuilt from them by syncCost().
-import { regionOf } from './regions.js';
+import { regionOf, regionPlaces, isRegionPlace, placeName, hubOf } from './regions.js';
 import { db, doc, getDoc, setDoc, collection } from './fb.js';
 import { S, UI, esc, num, fmt, today, addDays, cfg, coById, field, table, ROOM_TYPES, nightsBetween, CURS, DEST, totals, rateTo, openModal, closeModal, toast, personFields, splitName, finalPP, SUPP_PER, suppQty, suppNet } from './core.js';
 import { programBuilder } from './widgets.js';
@@ -26,7 +26,7 @@ function kit() {
   if (!kitLoading) { kitLoading = true; getDoc(doc(db, 'settings', 'srilanka')).then(s => { const t = s.exists() ? s.data() : (window.LC_SLSAMPLE || {}); kitP = window.LC_parseKit ? window.LC_parseKit(t) : { km: {}, vehicles: [] }; UI.redraw?.(); }).catch(() => { kitP = window.LC_parseKit && window.LC_SLSAMPLE ? window.LC_parseKit(window.LC_SLSAMPLE) : { km: {}, vehicles: [] }; UI.redraw?.(); }); }
   return { km: {}, vehicles: [], areas: [] };
 }
-const kmOf = (a, b, dest) => { if (!a || !b) return ''; if (a === b) return ''; const key = [a, b].sort().join('|'); const g = geoCountry(dest); const v = (g ? 0 : num(kit().km?.[key])) || num(cfg().extraKm?.[key]) || (g ? num(kmApprox(a, b, g)) : 0); return v || ''; };
+const kmOf = (a, b, dest) => { a = hubOf(a); b = hubOf(b); if (!a || !b) return ''; if (a === b) return ''; const key = [a, b].sort().join('|'); const g = geoCountry(dest); const v = (g ? 0 : num(kit().km?.[key])) || num(cfg().extraKm?.[key]) || (g ? num(kmApprox(a, b, g)) : 0); return v || ''; };
 const PLACES_SL = ['Airport', 'Colombo', 'Negombo', 'Kandy', 'Dambulla', 'Sigiriya', 'Habarana', 'Polonnaruwa', 'Anuradhapura', 'Trincomalee', 'Pasikudah', 'Nuwara Eliya', 'Hatton', 'Ella', 'Kithulgala', 'Yala', 'Udawalawe', 'Tangalle', 'Mirissa', 'Weligama', 'Galle', 'Hikkaduwa', 'Bentota', 'Kalutara', 'Jaffna'];
 const places = () => [...new Set([...PLACES_SL, ...(cfg().extraPlaces || []), ...Object.keys(kit().km || {}).flatMap(x => x.split('|'))])].sort((a, b) => a === 'Airport' ? -1 : b === 'Airport' ? 1 : a.localeCompare(b));
 const VEH = () => { const k = kit().vehicles || []; const base = k.length ? k.map(v => ({ name: v.name, max: v.max, perKm: v.perKm })) : [{ name: 'Car', max: 2, perKm: 0.40 }, { name: 'KDH van', max: 9, perKm: 0.50 }, { name: 'Minibus', max: 19, perKm: 0.70 }];
@@ -136,7 +136,7 @@ function actOpts(q) {
   return [...names].filter(Boolean).sort();
 }
 function routing(q) {
-  const bali = isBali(q); const gc = geoCountry((q.destinations || [])[0]); const pl = bali ? PLACES_BALI : gc ? Object.keys(GEO_MORE[gc]) : places(); const opt = ['', ...[...new Set([...pl, ...(gc ? [] : cfg().extraPlaces || [])])], ['_new', '+ New place…']];
+  const bali = isBali(q); const gc = geoCountry((q.destinations || [])[0]); const pl = bali ? PLACES_BALI : gc ? Object.keys(GEO_MORE[gc]) : places(); const opt = ['', ...[...new Set([...pl, ...(gc ? [] : cfg().extraPlaces || [])])], ...(bali || gc ? [] : regionPlaces()), ['_new', '+ New place…']];
   if (!(q.route || []).length) return `<div class="card empty"><b>No route yet</b><br>Start with day 1. Each new day starts where the last one ended.<div style="margin-top:12px"><button class="btn p" data-act="rtAdd">+ Day 1</button></div></div>`;
   const days = q.route.map((r, i) => { const kd = dayKind(r, i); const radio = (v, l) => `<label class="rdot"><input type="radio" name="rtk${i}" data-path="route.${i}.kind" value="${v}" ${kd === v ? 'checked' : ''}><span>${l}</span></label>`;
     const via = r.via || [];
@@ -166,10 +166,10 @@ function hotels(q) {
   return nw + `<datalist id="viewDL">${VIEWS.map(v => `<option value="${v}">`).join('')}</datalist><datalist id="staffDL">${(S.users || []).map(u => u.name).filter(Boolean).map(n => `<option value="${esc(n)}">`).join('')}</datalist><datalist id="catDL">${['Standard', 'Superior', 'Deluxe', 'Super Deluxe', 'Premium', 'Executive', 'Junior Suite', 'Suite', 'Villa', 'Pool Villa'].map(v => `<option value="${v}">`).join('')}</datalist><div class="row" style="margin-bottom:8px"><p class="note" style="margin:0">One block per area, from the route. Nearby areas (Sigiriya, Dambulla, Habarana) share one block.</p><span class="sp"></span><button class="btn s" data-act="htRebuild">Rebuild from route</button></div>` + q.hotels.map((h, i) => {
     if (!h.category && h.catSel && h.catSel !== '_other') h.category = h.catSel;
     const dst = h.dest || (q.destinations || [])[0] || 'Sri Lanka'; const near = hotelsOf(h.area, dst); const rg = regionOf(h.area, dst);
-    const wide = rg && h.scope === 'region'; const more = wide ? (S.suppliers || []).filter(x => x.type === 'Hotel' && x.destination === dst && regionOf(x.city, dst) === rg && !near.includes(x)).sort((a, b) => String(a.city).localeCompare(String(b.city)) || a.name.localeCompare(b.name)) : [];
+    const wide = rg && (h.scope === 'region' || isRegionPlace(h.area)); const more = wide ? (S.suppliers || []).filter(x => x.type === 'Hotel' && x.destination === dst && regionOf(x.city, dst) === rg && !near.includes(x)).sort((a, b) => String(a.city).localeCompare(String(b.city)) || a.name.localeCompare(b.name)) : [];
     const cur = h.supplierId && !near.some(x => x.id === h.supplierId) && !more.some(x => x.id === h.supplierId) ? (S.suppliers || []).filter(x => x.id === h.supplierId) : [];
     const list = [...near.map(x => wide ? { ...x, name: `${x.name} · ${x.city}` } : x), ...more.map(x => ({ ...x, name: `${x.name} · ${x.city}` })), ...cur];
-    const scopeRow = rg ? `<div class="rt-kind" style="margin:8px 0 0"><span class="note" style="margin-right:4px">Show hotels from:</span><label class="rdot"><input type="radio" name="hsc${i}" data-path="hotels.${i}.scope" value="area" ${wide ? '' : 'checked'}><span>${esc(h.area || 'this area')} only</span></label><label class="rdot"><input type="radio" name="hsc${i}" data-path="hotels.${i}.scope" value="region" ${wide ? 'checked' : ''}><span>${esc(rg)} – all areas</span></label></div>` : ''; const cats = h.supplierId ? catsOf(h.supplierId) : [];
+    const scopeRow = rg && !isRegionPlace(h.area) ? `<div class="rt-kind" style="margin:8px 0 0"><span class="note" style="margin-right:4px">Show hotels from:</span><label class="rdot"><input type="radio" name="hsc${i}" data-path="hotels.${i}.scope" value="area" ${wide ? '' : 'checked'}><span>${esc(h.area || 'this area')} only</span></label><label class="rdot"><input type="radio" name="hsc${i}" data-path="hotels.${i}.scope" value="region" ${wide ? 'checked' : ''}><span>${esc(rg)} – all areas</span></label></div>` : ''; const cats = h.supplierId ? catsOf(h.supplierId) : [];
     const n = nightsBetween(h.checkIn, h.checkOut);
     return `<div class="card block"><div class="row"><b>${esc(h.area || 'Hotel')}</b><span class="note">${esc(nice(h.checkIn))} → ${esc(nice(h.checkOut))} · ${n} night${n === 1 ? '' : 's'}</span><span class="sp"></span><span>Net <b>${esc(fmt(hNet(h), h.currency))}</b></span></div>${scopeRow}
     <div class="grid" style="margin-top:8px"><label>Hotel${PS(`hotels.${i}.supplierId`, [['', list.length ? 'Choose a hotel…' : 'No contracted hotel here – type below'], ...list.map(s => [s.id, s.name]), ['_other', 'Other hotel (type the name)']], h.supplierId || (h.name && !h.supplierId ? '_other' : ''))}</label>
@@ -303,7 +303,7 @@ function quote(q) {
 export function daysFromRoute(q) {
   const k = kit(); const txt = a => ((k.areas || []).find(x => (x.name || '').toLowerCase() === String(a || '').toLowerCase()) || {}).dayText || '';
   const n = (q.route || []).length;
-  return (q.route || []).map((r, i) => { const acts = (r.acts || []).filter(a => a.name).map(a => a.name);
+  return (q.route || []).map((r0, i) => { const r = { ...r0, from: placeName(r0.from), to: placeName(r0.to), trip: placeName(r0.trip), via: (r0.via || []).map(placeName) }; const acts = (r.acts || []).filter(a => a.name).map(a => a.name);
     const kd = dayKind(r, i); const via = (r.via || []).filter(Boolean);
     const title = kd === 'local' ? `${r.from} – day tour` : r.trip && i > 0 && (r.from === r.to || !r.to) ? `${r.from} – day tour to ${r.trip}` : r.trip && i > 0 ? `${r.from} to ${r.to}, with a day trip to ${r.trip}` : i === 0 ? `Arrival – ${r.from === 'Airport' ? 'airport' : r.from || ''} to ${r.to || ''}`.replace(/ to $/, '') : i === n - 1 && /airport/i.test(r.to || '') ? `${r.from} to the airport – departure` : r.from === r.to || !r.to ? `${r.from} – full day` : `${r.from} to ${r.to}`;
     const ms = (q.misc || []).filter(m => m.date === addDays(q.arrival, i) && (m.desc || m.item)).map(m => (m.desc ? `${m.item && m.item !== 'Other' ? m.item + ': ' : ''}${m.desc}` : (m.item !== 'Other' ? m.item : '')).trim()).filter(Boolean);
@@ -331,7 +331,7 @@ export const COST_A = {
   rtViaDel(i, el) { const q = UI.edit.rec; const r = q.route[+i]; (r.via || []).splice(+el.dataset.k, 1); costHook(q, `route.${i}.via.0`); UI.redraw(); },
   rtDel(i) { UI.edit.rec.route.splice(+i, 1); UI.redraw(); },
   rtStay(i) { const q = UI.edit.rec; const r = q.route[+i]; r.to = r.from; costHook(q, `route.${i}.to`); UI.redraw(); },
-  rtTours(i) { const q = UI.edit.rec; const r = q.route[+i]; const here = [r.to, r.from, r.trip].filter(Boolean).map(x => x.toLowerCase());
+  rtTours(i) { const q = UI.edit.rec; const r = q.route[+i]; const here = [r.to, r.from, r.trip].filter(Boolean).map(x => hubOf(x).toLowerCase());
     const all = (q.destinations && q.destinations.length ? q.destinations : ['Sri Lanka']).flatMap(d => toursFor(d).map(t => [...t, d]));
     const list = all.sort((a, b) => (here.some(h => b[1].toLowerCase().includes(h) || h.includes(b[1].toLowerCase())) - here.some(h => a[1].toLowerCase().includes(h) || h.includes(a[1].toLowerCase()))));
     const rate = n => (S.rates || []).find(x => ['Activity', 'Entrance', 'Tour', 'Excursion'].includes(x.type) && (x.service || '').toLowerCase() === n.toLowerCase());
