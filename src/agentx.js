@@ -210,7 +210,9 @@ function slAreaGroups(areaList, chosen) { if (KC !== 'Sri Lanka') return `<div c
   for (const [full] of regionsOf('Sri Lanka')) { const nm = RG_SHORT(full); const t = towns.filter(a => regionOf(a.name) === full); const r = regs.find(a => a.name === nm); if (t.length || r) groups.push({ title: GROUP_NAME[full] || nm, r, t }); }
   const rest = towns.filter(a => !regionOf(a.name)); if (rest.length) groups.push({ title: 'Other places', t: rest });
   const box = (a, label, kind) => `<button type="button" class="slpick ${kind} ${chosen.has(a.name) ? 'on' : ''}" data-act="slArea" data-id="${esc(a.name)}" aria-pressed="${chosen.has(a.name)}"><i></i>${esc(label)}</button>`;
-  return `<div class="slgroups">${groups.map(g => `<div class="slgrp"><b>${esc(g.title)}</b><div class="slgrp-row">${g.r ? box(g.r, 'All areas', 'dot') : ''}${g.t.map(a => box(a, a.name, 'tick')).join('')}</div></div>`).join('')}</div>`; }
+  const open = UI.slGrp || (UI.slGrp = {});
+  return `<div class="slgroups">${groups.map(g => { const any = [g.r, ...g.t].some(a => a && chosen.has(a.name)); const on = any || open[g.title];
+    return `<div class="slgrp ${on ? 'open' : ''}"><button type="button" class="slpick dot slhead ${on ? 'on' : ''}" data-act="slGrp" data-id="${esc(g.title)}" aria-expanded="${!!on}"><i></i>${esc(g.title)}</button>${on ? `<div class="slgrp-row">${g.r ? box(g.r, 'All areas', 'tick') : ''}${g.t.map(a => box(a, a.name, 'tick')).join('')}</div>` : ''}</div>`; }).join('')}</div>`; }
 const kit = c => withRegions(kits().find(d => (d.country || 'Sri Lanka') === (c || KC)) || null);
 const inKC = d => { const x = String(d.destination || ''); return x === KC || (KC === 'Indonesia' && /bali|indonesia|lombok/i.test(x)); };
 const SAARC_RX = /india|pakistan|bangladesh|nepal|bhutan|maldiv|afghan|sri ?lanka/i;
@@ -466,6 +468,7 @@ export const AGENT_A = {
   slCountry(id) { UI.slCountry = id; UI.sl = null; redraw(); },
   slReset() { UI.sl = null; UI.slStep = 'plan'; redraw(); },
   slScratch() { UI.sl = { country: KC, title: 'My ' + KC + ' trip', nights: [], adults: 2, children: 0, cats: {}, hotels: {}, room: {}, acts: {}, tours: {}, start: '', end: '' }; UI.slStep = 'plan'; redraw(); },
+  slGrp(t) { const o = UI.slGrp || (UI.slGrp = {}); o[t] = !o[t]; redraw(); },
   slArea(area) { const s = slState(), k = kit(); let st = stopsOf(s.nights).map(x => ({ area: x.area, nights: x.nights })); const i = st.findIndex(x => x.area === area);
     s.atEnd = s.atEnd || {}; if (i >= 0) { st.splice(i, 1); delete s.atEnd[area]; } else { if (areaOf(k, area).flex) s.atEnd[area] = st.length > 0; st.push({ area, nights: 1 }); }
     st = orderStops(k, st, s.atEnd); s.nights = nightsOfStops(st); s.hotels = {}; s.room = {}; s.cats = {}; s.option = ''; redraw(); },

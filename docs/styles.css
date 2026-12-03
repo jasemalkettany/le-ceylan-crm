@@ -858,3 +858,5 @@ select[multiple]{background-image:none;padding-right:11px}
 .slpick.on i{background:#2F6FD6;border-color:#2F6FD6}.slpick.dot.on i{box-shadow:inset 0 0 0 3px #fff}
 .slpick.tick.on i::after{content:'';position:absolute;left:4px;top:1px;width:4px;height:8px;border:solid #fff;border-width:0 2px 2px 0;transform:rotate(45deg)}
 .slpick.dot{font-weight:600}.slpick:hover i{border-color:#2F6FD6}
+.slhead{font-weight:700!important;font-size:14px!important;width:100%;text-align:left}.slgrp .slgrp-row{margin:6px 0 0 21px}.slgrp.open{border-color:#2F6FD6}
+.slgroups{align-items:start}
