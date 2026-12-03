@@ -887,3 +887,8 @@ select{padding-right:30px!important;text-overflow:ellipsis}
 .mkpair select{width:auto!important;min-width:118px;padding-left:8px!important}
 .lines td .mkpair input{width:64px!important}
 #vzBar{position:fixed;top:62px;left:50%;transform:translateX(-50%);z-index:899;display:flex;align-items:center;gap:10px;background:#EAF2FF;border:1px solid #BFD5F5;border-left:5px solid #2F6FD6;border-radius:10px;padding:8px 12px;box-shadow:0 8px 24px rgba(0,0,0,.15);font-size:13.5px;max-width:min(860px,94vw)}
+/* dashboard: needs attention */
+.attn.has{border-left:5px solid #E8890C}.attn-list{display:grid;gap:6px}
+.attn-row{display:flex;align-items:center;gap:12px;padding:9px 12px;border-radius:10px;background:#F7F9FC;border:1px solid var(--line,#E6ECF2);color:var(--ink);text-decoration:none}
+.attn-row:hover{background:#EEF4FB}.attn-i{font-size:18px;width:26px;text-align:center}.attn-b{flex:1;min-width:0;display:flex;flex-direction:column}.attn-b .note{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.attn-row.vz{background:#EAF2FF;border-color:#BFD5F5}.attn-row.am{background:#FFF4E5;border-color:#F5C58A}.attn-row.ok{background:#EAF7EF;border-color:#9AD3AE}.attn-row.em{background:#F4F0FF;border-color:#D5C8F5}

@@ -14,6 +14,17 @@ const destOf = r => (r.destinations && r.destinations.length ? r.destinations.jo
 const paxOf = r => num(r.adults) + num(r.children);
 
 /* ---------- dashboard ---------- */
+/* everything new that needs someone: requests, visa, agent changes, sign-ups, cancellations, emails */
+function attentionBox() { const t = []; const ago = d => { const s = String(d || ''); if (!s) return ''; const m = Math.round((Date.now() - new Date(s)) / 6e4); return m < 60 ? m + ' min ago' : m < 1440 ? Math.round(m / 60) + ' h ago' : s.slice(0, 10); };
+  for (const v of (S.visaRequests || []).filter(v => (v.status || 'New request') === 'New request')) t.push({ c: 'vz', i: '🛂', l: `Visa request · ${v.country || ''}`, d: `${v.name || ''} · ${v.agentName || agentName(v.agentId) || ''}`, at: v.createdAt, go: 'visareq' });
+  for (const r of (S.requests || []).filter(r => !['qMsg', 'staffQuote'].includes(r.kind) && (r.status || 'New request') === 'New request')) t.push({ c: 'rq', i: '📨', l: r.kind === 'cancel' ? 'Cancellation request' : 'Agent request', d: `${r.title || ''} · ${agentName(r.agentId) || r.byName || ''}`, at: r.createdAt, go: r.kind === 'cancel' ? 'bookings' : 'request/' + r.id });
+  for (const m of (S.requests || []).filter(r => r.kind === 'qMsg' && r.from === 'agent' && r.status === 'New request')) t.push({ c: m.action === 'confirm' ? 'ok' : 'am', i: m.action === 'confirm' ? '✅' : '✎', l: m.action === 'confirm' ? 'Agent confirmed a quotation' : m.action === 'amend' ? 'Agent asked for changes' : 'Message from an agent', d: `${m.no || ''} · ${m.byName || agentName(m.agentId) || ''} · ${String(m.text || '').slice(0, 70)}`, at: m.createdAt, go: 'quote/' + m.quoteId });
+  for (const g of (S.registrations || []).filter(g => !g.status || g.status === 'New request' || g.status === 'Pending')) t.push({ c: 'rq', i: '🆕', l: 'New agent sign-up', d: `${g.agency || ''} · ${g.name || ''}`, at: g.createdAt, go: 'registrations' });
+  for (const b of (S.bookings || []).filter(b => b.status === 'Cancellation requested')) t.push({ c: 'am', i: '✖', l: 'Cancellation to confirm', d: `${b.no || ''} · ${b.lead || ''}`, at: b.cancel?.at, go: 'booking/' + b.id });
+  for (const q of (S.agentQuotes || []).filter(q => !q.fromStaff && String(q.createdAt || q.updatedAt || '') > new Date(Date.now() - 864e5).toISOString())) t.push({ c: 'rq', i: '🧾', l: 'Agent built a quotation', d: `${q.qname || q.title || ''} · ${agentName(q.agentId) || ''}`, at: q.updatedAt || q.createdAt, go: 'aquotes' });
+  for (const m of (UI.inbox || []).filter(m => !m.read).slice(0, 8)) t.push({ c: 'em', i: '📧', l: 'Email received', d: `${m.fromName || m.from || ''} · ${m.subject || ''}`, at: m.date, go: 'inbox' });
+  t.sort((a, b) => String(b.at || '').localeCompare(String(a.at || '')));
+  return `<div class="card attn ${t.length ? 'has' : ''}"><h2>Needs attention <span class="sub">${t.length ? t.length + ' new' : 'nothing new right now'}</span></h2>${t.length ? `<div class="attn-list">${t.slice(0, 15).map(x => `<a class="attn-row ${x.c}" href="#/${esc(x.go)}"><span class="attn-i">${x.i}</span><span class="attn-b"><b>${esc(x.l)}</b><span class="note">${esc(x.d)}</span></span><span class="note">${esc(ago(x.at))}</span><span class="btn s">Open</span></a>`).join('')}</div>` : ''}</div>`; }
 V.dashboard = { title: 'Dashboard', render() {
   const qs = S.quotes.filter(inCo), bk = S.bookings.filter(inCo);
   const t = today();
@@ -31,6 +42,7 @@ V.dashboard = { title: 'Dashboard', render() {
   const reqs = S.requests.filter(r => r.kind !== 'qMsg' && r.kind !== 'staffQuote' && (r.status || 'New request') === 'New request').length;
   return `<div class="pagehead"><div><h1>Your reservations, at a glance.</h1><p class="lead">Welcome back${name ? ', ' + esc(name) : ''}. ${live.filter(b => b.status !== 'Completed').length} live booking${live.length === 1 ? '' : 's'} and ${onTour.reduce((s, b) => s + paxOf(b), 0)} travellers to look after.</p></div><a class="btn p" ${go('quote/new')}>+ New quotation</a></div>
   ${(() => { const cx = S.bookings.filter(inCo).filter(b => b.status === 'Cancellation requested'); return cx.length && isAdmin() ? `<div class="warnline">${cx.length} cancellation request${cx.length > 1 ? 's' : ''} waiting for your confirmation: ${cx.map(b => `<a href="#/booking/${esc(b.id)}">${esc(b.no)}</a>`).join(', ')}</div>` : ''; })()}
+  ${attentionBox()}
   <div class="qstchips" style="margin-bottom:12px"><span class="note" style="align-self:center">Quotations:</span>${Q_STATES.map(x => { const n = qs.filter(q => qState(q) === x).length; return `<a class="chip ${x === 'Amendment requested' && n ? 'amendc' : x === 'Agent confirmed' && n ? 'okc' : ''}" href="#/quotes" onclick="window.LC&&(LC.UI.filter.qst=${esc(JSON.stringify(x))})">${esc(x)} <b>${n}</b></a>`; }).join('')}</div>
   <div class="strip"><a ${go('bookings')}><span>Awaiting confirmation</span><b>${awaiting.length}</b></a><a ${go('bookings')}><span>Confirmed bookings</span><b>${confirmed.length}</b></a><a ${go('bookings')} class="${onTour.length ? 'hot' : ''}"><span>Travelling now</span><b>${onTour.length}</b></a></div>
   <div class="cols"><div>

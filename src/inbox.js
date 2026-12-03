@@ -50,3 +50,7 @@ export const IB_A = {
     try { await sysSend({ co: coFor(m.box).id || '', to, cc: $('#ibCc').value.trim(), subject: $('#ibSubj').value.trim(), text, html: esc(text).replace(/\n/g, '<br>'), inReplyTo: m.messageId || '', references: [m.references, m.messageId].filter(Boolean).join(' ') }); closeModal(); toast('Sent'); }
     catch (e) { toast(e.message || 'Could not send'); btn.disabled = false; btn.textContent = 'Send'; } },
 };
+
+/* the dashboard and the pop-up use this: new emails from hotels and suppliers */
+let lastN = -1;
+export function inboxNew() { listen(); const l = (UI.inbox || []).filter(m => !m.read); if (lastN >= 0 && l.length > lastN) { const m = l[0]; toast(`📧 New email: ${m.fromName || m.from || ''} – ${m.subject || ''}`); } lastN = l.length; return l; }

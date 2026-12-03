@@ -427,8 +427,8 @@ P.visa = { title: 'Visa', render() {
   ${list.length ? `<div class="chips">${list.map(x => `<button class="chip ${x.country === v ? 'on' : ''}" data-act="visaC" data-id="${esc(x.country)}">${esc(x.country)}</button>`).join('')}</div>` : '<div class="empty">Visa services will be listed here soon.</div>'}
   ${c ? `<div class="card"><h2>${esc(c.country)} visa</h2><div>${String(c.requirements || '').split('\n').filter(Boolean).map(l => `<p dir="auto" style="margin:0 0 4px">${esc(l)}</p>`).join('')}</div>
   <div style="margin-top:8px">${visaForm(c.country)}</div><h3 class="vzh">Documents</h3>${VISA_TIPS[c.country] ? `<p class="note">${esc(VISA_TIPS[c.country])}</p><p class="note ar" dir="rtl" lang="ar">${esc(VISA_TIPS_AR[c.country] || '')}</p>` : ''}
-  <div class="grid" style="margin-top:8px">${String(c.docs || 'Passport copy, Photo').split(',').map(x => x.trim()).filter(Boolean).map((d, i) => `<label>${bl(d)}<input type="file" accept="image/*,application/pdf" class="vzFile" data-doc="${esc(d)}"></label>`).join('')}</div>
-  <div class="row" style="margin-top:12px"><button class="btn p" data-act="visaSend" data-id="${esc(c.country)}">Send visa request / إرسال طلب التأشيرة</button><span class="note">Photos and scans are compressed before upload. PDFs up to 700 KB.</span></div></div>` : ''}
+  <div class="grid" style="margin-top:8px">${String(c.docs || 'Passport copy, Photo').split(',').map(x => x.trim()).filter(Boolean).map((d, i) => `<label>${bl(d)}<input type="file" accept="image/*,application/pdf" class="vzFile" data-doc="${esc(d)}" multiple></label>`).join('')}<label>${bl('Other documents')}<input type="file" accept="image/*,application/pdf" class="vzFile" data-doc="Other documents" multiple></label></div>
+  <div class="row" style="margin-top:12px"><button class="btn p" data-act="visaSend" data-id="${esc(c.country)}">Send visa request / إرسال طلب التأشيرة</button><span class="note">You can attach several files in each box. Photos are compressed; PDFs up to 8 MB each.</span></div></div>` : ''}
   <div class="card"><h2>Sent requests</h2>${table(['Date', 'Country', 'Traveller', 'Status'], mine.map(x => `<tr><td class="note">${esc((x.createdAt || '').slice(0, 10))}</td><td>${esc(x.country)}</td><td>${esc(x.name)}</td><td>${tagFor(x.status || 'New request')}</td></tr>`), 'No visa requests yet.')}</div>`;
 } };
 
@@ -541,12 +541,13 @@ export const AGENT_A = {
     btn.disabled = true; btn.textContent = 'Uploading…';
     try {
       const ref = doc(collection(db, 'visaRequests')); const files = [];
-      for (const inp of document.querySelectorAll('.vzFile')) { const f = inp.files?.[0]; if (!f) continue; let data;
-        if (/^image\//.test(f.type)) data = await compressPhoto(f, 1600); else { if (f.size > 700000) { toast(f.name + ' is too large (max 700 KB)'); continue; } data = await new Promise(r => { const fr = new FileReader(); fr.onload = () => r(fr.result); fr.readAsDataURL(f); }); }
+      for (const inp of document.querySelectorAll('.vzFile')) for (const f of [...(inp.files || [])]) { let data;
+        if (/^image\//.test(f.type)) data = await compressPhoto(f, 1800); else { if (f.size > 8e6) { toast(f.name + ' is too large (max 8 MB)'); btn.disabled = false; btn.textContent = 'Send visa request'; return; } data = await new Promise(r => { const fr = new FileReader(); fr.onload = () => r(fr.result); fr.readAsDataURL(f); }); }
         files.push({ doc: inp.dataset.doc, name: f.name, data }); }
       await setDoc(ref, { agentId: S.me.agentId, byName: S.me.name || '', agentName: me().name || '', country, name, nationality: out.nationality, travelDate: out.arrival, form: out, status: 'New request', fileCount: files.length, createdAt: new Date().toISOString() });
-      for (let i = 0; i < files.length; i++) await setDoc(doc(db, 'visaRequests', ref.id, 'files', String(i)), { ...files[i], agentId: S.me.agentId });
-      toast('Visa request sent'); redraw();
+      const PART = 900000; for (let i = 0; i < files.length; i++) { const d = files[i].data, n = Math.ceil(d.length / PART); await setDoc(doc(db, 'visaRequests', ref.id, 'files', String(i)), { doc: files[i].doc, name: files[i].name, data: d.slice(0, PART), parts: n, agentId: S.me.agentId });
+        for (let j = 1; j < n; j++) await setDoc(doc(db, 'visaRequests', ref.id, 'files', i + '_' + j), { data: d.slice(j * PART, (j + 1) * PART), agentId: S.me.agentId }); }
+      toast(`Visa request sent with ${files.length} file${files.length === 1 ? '' : 's'}`); redraw();
     } catch (e) { toast('Could not send: ' + (e.code || e.message)); btn.disabled = false; btn.textContent = 'Send visa request'; }
   },
   helpLang(id) { UI.helpLang = id; redraw(); },
