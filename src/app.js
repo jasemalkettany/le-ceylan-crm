@@ -13,6 +13,7 @@ import { RH_A } from './rh.js';
 import { VISA_A } from './visa.js';
 import { BOOKS_A } from './books.js';
 import { TEAMS_A, applyPerms } from './teams.js';
+import { WL_A, wlStart, wlSignOut, drawBar } from './worklog.js';
 import { CO_A } from './company.js';
 import { AGT_A, agentCan, isAgencyAdmin } from './agentteam.js';
 import { securityGate, finishEmailLink, savePassword } from './security.js';
@@ -93,14 +94,13 @@ const MODS_STAFF = [
   { k: 'hr', label: 'HR', icon: 'users', items: [['myfile', 'My file'], ['employees', 'Employees'], ['leave', 'Leave'], ['attendance', 'Attendance'], ['hrCompany', 'Company'], ['hrDocs', 'Company documents'], ['hrRequests', 'Service requests'], ['expiries', 'Expiry alerts']] },
   { k: 'chat', label: 'Chat & tasks', icon: 'requests', items: [['inbox', 'Inbox'], ['chat', 'Team chat'], ['tasks', 'Tasks'], ['mysig', 'My email signature']] },
   { k: 'contracts', label: 'Contracts', icon: 'contracts', items: [['contracts', 'All contracts'], ['ctemplates', 'Contract templates']] },
-  { k: 'admin', label: 'Admin', icon: 'settings', items: [['users', 'Team & Users'], ['teams', 'Teams & permissions'], ['company', 'Company details'], ['maillog', 'Sent emails'], ['approvals', 'Approvals'], ['settings', 'Settings'], ['portalset', 'Agent portal'], ['website', 'Website'], ['contacts', 'Agent contacts'], ['campaigns', 'Email campaigns']] },
+  { k: 'admin', label: 'Admin', icon: 'settings', items: [['users', 'Team & Users'], ['teams', 'Teams & permissions'], ['worklog', 'Work log'], ['company', 'Company details'], ['maillog', 'Sent emails'], ['approvals', 'Approvals'], ['settings', 'Settings'], ['portalset', 'Agent portal'], ['website', 'Website'], ['contacts', 'Agent contacts'], ['campaigns', 'Email campaigns']] },
 ];
 /* which section's rights apply on a page: quotations follow the stronger of Sales/Operations; operations may add (not change) agents and non-hotel services */
 const LV = k => (globalThis.__lvl ? globalThis.__lvl(k) : 2);
 function permArea(navKey, name, id) {
   if (['quotes', 'quote/new'].includes(navKey) || name === 'quote') return LV('sales') > LV('operations') ? 'sales' : 'operations';
   if (name === 'agent' && LV('sales') < 2) return id === 'new' && LV('operations') >= 2 ? 'operations' : 'sales';
-  if (name === 'rate' && id === 'new' && LV('rates') < 2 && LV('operations') >= 2 && !/hotel/i.test(UI.ratePage || '')) return 'operations';
   return ROUTE_MOD(navKey).k;
 }
 const HR_ONLY = ['employees', 'employee', 'expiries', 'hrCompany', 'hrDocs', 'hrdoc', 'hrco'];
@@ -118,7 +118,7 @@ const MODS_AGENT = [
 ];
 export const SECTIONS_LIST = [['sales', 'Sales'], ['operations', 'Operations'], ['rates', 'Rates & supply'], ['finance', 'Finance'], ['admin', 'Admin']];
 const canSee = k => !isStaff() ? (k !== 'accounts' || agentCan('accounts')) && (k !== 'requests' || agentCan('book') || agentCan('quotes')) && (k !== 'bookings' || agentCan('book')) : k === 'dashboard' || (k === 'contracts' && ctAllowed().length > 0) || k === 'chat' || k === 'hr' || S.me.role === 'admin' || (S.me.access ? !!S.me.access[k] && S.me.access[k] !== 'none' : (S.me.sections || ROLE_PRESETS[S.me.role] || ['sales']).includes(k));
-const mods = () => (isStaff() ? MODS_STAFF : MODS_AGENT).filter(m => canSee(m.k)).map(m => m.k === 'hr' && !UI.canHR ? { ...m, label: 'My HR' } : m);
+const mods = () => (isStaff() ? MODS_STAFF : MODS_AGENT).filter(m => canSee(m.k)).map(m => m.k === 'hr' && !UI.canHR ? { ...m, label: 'My workspace' } : m);
 const ROUTE_MOD = (r) => { r = r || ''; if (!r) return (isStaff() ? MODS_STAFF : MODS_AGENT)[0]; const all = isStaff() ? MODS_STAFF : MODS_AGENT; return (all.find(m => m.k !== 'dashboard' && m.items.some(([h]) => h === r || h.split('/')[0] === r.split('/')[0])) || all[0]); };
 const EDIT_COL = { contract: 'contracts', employee: 'employees', hrco: 'hrRecs', hrdoc: 'hrRecs', dayplan: 'dayplans', quote: 'quotes', booking: 'bookings', agent: 'agents', supplier: 'suppliers', passenger: 'passengers', rate: 'rates', itinerary: 'itineraries', offer: 'offers', request: 'requests' };
 const EDIT_NAV = { passenger: 'passengers', contract: 'contracts', employee: 'employees', dayplan: 'dayplans', quote: 'quotes', booking: 'bookings', agent: 'agents', supplier: 'suppliers', itinerary: 'itineraries', offer: 'offers', request: 'requests' };
@@ -144,7 +144,7 @@ function loginView(msg = '') {
 initPickers();
 finishEmailLink().catch(() => {}).finally(() => onAuthStateChanged(auth, async user => {
   stopAll(); stopChat(); S.user = user; S.me = null; UI.edit = null;
-  if (user) startIdle(() => { signOut(auth); location.hash = ''; }); else stopIdle();
+  if (user) startIdle(async () => { try { await wlSignOut('timeout'); } catch (e) { } signOut(auth); location.hash = ''; }); else stopIdle();
   if (!user) { if (/^#\/(register|unsub)/.test(location.hash)) root.innerHTML = publicView(location.hash); else publicOrLogin(); return; }
   root.innerHTML = '<div class="boot">Opening the register…</div>';
   try {
@@ -156,18 +156,18 @@ finishEmailLink().catch(() => {}).finally(() => onAuthStateChanged(auth, async u
   if (CRM_LIVE && ON_OWN && isStaff() && ON_AGENTS) { await signOut(auth); loginView('This is a Le Ceylan team login. Please use crm.leceylan.ae.'); return; }
   if (CRM_LIVE && ON_OWN && isStaff() && !ON_CRM) { location.href = CRM_URL; return; }
   if (ON_OWN && !isStaff() && (ON_CRM || (AGENTS_LIVE && !ON_AGENTS))) { await signOut(auth); location.href = AGENT_URL; return; }
-  const open = () => { shell(); startData(onData); if (isStaff()) startChat(onChat);
+  const open = () => { shell(); startData(onData); try { wlStart(); } catch (e) { } if (isStaff()) startChat(onChat);
     if (!location.hash || location.hash === '#/') location.hash = isStaff() ? '#/dashboard' : '#/home'; else route(); };
   if (!S.me._preview && !(await securityGate(user, S.me, root, open))) return;
   open();
 }));
 
 /* ---------- shell and routing ---------- */
-function shell() { document.body.classList.toggle('staff', isStaff()); document.body.classList.toggle('agent', !isStaff()); document.documentElement.classList.toggle('staffx', isStaff());
+function shell() { setTimeout(() => drawBar(), 0); document.body.classList.toggle('staff', isStaff()); document.body.classList.toggle('agent', !isStaff()); document.documentElement.classList.toggle('staffx', isStaff());
   const initials = (S.me.name || S.me.email || '?').split(/\s+/).map(w => w[0]).slice(0, 2).join('').toUpperCase();
   root.innerHTML = `<header class="hdr"><button class="btn s menu-btn" data-act="menu" aria-label="Menu">☰</button><button class="btn s" data-act="goBack" aria-label="Back" title="Back" style="margin-left:4px">←</button><div class="brand"><img src="${document.documentElement.classList.contains('cv') && isStaff() ? 'brand/cv-logo.png' : 'logo.png'}" alt="Le Ceylan Destinations" class="lclogo"><div class="brand-sub"><b id="brandName">${isStaff() ? 'CRM' : 'Agents'}</b><span>${isStaff() ? '' : esc(S.myAgent?.name || '')}</span></div></div><span class="sp"></span>
     ${isStaff() && ['admin', 'manager'].includes(S.me.role) ? `<button class="btn s" data-act="previewAgent">View agent portal</button>` : ''}${isStaff() ? `<select id="coSel" aria-label="Company"></select>` : ''}<input id="q" placeholder="Search…" aria-label="Search">
-    <div class="me"><i>${esc(initials)}</i><div><b>${esc(S.me.name || S.me.email)}</b><span>${esc(isStaff() ? roleName(S.me.role) : 'Travel agent')}</span></div><button class="link" data-act="logout">Sign out</button></div></header>${S.me._preview ? `<div class="pvbar">Preview: you are seeing the agent portal as <b>${esc(S.myAgent?.name || '')}</b> sees it. Saving and sending are switched off. <button class="btn s" data-act="exitPreview">Back to the CRM</button></div>` : ''}
+    ${isStaff() ? '<span id="workbar" class="workbar"></span>' : ''}<div class="me"><i>${esc(initials)}</i><div><b>${esc(S.me.name || S.me.email)}</b><span>${esc(isStaff() ? roleName(S.me.role) : 'Travel agent')}</span></div><button class="link" data-act="logout">Sign out</button></div></header>${S.me._preview ? `<div class="pvbar">Preview: you are seeing the agent portal as <b>${esc(S.myAgent?.name || '')}</b> sees it. Saving and sending are switched off. <button class="btn s" data-act="exitPreview">Back to the CRM</button></div>` : ''}
   <nav class="mods" id="mods">${isStaff() ? `<a class="modlogo" href="#/dashboard" aria-label="Dashboard"><img src="${document.documentElement.classList.contains('cv') ? 'brand/cv-logo-white.png' : 'brand/lc-logo-white.png'}" alt=""><span>CRM</span></a>` : ''}${mods().map(m => `<a href="#/${m.k === 'hr' && !UI.canHR ? 'leave' : m.items[0][0]}" data-mod="${m.k}">${ico(m.icon)}<span>${m.label}</span>${m.k === 'dashboard' && isStaff() ? '<em class="badge" id="reqBadge" hidden></em>' : m.k === 'chat' ? '<em class="badge" id="chatBadge" hidden></em>' : ''}</a>`).join('')}</nav>
   <div class="body"><aside class="sub" id="sub"></aside><main id="main"><div class="empty">Opening the register…</div></main></div>${isStaff() ? '' : '<footer class="pfoot" id="pfoot"></footer>'}`;
   $('#q').addEventListener('input', () => { if (!UI.edit) render(); });
@@ -475,11 +475,11 @@ function readAccess(box, role) {
 
 /* ---------- actions ---------- */
 const A = MORE_A; UI.saveQuote = () => A.saveQuote(); UI.toBooking = () => A.toBooking();
-Object.assign(A, IB_A, PKG_A, PEOPLE_A, SIG_A, FU_A, ML_A, BV_A, HRPT_A, AGENTBK_A, CHAT_A, QM_A);
+Object.assign(A, WL_A, IB_A, PKG_A, PEOPLE_A, SIG_A, FU_A, ML_A, BV_A, HRPT_A, AGENTBK_A, CHAT_A, QM_A);
 for (const k of ['saveQuote', 'saveBooking', 'saveSimple']) { const f = A[k]; if (f) A[k] = async function (...a) { const e = UI.edit; const before = e?.rec ? JSON.stringify(e.rec).length : 0; const r = await f.apply(this, a); if (e && (e.rec?.id || !before)) e.dirty = false; return r; }; }
 Object.assign(A, {
   menu() { $('#sub').classList.toggle('open'); },
-  logout() { signOut(auth); location.hash = ''; },
+  async logout() { try { await wlSignOut('signout'); } catch (e) { } signOut(auth); location.hash = ''; },
   addSupContact() { const r = UI.edit.rec; r.contacts = r.contacts || []; r.contacts.push({ role: r.contacts.length ? 'Reservations' : 'Sales', name: '', email: '', phone: '', whatsapp: '' }); markDirty(); render(); },
   delSupContact(k) { const r = UI.edit.rec; (r.contacts || []).splice(+k, 1); markDirty(); render(); },
   async forgot() { const em = document.querySelector('#loginForm [name=email]').value.trim(); if (!em) { $('#loginErr').textContent = 'Type your email first.'; return; } try { await sendPasswordResetEmail(auth, em); } catch (e) { } $('#loginErr').textContent = 'If that email has a login, a reset link is on its way.'; },
