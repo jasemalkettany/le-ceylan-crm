@@ -227,7 +227,7 @@ export function autoRate(q, i) {
   const room = mine.find(r => tag(r) === 'DBL') || mine.find(r => !tag(r)) || mine[0] || null;
   if (room) { h.currency = room.currency || h.currency; if (room.meal) h.meal = room.meal; h.rooms = h.rooms || {};
     // each occupancy takes its own contract rate: single from the (SGL) line, triple from (TPL); a contract with one rate per room uses it for single and double
-    for (const k of ['SGL', 'DBL', 'TPL']) { const r = mine.find(x => tag(x) === k) || (k !== 'TPL' ? mine.find(x => !tag(x)) : null); h.rooms[k] = h.rooms[k] || {}; if (r) h.rooms[k].rate = num(r.cost); else if (k === 'SGL' && !num(h.rooms.SGL.rate)) h.rooms.SGL.rate = num(room.cost); }
+    for (const k of ['SGL', 'DBL', 'TPL']) { const r = mine.find(x => tag(x) === k) || (k !== 'TPL' ? mine.find(x => !tag(x)) : null); h.rooms[k] = h.rooms[k] || {}; if (r) h.rooms[k].rate = k === 'TPL' && num(r.cost) < num(h.rooms.DBL?.rate) / 2 ? num(h.rooms.DBL.rate) + num(r.cost) : num(r.cost); else if (k === 'SGL' && !num(h.rooms.SGL.rate)) h.rooms.SGL.rate = num(room.cost); }
     if (!OCC.some(([k]) => num(h.rooms[k]?.n))) roomSplit(q, h); }
   const eb = rs.find(r => /extra (bed|person|adult)/i.test(r.service || '')); if (eb) { h.rooms.EXB = h.rooms.EXB || {}; h.rooms.EXB.rate = num(eb.cost); }
   // Sri Lanka and Bali child policy: sharing with parents 25% of the adult rate, with extra bed 50% of the adult rate

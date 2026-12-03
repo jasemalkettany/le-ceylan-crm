@@ -104,7 +104,7 @@ service cloud.firestore {
     match /agentProfiles/{aid} { allow read: if isStaff() || (isAgent() && myAgent() == aid); allow write: if (isAgent() && myAgent() == aid) || isAdmin(); }
     match /agentQuotes/{id} {
       allow read: if isStaff() || (isAgent() && resource.data.agentId == myAgent());
-      allow create: if isAgent() && request.resource.data.agentId == myAgent();
+      allow create: if isStaff() || (isAgent() && request.resource.data.agentId == myAgent());
       allow update: if isStaff() || (isAgent() && resource.data.agentId == myAgent() && request.resource.data.agentId == myAgent());
       allow delete: if isAdmin();
     }
