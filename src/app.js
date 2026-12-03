@@ -1,4 +1,4 @@
-import { QCHAT_A, staffBar, markRead } from './qchat.js';
+import { QCHAT_A, staffBar, markRead, visaWatch } from './qchat.js';
 import { payWatch, PAY_A } from './paywatch.js';
 import { auth, db, doc, getDoc, setDoc, writeBatch, collection, onAuthStateChanged, signInWithEmailAndPassword, signOut, sendPasswordResetEmail, createLogin, sysSend } from './fb.js';
 import { IB_A } from './inbox.js';
@@ -249,7 +249,7 @@ function onData() {
   fillCo(); syncTiers(); document.body.dataset.role = S.me?.role || '';
   badges();
   const nb = $('#ntBadge'); if (nb && !isStaff()) { const n = current.name === 'notifs' ? 0 : agentUnread(); nb.hidden = !n; nb.textContent = n; }
-  if (isStaff()) staffBar();
+  if (isStaff()) { staffBar(); visaWatch(); }
   const b = $('#reqBadge'); if (b) { const n = S.requests.filter(r => r.kind !== 'qMsg' && r.kind !== 'staffQuote' && (r.status || 'New request') === 'New request').length; b.hidden = !n; b.textContent = n; }
   if (UI.edit?.waiting) { const r = S[UI.edit.col].find(x => x.id === UI.edit.waiting); if (r) { startEdit(); render(); } return; }
   if (UI.edit) return; // never re-render under someone typing

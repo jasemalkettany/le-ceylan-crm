@@ -1,8 +1,8 @@
 // Changes and messages on a quotation, between the agent and our team.
 // Each message is a small record in "requests" (kind qMsg), which both sides are already allowed to write.
 // The agent asks for changes or confirms; our team sees it everywhere (bar at the top, the quotation turns orange, the dashboard counts it) and answers.
-import { db, doc, collection, setDoc } from './fb.js';
-import { S, UI, esc, toast, save, agentName, tagFor } from './core.js';
+import { db, doc, collection, setDoc, updateDoc, sysSend } from './fb.js';
+import { S, UI, esc, toast, save, agentName, tagFor, cfg } from './core.js';
 
 export const isMsg = r => r && r.kind === 'qMsg';
 export const msgsOf = qid => (S.requests || []).filter(r => isMsg(r) && r.quoteId === qid).sort((a, b) => String(a.createdAt || '').localeCompare(String(b.createdAt || '')));
@@ -52,4 +52,17 @@ export function staffBar() { let bar = document.getElementById('qmBar'); const u
   const top = un.sort((a, b) => at(b).localeCompare(at(a)))[0]; const q = (S.quotes || []).find(x => x.id === top.quoteId);
   bar.innerHTML = `<span>🔔</span><b>${esc(top.byName || agentName(top.agentId))}${top.action === 'confirm' ? ' confirmed ' : top.action === 'amend' ? ' asked for changes on ' : ' wrote on '}${esc(top.no || q?.no || 'a quotation')}</b><span class="qmtx">${esc((top.text || '').slice(0, 90))}</span>${un.length > 1 ? `<span class="note">+${un.length - 1} more</span>` : ''}<a class="btn s p" href="#/quote/${esc(top.quoteId)}">Open</a>`;
   for (const m of un) if (!shown.has(m.id)) { shown.add(m.id); if (shown.size > un.length || document.visibilityState === 'visible') toast(`${m.byName || 'Agent'}: ${m.action === 'amend' ? 'changes requested' : m.action === 'confirm' ? 'confirmed' : 'new message'} on ${m.no || 'a quotation'}`); }
+}
+
+/* staff: new visa requests from agents pop up at the top, and one email goes to reservations (sent once, by the first team member online) */
+const vzSent = new Set();
+export function visaWatch() { const nw = (S.visaRequests || []).filter(v => (v.status || 'New request') === 'New request'); let bar = document.getElementById('vzBar');
+  if (!nw.length) { bar?.remove(); } else { if (!bar) { bar = document.createElement('div'); bar.id = 'vzBar'; document.body.appendChild(bar); } const v = nw.sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)))[0];
+    bar.innerHTML = `<span>🛂</span><b>New visa request: ${esc(v.name || '')} · ${esc(v.country || '')}</b><span class="note">${esc(v.agentName || agentName(v.agentId) || '')}${nw.length > 1 ? ` · +${nw.length - 1} more` : ''}</span><a class="btn s p" href="#/visareq">Open</a>`; }
+  for (const v of nw) { if (v.notifiedAt || vzSent.has(v.id)) continue; vzSent.add(v.id);
+    const to = (cfg().portal || {}).email || 'reservation@leceylan.me';
+    updateDoc(doc(db, 'visaRequests', v.id), { notifiedAt: new Date().toISOString(), notifiedBy: S.me?.name || '' }).then(() => {
+      const f = v.form || {}; const rows = [['Agent', v.agentName || agentName(v.agentId) || ''], ['Visa', v.country || ''], ['Traveller', v.name || ''], ['Nationality', v.nationality || ''], ['Date of birth', f.dob || ''], ['Place of birth', f.birthPlace || ''], ['Passport', f.passportNo || ''], ['Arrival', v.travelDate || ''], ['Files', String(v.fileCount || 0)]];
+      const text = 'New visa request from the agent portal:\n\n' + rows.map(r => r[0] + ': ' + r[1]).join('\n') + '\n\nOpen it in the CRM: https://crm.leceylan.ae/#/visareq';
+      return sysSend({ to, subject: `New visa request – ${v.country || ''} – ${v.name || ''} (${v.agentName || ''})`, text, html: text.replace(/\n/g, '<br>') }); }).catch(e => console.warn('visa notify', e)); }
 }
