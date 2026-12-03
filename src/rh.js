@@ -5,7 +5,7 @@ import { P } from './portal.js';
 import { withMedia } from './media.js';
 import { coordOf } from './geo.js';
 import { redraw, reqModal } from './more.js';
-import { money, agentCur, conv, AREAS, liveOffers, liveItins } from './agentx.js';
+import { money, agentCur, agentMain, conv, AREAS, liveOffers, liveItins } from './agentx.js';
 import { regionsOf, regionOf, isRegion, mergedRegion } from './regions.js';
 /* area filter: a plain area, or a whole region written as R:South coast */
 const cityOk = (h, c) => !c || String(c).toLowerCase() === String(h.destination || '').toLowerCase() || (String(c).startsWith('R:') ? regionOf(h.city, h.destination) === c.slice(2) : h.city === c);
@@ -49,7 +49,7 @@ function remember(h, s) { try { const list = [{ id: h.id, name: h.name, city: h.
 
 /* ---------- account dashboard numbers from the agent's bookings ---------- */
 function accountStats() {
-  const cur = agentCur(), t = today(), soon = addDays(t, 7);
+  const cur = agentMain(), t = today(), soon = addDays(t, 7);
   const st = { notDue: 0, due: 0, overdue: 0, arrivals: 0, dueSoon: 0, cur };
   for (const b of S.bookings || []) {
     if (/cancel/i.test(b.status || '')) continue;
@@ -76,7 +76,7 @@ function dashboard() {
 }
 
 /* agent's own markup (RezLive style): shown prices include it, so agents can show their client the selling price */
-const mk = v => { const s = hs(); const m = num(s.mkv); if (!m || !s.mkt) return v; return s.mkt === 'pct' ? v * (1 + m / 100) : v + m; };
+const mk = v => { const s = hs(); const m = num(s.mkv); if (!m || !s.mkt) return v; return s.mkt === 'pct' ? v * (1 + m / 100) : v + conv(m, agentCur(), (cfg().portal || {}).currency || 'USD'); };
 const mkNote = () => { const s = hs(); return num(s.mkv) && s.mkt ? ` · incl. your markup ${s.mkt === 'pct' ? num(s.mkv) + '%' : money(num(s.mkv), agentCur())}` : ''; };
 const NATS = ['Emirati', 'Saudi', 'Kuwaiti', 'Qatari', 'Bahraini', 'Omani', 'Jordanian', 'Lebanese', 'Egyptian', 'Iraqi', 'Indian', 'Pakistani', 'Other GCC resident', 'Other'];
 const PREFS = [['sea', 'Sea / ocean view', /sea|ocean|beach/i], ['villa', 'Villa', /villa/i], ['pool', 'Private pool', /pool/i], ['suite', 'Suite', /suite/i], ['water', 'Overwater / water villa', /water|lagoon/i], ['family', 'Family room', /family|connecting|two.?bed/i]];

@@ -20,7 +20,10 @@ const portal = () => cfg().portal || {};
 const me = () => S.myAgent || {};
 
 /* ---------- money in the agent's own currency ---------- */
-export const agentCur = () => me().currency || portal().currency || 'USD';
+export const agentMain = () => me().currency || portal().currency || 'USD';
+/* the agent can look at every price in another currency; their own profit stays in their main currency and is converted */
+export const VIEW_CURS = ['USD', 'AED', 'EUR', 'GBP', 'SAR', 'KWD', 'QAR', 'OMR', 'BHD', 'JOD', 'EGP', 'INR', 'LKR', 'IDR', 'MVR', 'THB', 'MYR'];
+export const agentCur = () => { let v = UI.vcur; if (v === undefined) { try { v = UI.vcur = localStorage.getItem('lc_vcur') || ''; } catch (e) { v = ''; } } const fx = cfg().fx || {}; const m = agentMain(); return v && v !== m && num(fx[v]) && num(fx[m]) ? v : m; };
 export function conv(v, from, to = agentCur()) {
   if (!from || from === to) return num(v);
   const fx = cfg().fx || {}; const a = num(fx[from]), b = num(fx[to]);
@@ -160,7 +163,7 @@ export function clientDoc({ title, sub, lines = [], dayList = [], priceLines = [
 export function printHtml(html, title, win) { if (win) try { win.close(); } catch (e) { } return pdfShow(html, title); }
 function printHtmlOld(html, title, win) { const w = win || window.open('', '_blank'); if (!w) { toast('Allow pop-ups to download the PDF'); return; } w.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>${esc(title)}</title><style>@page{margin:14mm}body{margin:0}</style></head><body>${html}<script>setTimeout(()=>print(),400)<\/script></body></html>`); w.document.close(); }
 export const amk = () => UI.amk || { v: num(prof().markupPct ?? 10), t: 'pct' };
-export const withMk = v => { const m = amk(); return m.t === 'amt' ? v + num(m.v) : v * (1 + num(m.v) / 100); };
+export const withMk = v => { const m = amk(); return m.t === 'amt' ? v + conv(num(m.v), agentMain(), agentCur()) : v * (1 + num(m.v) / 100); };
 /* offer price table in the agent's currency, with or without the agent's markup */
 function offerTable(o, mk, html) {
   const t = o.table; if (!t || !(t.rows || []).length) return '';
@@ -575,27 +578,29 @@ const AQV = [['lcNet', 'Le Ceylan logo · our price', 'what we charge you'], ['l
 const aqFind = id => [...(S.requests || []), ...(S.agentQuotes || [])].find(x => x.id === id);
 function aqMk() { const p = prof(); const st = UI.aqMk || (UI.aqMk = { v: p.markupPct ?? 10, t: 'pct' }); return st; }
 function aqRec(q, mode) { const a = me(), p = prof(), rec = q.rec; const m = aqMk(), pax = Math.max(1, num(rec.adults) + num(rec.children));
-  const mine = !/Net$/.test(mode); const f = v => !mine ? v : m.t === 'pct' ? v * (1 + num(m.v) / 100) : v + num(m.v);
-  const r = { ...rec, sellTotal: 0, hotelNames: undefined, _occ: (rec.occ || []).map(o => ({ k: o.k, v: Math.ceil(f(o.v)) })), _priceFrom: Math.ceil(f(num((rec.occ || []).find(o => o.k === 'DBL')?.v) || num(rec.perPax))) };
+  const to = agentCur(), cv = v => conv(num(v), rec.currency, to), add = conv(num(m.v), agentMain(), to);
+  const mine = !/Net$/.test(mode); const f = v => !mine ? cv(v) : m.t === 'pct' ? cv(v) * (1 + num(m.v) / 100) : cv(v) + add;
+  const r = { ...rec, currency: to, sellTotal: 0, hotelNames: undefined, _occ: (rec.occ || []).map(o => ({ k: o.k, v: Math.ceil(f(o.v)) })), _priceFrom: Math.ceil(f(num((rec.occ || []).find(o => o.k === 'DBL')?.v) || num(rec.perPax))) };
   if (/^my/.test(mode)) r._agentBrand = { name: p.name || a.name || '', logo: p._logoClean || p.logo || '', logoCover: p._logoWhite || '', phone: p.phone || a.phone || '', email: p.email || a.email || '' };
-  if (/^no/.test(mode)) r._noLogo = true; if (/NP$/.test(mode)) r._noPrice = true; r._clientTotal = mine ? (m.t === 'pct' ? num(rec.total) * (1 + num(m.v) / 100) : num(rec.total) + num(m.v) * pax) : num(rec.total);
+  if (/^no/.test(mode)) r._noLogo = true; if (/NP$/.test(mode)) r._noPrice = true; r._clientTotal = mine ? (m.t === 'pct' ? cv(rec.total) * (1 + num(m.v) / 100) : cv(rec.total) + add * pax) : cv(rec.total); r._netTotal = cv(rec.total);
   return r; }
 const aqDoc = (q, mode) => buildDoc(mode === 'noNP' ? 'itinPlain' : 'itinPrice', aqRec(q, mode));
 P.aq = { title: 'Quotation', render(id) { const q = aqFind(id); if (!q) return '<div class="empty">This quotation is not available.</div>';
   if (!q.rec) return `<div class="pagehead"><div><h1>${esc(q.qname || 'Quotation')}</h1><p class="lead">${esc(q.no || '')}</p></div><a class="btn" href="#/myquotes">My quotations</a></div><div class="card"><div style="max-width:820px;margin:auto">${q.html || ''}</div></div>`;
-  const rec = q.rec, m = aqMk(), pax = Math.max(1, num(rec.adults) + num(rec.children)), cur = rec.currency; const cl = aqRec(q, 'myMy'); const mode = UI.aqMode || 'lcNet';
+  const rec = q.rec, m = aqMk(), pax = Math.max(1, num(rec.adults) + num(rec.children)), cur = agentCur(), cv = v => conv(num(v), rec.currency, cur); const cl = aqRec(q, 'myMy'); const mode = UI.aqMode || 'lcNet';
   const nights = rec.arrival && rec.departure ? Math.round((new Date(rec.departure) - new Date(rec.arrival)) / 864e5) : (rec.program || []).length - 1;
   return `<div class="pagehead"><div><h1>${esc(q.qname || rec.title || 'Quotation')}</h1><p class="lead">${esc(rec.no || '')} · from Le Ceylan · ${esc(q.routeText || '')}</p></div><a class="btn" href="#/myquotes">My quotations</a></div>
   <div class="aqgrid"><div class="card"><h2>Trip</h2><div class="kvrow"><span>Dates</span><b>${esc(rec.arrival || '')} → ${esc(rec.departure || '')}${nights > 0 ? ` · ${nights} nights` : ''}</b></div><div class="kvrow"><span>Guests</span><b>${num(rec.adults)} adults${num(rec.children) ? ' · ' + num(rec.children) + ' children' : ''}</b></div>
     ${(rec.hotels || []).map(h => `<div class="kvrow"><span>${esc(h.area || '')}</span><b>${esc(h.name || 'Hotel to be confirmed')}${h.category ? ' · ' + esc(h.category) : ''}${h.meal ? ' · ' + esc(h.meal) : ''}</b></div>`).join('')}
-    <div class="kvrow"><span>Our price</span><b>${esc(fmt(rec.total, cur))} total · ${esc(fmt(rec.perPax, cur))} per person</b></div>${(rec.occ || []).length > 1 ? (rec.occ || []).map(o => `<div class="kvrow"><span class="note">${{ SGL: 'Single room', DBL: 'Double room', TPL: 'Triple room', CHD: 'Child' }[o.k] || o.k} per person</span><b class="note">${esc(fmt(o.v, cur))}</b></div>`).join('') : ''}</div>
-  <div class="card"><h2>Your profit</h2><div class="mkpair"><input type="number" step="any" value="${esc(m.v)}" data-act-change="aqMkV" aria-label="Your profit"><select data-act-change="aqMkT" aria-label="Profit type"><option value="pct" ${m.t === 'pct' ? 'selected' : ''}>%</option><option value="pp" ${m.t === 'pp' ? 'selected' : ''}>${esc(cur)} per person</option></select></div>
-    <div class="kvrow" style="margin-top:10px"><span>Price for your client</span><b>${esc(fmt(Math.ceil(cl._clientTotal), cur))} total · ${esc(fmt(Math.ceil(cl._clientTotal / pax), cur))} per person</b></div><div class="kvrow"><span>Your profit</span><b>${esc(fmt(Math.ceil(cl._clientTotal - num(rec.total)), cur))}</b></div>
+    <div class="kvrow"><span>Our price</span><b>${esc(fmt(Math.ceil(cv(rec.total)), cur))} total · ${esc(fmt(Math.ceil(cv(rec.perPax)), cur))} per person</b></div>${(rec.occ || []).length > 1 ? (rec.occ || []).map(o => `<div class="kvrow"><span class="note">${{ SGL: 'Single room', DBL: 'Double room', TPL: 'Triple room', CHD: 'Child' }[o.k] || o.k} per person</span><b class="note">${esc(fmt(Math.ceil(cv(o.v)), cur))}</b></div>`).join('') : ''}</div>
+  <div class="card"><h2>Your profit</h2><div class="mkpair"><input type="number" step="any" value="${esc(m.v)}" data-act-change="aqMkV" aria-label="Your profit"><select data-act-change="aqMkT" aria-label="Profit type"><option value="pct" ${m.t === 'pct' ? 'selected' : ''}>%</option><option value="pp" ${m.t === 'pp' ? 'selected' : ''}>${esc(agentMain())} per person</option></select></div>
+    <div class="kvrow" style="margin-top:10px"><span>Price for your client</span><b>${esc(fmt(Math.ceil(cl._clientTotal), cur))} total · ${esc(fmt(Math.ceil(cl._clientTotal / pax), cur))} per person</b></div><div class="kvrow"><span>Your profit</span><b>${esc(fmt(Math.ceil(cl._clientTotal - cl._netTotal), cur))}</b></div>
     <h3 style="margin:14px 0 6px">Download</h3><div class="aqdl">${AQV.map(([k, l, d]) => `<button class="btn ${mode === k ? 'p' : ''}" data-act="aqShow" data-id="${esc(q.id)}" data-k="${k}"><b>${l}</b><span class="note">${d}</span></button>`).join('')}</div>
     <button class="btn p" style="margin-top:10px;width:100%" data-act="aqPdf" data-id="${esc(q.id)}">⬇ Download PDF: ${esc(AQV.find(v => v[0] === mode)[1])}</button></div></div>
   <div class="card"><h2>Changes & messages <span class="sub">ask us to change something, confirm, or just write to us</span></h2>${thread(rec.quoteId || q.quoteId, 'agent')}<div class="qreply"><textarea id="aqMsg" rows="3" placeholder="e.g. change the Kandy hotel to a 5-star, add one night in Bentota…"></textarea><div class="row" style="gap:6px;flex-wrap:wrap"><button class="btn p" data-act="aqSend" data-id="${esc(q.id)}" data-k="amend">✎ Request changes</button><button class="btn" data-act="aqSend" data-id="${esc(q.id)}" data-k="msg">Send message</button><button class="btn" style="border-color:#1E8E5A;color:#1E8E5A" data-act="aqSend" data-id="${esc(q.id)}" data-k="confirm">✓ Confirm this quotation</button></div></div></div>
   <div class="card"><h2>Preview <span class="sub">${esc(AQV.find(v => v[0] === mode)[1])}</span></h2><div class="aqprev">${aqDoc(q, mode).html}</div></div>`; } };
 Object.assign(AGENT_A, {
+  vCur(_, el) { UI.vcur = el.value === agentMain() ? '' : el.value; try { localStorage.setItem('lc_vcur', UI.vcur); } catch (e) { } redraw(); toast('Prices shown in ' + agentCur() + (agentCur() !== agentMain() ? ` · your profit and invoices stay in ${agentMain()}` : '')); },
   aqView(id) { location.hash = '#/aq/' + id; },
   async aqSend(id, el) { const q = aqFind(id); if (!q) return; const k = el.dataset.k; const box = document.getElementById('aqMsg'); const text = (box?.value || '').trim() || (k === 'confirm' ? 'We confirm this quotation, please go ahead with the booking.' : '');
     if (!text) { toast(k === 'amend' ? 'Write what you would like us to change' : 'Write your message'); return; } if (S.me?._preview) { toast('Preview: sending is switched off'); return; }
