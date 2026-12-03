@@ -289,7 +289,7 @@ function qSnap(r, note) { const data = clone(r); ['versions', 'id', 'createdAt',
 const NUMERIC = /\.(n|rate|km|perKm|days|perDay|extras|qty|price|pax|paid|amount)$|^(adults|children|markup|discountPct)$|^fx\./;
 function getPath(obj, path) { return path.split('.').reduce((o, k) => (o == null ? undefined : o[k]), obj); }
 function setPath(obj, path, val) { const ks = path.split('.'); let o = obj; for (let i = 0; i < ks.length - 1; i++) { const k = ks[i]; if (o[k] == null) o[k] = /^\d+$/.test(ks[i + 1]) ? [] : {}; o = o[k]; } o[ks[ks.length - 1]] = val; }
-function store(el) { const r = UI.edit?.rec; if (!r) return; UI.edit.dirty = true;
+function store(el) { const r = UI.edit?.rec; if (!r || el.type === 'file') return; UI.edit.dirty = true;
   if (el.dataset.path) { setPath(r, el.dataset.path, NUMERIC.test(el.dataset.path) && el.value !== '' ? num(el.value) : el.value); { const pm = el.dataset.path.match(/^(\w+)\.(\d+)\.pays\.\d+\.amount$/); if (pm) { const it = (r[pm[1]] || [])[+pm[2]]; if (it) it.paid = (it.pays || []).reduce((a, p) => a + num(p.amount), 0); } } nameSync(r, el.dataset.path); if (el.dataset.path === 'status' && UI.edit?.kind === 'booking') (r.history = r.history || []).push({ at: new Date().toISOString(), by: S.me?.name || '', text: 'Status changed to ' + el.value }); const cm = /^(\w+)\.(\d+)\.conf$/.exec(el.dataset.path); if (cm && UI.edit?.kind === 'booking') { const ln = r[cm[1]]?.[+cm[2]]; if (ln) { ln.bookedBy = el.value ? (S.me?.name || S.user?.email || '') : ''; ln.confAt = el.value ? today() : ''; } } }
   else if (el.dataset.f) { r[el.dataset.f] = el.value;
     if ((el.dataset.f === 'invTerms' || el.dataset.f === 'invoiceDate') && r.invTerms) { const n = r.invTerms === 'Due on receipt' ? 0 : num(String(r.invTerms).replace(/\D/g, '')); r.dueDate = addDays(r.invoiceDate || today(), n); const d = document.querySelector('[data-f="dueDate"]'); if (d) d.value = r.dueDate; } } }
@@ -298,6 +298,7 @@ function refreshCalcs() { const q = UI.edit?.rec; if (!q) return; if (UI.edit.ki
 document.addEventListener('input', e => { if (e.target.id === 'agentQ') { UI.agentQ = e.target.value; const pos = e.target.selectionStart; render(); const n = $('#agentQ'); n.focus(); n.setSelectionRange(pos, pos); return; } if (!UI.edit || !e.target.closest('#main')) return; store(e.target); refreshCalcs(); markDirty(); });
 document.addEventListener('change', e => {
   const el = e.target;
+  if (/\.pays\.\d+\.amount$/.test(el.dataset?.path || '') && UI.edit) { store(el); markDirty(); render(); return; }
   if (el.id === 'contactsIn' && el.files?.[0]) { importContacts(el.files[0]).catch(x => toast('Could not read the file: ' + x.message)); el.value = ''; return; }
   if (el.dataset.actChange && (AGENT_A[el.dataset.actChange] || STUDIO_A[el.dataset.actChange] || RH_A[el.dataset.actChange] || CT_A[el.dataset.actChange] || BOOKS_A[el.dataset.actChange])) { A[el.dataset.actChange](el.dataset.id, el); return; }
   if (el.dataset.filter) { UI.filter[el.dataset.filter] = el.value; render(); return; }
