@@ -2,14 +2,21 @@
    internet connection, and a VPN check: if the connection's country/time zone does not match the computer's, it is a VPN. */
 let off = 0, geo = null, ready = null;
 const offsetOf = tz => { try { const d = new Date(); const a = new Date(d.toLocaleString('en-US', { timeZone: tz })), b = new Date(d.toLocaleString('en-US', { timeZone: 'UTC' })); return Math.round((a - b) / 60000); } catch (e) { return null; } };
+/* VPN = the connection comes from a hosting / VPN network (data centres), not from a home, office or mobile provider.
+   The computer's time zone is NOT used: many computers are set to the wrong zone. */
+const VPN_NET = /\b(vpn|proxy|tor\b|hosting|host(ed)?\b|server|cloud|data ?cent(er|re)|datacamp|m247|digitalocean|linode|akamai|vultr|choopa|ovh|hetzner|leaseweb|contabo|amazon|aws|google cloud|google llc|microsoft|azure|oracle|alibaba|tencent|cloudflare|fastly|zscaler|nord|express ?vpn|surfshark|proton|mullvad|private internet|ipvanish|cyberghost|hide\.?me|windscribe|tunnelbear|psychz|quadranet|colocrossing|hostinger|ionos|scaleway|packethub|clouvider|g-core|gcore|cdn77|datapacket|zenlayer|tzulo|performive|frantech|buyvm|sharktech|serverion|hostroyale|creanova|xtom|ipxo|tefincom|private layer|world ?stream|i3d|ovpn|strong technology|31173|kaopu)/i;
 async function ipInfo() {
-  for (const u of ['https://ipwho.is/', 'https://api.ipapi.is/']) { try { const r = await fetch(u, { cache: 'no-store' }); if (!r.ok) continue; const j = await r.json(); const tz = typeof j.timezone === 'string' ? j.timezone : j.timezone?.id; if (tz) return { ip: j.ip, country: j.country, city: j.city, tz, vpnFlag: !!(j.is_vpn || j.is_proxy || j.is_tor || j.security?.vpn || j.security?.proxy || j.security?.tor) }; } catch (e) { } }
-  return null; }
+  let g = null;
+  try { const j = await (await fetch('https://api.ipapi.is/', { cache: 'no-store' })).json(); if (j && (j.country || j.location)) g = { ip: j.ip, country: j.country || j.location?.country, city: j.city || j.location?.city, tz: (typeof j.timezone === 'string' ? j.timezone : j.location?.timezone) || '', net: [j.company?.name || j.company, j.asn?.org || j.asn].filter(x => typeof x === 'string').join(' · '),
+    vpnFlag: !!(j.is_vpn || j.is_tor || j.is_datacenter || j.is_proxy && !j.is_mobile) }; } catch (e) { }
+  if (!g || !g.net) { try { const j = await (await fetch('https://ipwho.is/', { cache: 'no-store' })).json(); if (j && j.success !== false) { const net = [j.connection?.isp, j.connection?.org].filter(Boolean).join(' · '); g = { ...(g || {}), ip: j.ip, country: g?.country || j.country, city: g?.city || j.city, tz: g?.tz || j.timezone?.id || '', net: g?.net || net, vpnFlag: !!(g?.vpnFlag || j.security?.vpn || j.security?.tor || j.security?.hosting) }; } } catch (e) { } }
+  if (g) g.vpn = !!(g.vpnFlag || VPN_NET.test(g.net || ''));
+  return g; }
 export function geoInit() { if (ready) return ready; ready = (async () => {
   try { const r = await fetch(location.origin + '/?t=' + Date.now(), { method: 'HEAD', cache: 'no-store' }); const d = Date.parse(r.headers.get('date')); if (d) off = d - Date.now(); } catch (e) { }
-  try { const c = JSON.parse(sessionStorage.getItem('lc_geo') || 'null'); if (c && Date.now() - c.t < 20 * 60000) geo = c.g; } catch (e) { }
-  if (!geo) { geo = await ipInfo(); try { sessionStorage.setItem('lc_geo', JSON.stringify({ t: Date.now(), g: geo })); } catch (e) { } }
-  const dev = Intl.DateTimeFormat().resolvedOptions().timeZone; if (geo) { geo.deviceTz = dev; const a = offsetOf(geo.tz), b = offsetOf(dev); geo.vpn = geo.vpnFlag || (a != null && b != null && Math.abs(a - b) >= 60); }
+  try { const c = JSON.parse(sessionStorage.getItem('lc_geo2') || 'null'); if (c && Date.now() - c.t < 20 * 60000) geo = c.g; } catch (e) { }
+  if (!geo) { geo = await ipInfo(); try { sessionStorage.setItem('lc_geo2', JSON.stringify({ t: Date.now(), g: geo })); } catch (e) { } }
+  if (geo) geo.deviceTz = Intl.DateTimeFormat().resolvedOptions().timeZone;
   return geo; })(); return ready; }
 export const nowTrue = () => new Date(Date.now() + off);
 export const geoInfo = () => geo;
