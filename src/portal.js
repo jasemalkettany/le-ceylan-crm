@@ -31,7 +31,7 @@ P.itinerary = { title: 'Itinerary', render(id) {
   <div class="row"><a class="btn a" href="#/request/new?itin=${esc(i.id)}">Request availability</a><button class="btn" data-act="agentItin" data-id="${esc(i.id)}">Brochure (PDF)</button><a class="btn" href="#/itineraries">Back</a></div>`;
 } };
 P.requests = { title: 'My requests', render() {
-  const r = S.requests.slice().sort(byNew);
+  const r = S.requests.filter(x => x.kind !== 'staffQuote').sort(byNew);
   return `<div class="row" style="margin-bottom:12px"><a class="btn a" ${go('request/new')}>New request</a></div><div class="card">${table(['Sent', 'Request', 'Dates', 'Pax', 'Status', 'Reply'], r.map(x => `<tr><td>${esc((x.createdAt || '').slice(0, 10))}</td><td><b>${esc(x.title || 'Availability request')}</b><div class="note">${esc(x.byName)}</div></td><td>${esc(x.arrival)} → ${esc(x.departure)}</td><td>${num(x.adults)}A ${num(x.children) ? num(x.children) + 'C' : ''}</td><td>${tagFor(x.status || 'New request')}</td><td style="white-space:pre-line">${esc(x.reply)}</td></tr>`), 'No requests yet.')}</div>`;
 } };
 P.newRequest = { title: 'Request availability', render(params) {

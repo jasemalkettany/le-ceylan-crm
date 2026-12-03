@@ -408,7 +408,7 @@ function slPick(k) {
 
 /* ---------- my quotations with versions ---------- */
 P.myquotes = { title: 'My quotations', render() {
-  const r = (S.agentQuotes || []).slice().sort((a, b) => (b.updatedAt || '').localeCompare(a.updatedAt || ''));
+  const r = [...(S.agentQuotes || []), ...(S.requests || []).filter(x => x.kind === 'staffQuote' && !(S.agentQuotes || []).some(y => y.quoteId === x.quoteId))].sort((a, b) => (b.updatedAt || '').localeCompare(a.updatedAt || ''));
   return `<div class="pagehead"><div><h1>My quotations</h1><p class="lead">Every package you build is saved here with its versions.</p></div><a class="btn p" ${go('build')}>Build a new package</a></div>
   <div class="card">${table(['Quote', 'Route', 'Guests', 'Total', 'Versions', 'Updated', ''], r.map(q => `<tr><td><b>${esc(q.qname || q.title)}</b><div class="note">${esc(q.no || '')}${q.fromStaff ? ' · from Le Ceylan' : ''}</div></td><td class="note">${esc(q.routeText || '')}</td><td>${num(q.pax)}</td><td class="num">${esc(money(q.total, q.currency))}</td><td>${(q.versions || []).length}</td><td class="note">${esc((q.updatedAt || '').slice(0, 10))}</td><td><button class="btn s ${q.fromStaff ? 'p' : ''}" data-act="${q.fromStaff ? 'aqView' : q.kind === 'id' ? 'idOpen' : 'slOpen'}" data-id="${esc(q.id)}">Open</button></td></tr>`), 'No saved quotations yet.')}</div>`;
 } };
@@ -446,7 +446,7 @@ export const AGENT_A = {
   amkSet() { UI.amk = { v: num($('#amkV').value), t: $('#amkT').value }; UI.amkShow = true; redraw(); toast('Markup applied. Download the PDF to send it to your client.'); },
   amkShow(_, el) { UI.amkShow = el.checked; redraw(); },
   dArea(a) { UI.dArea = a; redraw(); },
-  aqView(id) { const q = (S.agentQuotes || []).find(x => x.id === id); if (q?.html) showDoc({ title: 'Quotation ' + (q.no || ''), html: q.html }); },
+  aqView(id) { const q = [...(S.agentQuotes || []), ...(S.requests || [])].find(x => x.id === id); if (q?.html) showDoc({ title: 'Quotation ' + (q.no || ''), html: q.html }); },
   pSearch() { const d = $('#ps_where').value; UI.df = { max: '', nights: '' }; if (kits().some(x => (x.country || 'Sri Lanka') === d)) { UI.slCountry = d; UI.sl = null; location.hash = '#/slbuild'; } else location.hash = '#/dest/' + encodeURIComponent(d); },
   slGo(d) { UI.slCountry = d; UI.sl = null; location.hash = '#/slbuild'; },
   dealTab(id) { UI.dealTab = id; redraw(); },
