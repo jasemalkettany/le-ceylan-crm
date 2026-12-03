@@ -186,7 +186,7 @@ P.hotels = { title: 'Hotels', render() {
     <h3>Price (${esc(agentCur())})</h3><div class="rz-pr"><input type="number" value="${esc(s.min || '')}" placeholder="From" data-act-change="rzMin"><input type="number" value="${esc(s.max)}" placeholder="To" data-act-change="rhMax"></div>
     ${s.name || s.city || s.meals.length || s.starSet.length || s.free || num(s.max) || num(s.min) || s.rtq || (s.prefs || []).length ? `<button class="btn s" style="margin-top:12px;width:100%" data-act="rhClear">Clear filters</button>` : ''}</div>
   </aside>
-  <section class="rh-list ${mapView ? 'withmap' : ''}"><div class="card rh-head"><h1>${esc(s.city || s.dest || 'Hotels')}: ${res.length} ${res.length === 1 ? 'hotel' : 'hotels'}</h1><p class="note">${n ? `${nice(s.cin)} – ${nice(s.cout)} · ${n} night${n > 1 ? 's' : ''} · ` : ''}Your agency prices${mkNote()}. Extra guests, children, season surcharges and transfers are included.</p></div>
+  <section class="rh-list ${mapView ? 'withmap' : ''}"><div class="card rh-head"><h1>${esc(s.city || s.dest || 'Hotels')}: ${res.length} ${res.length === 1 ? 'hotel' : 'hotels'}</h1><p class="note">${n ? `${nice(s.cin)} – ${nice(s.cout)} · ${n} night${n > 1 ? 's' : ''} · ` : ''}Your agency prices${mkNote()}. Extra guests, children, season surcharges and transfers are included.</p>${(() => { const bl = hotels().filter(h => h.destination === s.dest && stayIssue(h, s.cin, s.cout)); return bl.length ? `<div class="warn" style="margin-top:8px">${bl.length} hotel${bl.length > 1 ? 's are' : ' is'} not shown for these dates: ${esc(stayIssue(bl[0], s.cin, s.cout))}</div>` : ''; })()}</div>
     <div class="${mapView ? 'rh-split' : ''}"><div>${compact && !mapView ? `<div class="card rz-list"><div class="rz-head"><span>Hotel</span><span>Stars</span><span>Area</span><span>From</span><span>Availability</span></div>${res.map(row).join('')}</div>` : ''}${(compact && !mapView ? [] : res).map(card).join('') || (all.length ? '<div class="empty">No hotels match. Try another area or clear a filter.</div>' : `<div class="empty">${S.me?._preview ? 'No hotels are published yet. Add hotel rates in Rates & supply, then press Publish in Admin → Agent portal.' : 'Our hotel list is being updated. Send us an offline request and we will quote you.'}</div>`)}</div>
     ${mapView ? `<div class="rh-map card">${sel ? `<iframe title="Map of ${esc(sel.h.name)}" src="${esc(mapSrc(mapQ(sel.h)))}" loading="lazy" referrerpolicy="no-referrer-when-downgrade"></iframe><div class="rh-mapcap"><b>${esc(sel.h.name)}</b> <a class="link" href="#/hotel/${esc(sel.h.id)}">Open</a></div>` : '<div class="empty">No hotel to show.</div>'}</div>` : ''}</div>
   </section></div>`;
@@ -203,7 +203,18 @@ function suppKind(r) { if (r.kind) return r.kind; const t = r.service || ''; con
   if (/half board|\bHB\b/i.test(t)) return ch + 'HB'; if (/full board|\bFB\b/i.test(t)) return ch + 'FB'; if (/all inclusive|\bAI\b/i.test(t)) return ch + 'AI';
   if (/child/i.test(t) && !/adult|12\+/i.test(t)) return 'child'; if (/extra (bed|mattress|person|adult)|adult/i.test(t)) return 'adult'; return 'other'; }
 const perPkg = r => /package/i.test(r.unit || '');
+/* contract stay rules: minimum nights per arrival period, and dates the hotel does not allow check-out (Maldives: 30 Dec – 1 Jan, always) */
+const niceS = d => new Date(d + 'T12:00:00').toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+export function stayIssue(h, cin, cout) { if (!cin || !cout) return '';
+  const md = cout.slice(5); if (/maldiv/i.test(h.destination || '') && ['12-30', '12-31', '01-01'].includes(md)) return 'Check-out is not possible on 30 Dec, 31 Dec or 1 Jan in the Maldives. Please change the dates.';
+  const no = (h.noOut || []).find(r => cout >= r.from && cout <= r.to); if (no) return `Check-out is not possible between ${niceS(no.from)} and ${niceS(no.to)} at this hotel. Please change the dates.`;
+  const n = nightsOf(cin, cout); const m = (h.minStay || []).filter(r => cin >= r.from && cin <= r.to).sort((a, b) => b.nights - a.nights)[0];
+  if (m && n < m.nights) return `Minimum stay ${m.nights} nights for arrivals ${niceS(m.from)} – ${niceS(m.to)}. Please add ${m.nights - n} night${m.nights - n > 1 ? 's' : ''}.`;
+  return ''; }
 export function stayQuote(h, q) {
+  { const iss = stayIssue(h, q.cin, q.cout); if (iss) { const out0 = stayQuote0(h, q) || []; return out0.map(x => ({ ...x, ok: false, how: iss, lines: [], total: 0 })); } }
+  return stayQuote0(h, q); }
+function stayQuote0(h, q) {
   const n = nightsOf(q.cin, q.cout); if (!n) return null; const R = Math.max(1, num(q.rooms)), A = Math.max(1, num(q.adults) || 2), C = num(q.children);
   const dates = Array.from({ length: n }, (_, i) => dAdd(q.cin, i)); const all = h.rooms || [];
   const base0 = all.filter(r => !r.extra && !/extra (bed|mattress|person|adult|child)|supplement|surcharge/i.test(r.service || '')), sup = all.filter(r => !base0.includes(r));
@@ -316,7 +327,7 @@ function roomPicker(h, s, sups) {
       <table class="tbl rp-tbl"><thead><tr><th>Room</th><th>Meals</th><th>Cancellation</th><th class="num">Your price</th><th>Payment</th><th></th></tr></thead><tbody>${show.map(o => rowH(o, cat)).join('')}</tbody></table>
       ${os.length > 4 ? `<button class="rp-more" data-act="rpMore" data-id="${esc(cat)}">${open ? 'Show fewer rates' : `Show ${os.length - 4} more rate${os.length - 4 > 1 ? 's' : ''}`}</button>` : ''}</div>`; }).join('');
   const sk = new Set(); const kids = num(s.children) > 0; const supRows = (sups || []).map(x => x.r || x).filter(r => !(r.suppKind === 'child' || r.suppKind === 'transferChild' || /child|infant|kid/i.test(r.service || ''))).filter(r => { const k = r.service + '|' + r.price; if (sk.has(k)) return false; sk.add(k); return true; });
-  return `<div class="card" id="rhRooms"><h2>Rooms and rates <span class="sub">${n ? `prices are the total for ${n} night${n > 1 ? 's' : ''}, with extra adults, children, season surcharges${/maldiv/i.test(h.destination || '') ? ', transfers' : ''} and meal plans included` : 'choose your dates to see the prices'}</span></h2>${stay}${filt}<div class="rp-list">${list}</div>
+  return `<div class="card" id="rhRooms"><h2>Rooms and rates <span class="sub">${n ? `prices are the total for ${n} night${n > 1 ? 's' : ''}, with extra adults, children, season surcharges${/maldiv/i.test(h.destination || '') ? ', transfers' : ''} and meal plans included` : 'choose your dates to see the prices'}</span></h2>${stay}${(iss => iss ? `<div class="errbox" style="margin:8px 0">${esc(iss)}</div>` : '')(stayIssue(h, hs().cin, hs().cout))}${filt}<div class="rp-list">${list}</div>
   ${supRows.length ? `<details class="rp-sup"><summary>Supplements and policies</summary><table class="tbl oftbl"><thead><tr><th>Supplement</th><th>Charged</th><th class="num">Price</th></tr></thead><tbody>${supRows.map(r => `<tr><td>${esc(r.service)}${r.validFrom ? `<div class="note">${esc(nice(r.validFrom))} – ${esc(nice(r.validTo))}</div>` : ''}</td><td>${esc(r.unit || '')}</td><td class="num">${num(r.price) ? esc(money(r.price, cur)) : 'Free'}</td></tr>`).join('')}</tbody></table></details>` : ''}
   <p class="note" style="margin:10px 0 0">Prices are for your agency. Press Check availability and our team confirms the room within working hours.</p></div>`;
 }
