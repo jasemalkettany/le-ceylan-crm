@@ -20,7 +20,7 @@ import { CO_A } from './company.js';
 import { AGT_A, agentCan, isAgencyAdmin } from './agentteam.js';
 import { securityGate, finishEmailLink, savePassword } from './security.js';
 import { CT_A, blankContract, ctAllowed } from './contracts.js';
-import { startIdle, stopIdle, initPickers, badPhones } from './ux.js';
+import { startIdle, stopIdle, initPickers, badPhones, cleanLogo } from './ux.js';
 import { STUDIO_A, publicView, importContacts, publicHome } from './studio.js';
 const HOST = location.hostname; const ON_CRM = /^crm\./.test(HOST); const ON_OWN = /leceylan\.ae$/.test(HOST); const ON_AGENTS = /^agents\./.test(HOST);
 // agents.leceylan.ae is the agent portal, crm.leceylan.ae is strictly for our team, www.leceylan.ae is the public site.
@@ -168,7 +168,7 @@ finishEmailLink().catch(() => {}).finally(() => onAuthStateChanged(auth, async u
 /* staff may not use the CRM through a VPN (the admin can) */
 function vpnGuard(tries = 0) { if (!S.me) { if (tries < 40) setTimeout(() => vpnGuard(tries + 1), 500); return; } if (!isStaff() || S.me.role === 'admin' || cfg().blockVpn === false) return;
   geoInit().then(g => { if (!g?.vpn) return; const d = document.createElement('div'); d.className = 'vpnwall'; d.innerHTML = `<div><h2>Please turn off your VPN</h2><p>The CRM can't be used through a VPN. Your connection comes from <b>${esc(g.net || 'a VPN / hosting network')}</b> in ${esc([g.city, g.country].filter(Boolean).join(', ') || 'another country')}. You can work from any country, just with the VPN off.</p><p>Turn the VPN off, then press Try again.</p><button class="btn p" onclick="sessionStorage.removeItem('lc_geo2');location.reload()">Try again</button></div>`; document.body.appendChild(d); }); }
-function shell() { if (!isStaff()) setTimeout(() => loadProfile(true).then(p => { const el = document.getElementById('agLogoHdr'); if (el && p?.logo) el.hidden = false; if (el && p?.logo) el.innerHTML = `<img src="${esc(p.logo)}" alt="${esc(p.name || S.myAgent?.name || '')}">`; }).catch(() => { }), 0);
+function shell() { if (!isStaff()) setTimeout(() => loadProfile(true).then(p => { const el = document.getElementById('agLogoHdr'); if (el && p?.logo) { el.hidden = false; cleanLogo(p.logo).then(u => { el.innerHTML = `<img src="${esc(u)}" alt="${esc(p.name || S.myAgent?.name || '')}">`; }); } }).catch(() => { }), 0);
   setTimeout(() => { drawBar(); if (window.__lcInstall) document.querySelectorAll('.lcinst').forEach(b => { b.hidden = false; }); }, 0); document.body.classList.toggle('staff', isStaff()); document.body.classList.toggle('agent', !isStaff()); document.documentElement.classList.toggle('staffx', isStaff());
   const initials = (S.me.name || S.me.email || '?').split(/\s+/).map(w => w[0]).slice(0, 2).join('').toUpperCase();
   root.innerHTML = `<header class="hdr"><button class="btn s menu-btn" data-act="menu" aria-label="Menu">☰</button><button class="btn s" data-act="goBack" aria-label="Back" title="Back" style="margin-left:4px">←</button><div class="brand"><img src="${document.documentElement.classList.contains('cv') && isStaff() ? 'brand/cv-logo.png' : 'logo.png'}" alt="Le Ceylan Destinations" class="lclogo"><div class="brand-sub"><b id="brandName">${isStaff() ? 'CRM' : 'Agents'}</b><span></span></div></div>${isStaff() ? '' : `<span class="aglogo" id="agLogoHdr" hidden></span>`}<span class="sp"></span>

@@ -171,3 +171,14 @@ addEventListener('keydown', e => { if (!ta || e.target !== taEl) return; const n
 addEventListener('mousedown', e => { if (ta && e.target !== taEl && !e.target.closest('.tapop')) taClose(); }, true);
 addEventListener('scroll', e => { if (ta && !e.target.closest?.('.tapop')) taClose(); }, true);
 addEventListener('hashchange', taClose);
+
+/* agent logos: when a logo was uploaded with a solid background (black, dark or any flat colour), make that background see-through,
+   so it sits cleanly on a white box. Works on the corners' colour; logos already on white or transparent are left as they are. */
+export function cleanLogo(src) { return new Promise(res => { try { const im = new Image(); im.onload = () => { try {
+  const w = im.naturalWidth, h = im.naturalHeight; if (!w || !h) return res(src); const c = document.createElement('canvas'); c.width = w; c.height = h; const x = c.getContext('2d'); x.drawImage(im, 0, 0); const d = x.getImageData(0, 0, w, h), p = d.data;
+  const at = (i, j) => { const k = (j * w + i) * 4; return [p[k], p[k + 1], p[k + 2], p[k + 3]]; }; const cs = [at(0, 0), at(w - 1, 0), at(0, h - 1), at(w - 1, h - 1)];
+  if (cs.some(q => q[3] < 30)) return res(src); const avg = [0, 1, 2].map(n => cs.reduce((a, q) => a + q[n], 0) / 4); const near = (q, t) => Math.abs(q[0] - avg[0]) + Math.abs(q[1] - avg[1]) + Math.abs(q[2] - avg[2]) < t;
+  if (!cs.every(q => near(q, 60))) return res(src); if (avg[0] > 235 && avg[1] > 235 && avg[2] > 235) return res(src);
+  for (let k = 0; k < p.length; k += 4) { const df = Math.abs(p[k] - avg[0]) + Math.abs(p[k + 1] - avg[1]) + Math.abs(p[k + 2] - avg[2]); if (df < 60) p[k + 3] = 0; else if (df < 110) p[k + 3] = Math.round(p[k + 3] * (df - 60) / 50); }
+  const dark = (avg[0] + avg[1] + avg[2]) / 3 < 90; if (dark) { let light = 0, n = 0; for (let k = 0; k < p.length; k += 4) if (p[k + 3] > 128) { n++; if ((p[k] + p[k + 1] + p[k + 2]) / 3 > 200) light++; } if (n && light / n > .6) return res(src); }
+  x.putImageData(d, 0, 0); res(c.toDataURL('image/png')); } catch (e) { res(src); } }; im.onerror = () => res(src); im.src = src; } catch (e) { res(src); } }); }
