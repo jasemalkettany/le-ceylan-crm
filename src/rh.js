@@ -363,7 +363,7 @@ export const RH_A = {
   rhTabR(id) { UI.rhTab = id; redraw(); },
   rhArea(id) { const s = hs(); s.city = id; redraw(); },
   rhNights(n) { const s = hs(); const d = new Date(s.cin + 'T12:00:00'); d.setDate(d.getDate() + num(n)); s.cout = d.toISOString().slice(0, 10); redraw(); },
-  buildGo(d) { if (d === 'Sri Lanka') { UI.slCountry = d; } },
+  buildGo(d) { if (d === 'Sri Lanka') { UI.slCountry = d; location.hash = '#/slbuild'; } else location.hash = '#/idbuild'; },
   rhPn(id) { hs().pn = id; redraw(); },
   rpEdit() { hs().rpEdit = true; redraw(); setTimeout(() => $('#rhRooms')?.scrollIntoView({ block: 'start' }), 50); },
   rpMeal(_, el) { hs().rpMeal = el.value; redraw(); },

@@ -124,7 +124,7 @@ P.idbuild = { title: 'Build an Indonesia package', render() {
 const ch = () => { autoSave(); redraw(); };
 const text = (s, r) => `Indonesia package: ${s.title}${s.qname ? ' (' + s.qname + ')' : ''}\nArrival: ${s.start} · ${r.nights} nights · ${r.pax} guests (${num(s.adults)} adults${num(s.children) ? ', ' + num(s.children) + ' children' : ''}) · ${num(s.rooms) || 1} room(s)\n\nHotels:\n${r.stays.map(x => `${x.area} ${x.nights}N: ${x.hotel ? x.hotel.name + (x.opt ? ', ' + x.opt.cat + ' ' + (MEALN[x.opt.meal] || x.opt.meal || '') : '') : 'please suggest'}`).join('\n')}\n\nTransfers:\n${r.trs.map(t => t.label).join('\n') || 'None'}\n\nTours:\n${r.tours.map(t => `${t.service}${t.q > 1 ? ' × ' + t.q : ''}${t.day ? ' (day ' + t.day + ')' : ''}`).join('\n') || 'None'}\n\nPortal price: ${money(r.total, r.cur)} total${s.no ? '\nQuotation: ' + s.no : ''}\n\nAgent: ${me().name || ''} · ${S.me?.name || ''}`;
 Object.assign(AGENT_A, {
-  buildGo(d) { if (d === 'Sri Lanka') { UI.slCountry = d; } },
+  buildGo(d) { if (d === 'Sri Lanka') { UI.slCountry = d; location.hash = '#/slbuild'; } else location.hash = '#/idbuild'; },
   idF(_, el) { const s = st(); const k = el.dataset.k; s[k] = el.type === 'number' ? Math.max(k === 'children' ? 0 : 1, num(el.value)) : el.value; if (k === 'adults' && num(s.rooms) > num(s.adults)) s.rooms = s.adults; ch(); },
   idAdd(a) { const s = st(); s.stops.push({ area: a, nights: 2 }); ch(); },
   idN(i, el) { const s = st(); const x = s.stops[+i]; if (!x) return; x.nights = Math.max(1, num(x.nights) + num(el.dataset.k)); ch(); },

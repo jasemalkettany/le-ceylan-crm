@@ -833,3 +833,5 @@ html:not(.cv) body.staff .sltour.on{border-color:#3C79A9;box-shadow:0 0 0 2px #D
 body.staff .aglogo{display:none}
 @media (max-width:640px){.aglogo{max-width:110px}.aglogo img{max-height:30px;max-width:100px}}
 .aglogo[hidden]{display:none}
+.mkc-h{font-size:11px;font-weight:700;color:#6C7C8E;text-transform:uppercase;letter-spacing:.4px;margin-top:4px}
+.mkcopy-box{width:180px;max-height:230px}
