@@ -9,7 +9,7 @@ import { showDoc, arOf, arPrepList, buildDoc, pdfShow } from './docs.js';
 import { mapDiv, routeSvg } from './geo.js';
 import { parseDays, RTL } from './studio.js';
 import { priceTable } from './pkgprice.js';
-import { regionOf, mergedRegion } from './regions.js';
+import { regionOf, mergedRegion, REGION_PLACES, regionsOf } from './regions.js';
 const pTbl = o => priceTable(o, v => v, v => UI.amkShow ? fmt(Math.ceil(withMk(conv(v, o.currency))), agentCur()) : money(v, o.currency));
 // the chosen language of an itinerary: returns the translated copy, or the original
 export function inLang(i, L = UI.itLang) { const t = L && (i.tr || {})[L]; if (!t || !t.title) return i; const tdays = parseDays(t.days); return { ...i, title: t.title, summary: t.summary || i.summary, program: tdays.length ? tdays.map((d, n) => ({ ...(i.program || [])[n], ...d })) : i.program, _rtl: RTL.includes(L) }; }
@@ -193,7 +193,17 @@ function offerTable(o, mk, html) {
 /* ---------- Sri Lanka route builder ---------- */
 let KC = 'Sri Lanka'; // the country being built
 const kits = () => (S.portal || []).filter(d => d.kind === 'slkit');
-const kit = c => kits().find(d => (d.country || 'Sri Lanka') === (c || KC)) || null;
+/* whole regions as places: "South coast" = every South coast hotel; drive times come from the region's main town */
+const RG_SHORT = n => n.replace(/ \(.*$/, '');
+const RG_NAMES = new Map(); const RG_KIT = new WeakMap();
+function withRegions(k) { if (!k || (k.country || 'Sri Lanka') !== 'Sri Lanka') return k; if (RG_KIT.has(k)) return RG_KIT.get(k);
+  const areas = [...(k.areas || [])], km = { ...(k.km || {}) }, road = { ...(k.road || {}) };
+  for (const [full, hub] of REGION_PLACES['Sri Lanka']) { const H = areas.find(a => a.name === hub); if (!H) continue; const nm = RG_SHORT(full); RG_NAMES.set(nm, full); if (areas.some(a => a.name === nm)) continue;
+    areas.push({ ...H, name: nm, region: true });
+    for (const [key, v] of Object.entries(k.km || {})) { const [x, y] = key.split('|'); if (x === hub || y === hub) { const o = x === hub ? y : x; if (o !== nm) km[[nm, o].sort().join('|')] = v; } }
+    for (const [key, v] of Object.entries(k.road || {})) { const [x, y] = key.split('|'); if (x === hub || y === hub) { const o = x === hub ? y : x; road[[nm, o].sort().join('|')] = v; } } }
+  const out = { ...k, areas, km, road }; RG_KIT.set(k, out); return out; }
+const kit = c => withRegions(kits().find(d => (d.country || 'Sri Lanka') === (c || KC)) || null);
 const inKC = d => { const x = String(d.destination || ''); return x === KC || (KC === 'Indonesia' && /bali|indonesia|lombok/i.test(x)); };
 const SAARC_RX = /india|pakistan|bangladesh|nepal|bhutan|maldiv|afghan|sri ?lanka/i;
 /* agents pick places and nights; the system puts them in the route order the admin set */
@@ -214,7 +224,7 @@ export const wayStopsOf = (k, a, b) => (k.wayStops || []).filter(x => x.key === 
 export const wayChosen = (k, s, a, b) => { const key = kmKey(a, b), all = wayStopsOf(k, a, b); const pick = (s.ways || {})[key]; const ch = pick ? all.filter(w => pick.includes(w.stop)) : all.slice(0, 1); return [...ch, ...((s.wayOther || {})[key] || []).map(stop => ({ key, stop, extraKm: 0, fee: 0, text: '', other: true }))]; };
 /* day trips from a base: out in the morning, back to the same hotel in the evening; each uses one full day of the stay */
 export const tripsOf = (s, area, nights) => ((s.trips || {})[area] || []).slice(0, Math.max(0, nights - 1));
-const slHotels = (area) => { const mr = KC === 'Sri Lanka' ? mergedRegion(area) : ''; return (S.portal || []).filter(d => d.kind === 'hotel' && inKC(d) && ((d.city || '').toLowerCase() === area.toLowerCase() || (mr && regionOf(d.city) === mr))); };
+const slHotels = (area) => { const mr = KC === 'Sri Lanka' ? (RG_NAMES.get(area) || mergedRegion(area)) : ''; return (S.portal || []).filter(d => d.kind === 'hotel' && inKC(d) && ((d.city || '').toLowerCase() === area.toLowerCase() || (mr && regionOf(d.city) === mr))); };
 const slActs = (area) => (S.portal || []).filter(d => d.kind === 'tour' && inKC(d)).flatMap(d => (d.items || []).map((x, i) => ({ ...x, key: d.id + ':' + i, currency: d.currency }))).filter(x => (x.city || '').toLowerCase() === area.toLowerCase() && x.type !== 'Transfer');
 export function stopsOf(nights) { const s = []; nights.forEach((a, i) => { if (s.length && s[s.length - 1].area === a) s[s.length - 1].nights++; else s.push({ area: a, nights: 1, first: i }); }); return s; }
 const addDays = (d, n) => { if (!d) return ''; const x = new Date(d + 'T12:00:00'); x.setDate(x.getDate() + n); return x.toISOString().slice(0, 10); };
@@ -321,7 +331,7 @@ P.slbuild = { title: 'Package builder', render() {
     <label>Guests' nationality<input list="slNat" data-act-change="slField" data-k="nationality" value="${esc(s.nationality || '')}" placeholder="e.g. Saudi Arabia"><datalist id="slNat">${['Saudi Arabia', 'United Arab Emirates', 'Kuwait', 'Qatar', 'Bahrain', 'Oman', 'Jordan', 'Lebanon', 'Iraq', 'Egypt', 'India', 'Pakistan', 'Bangladesh', 'Nepal', 'Maldives', 'United Kingdom', 'Germany', 'Russia'].map(n => `<option value="${n}">`).join('')}</datalist>${s.saarc ? '<span class="note">SAARC rates apply</span>' : ''}</label>
     <label>National guide<select data-act-change="slField" data-k="guide"><option value="">${res.pax >= num(k.guideMin || 10) ? 'Included (10+ guests)' : 'No, chauffeur guide only'}</option>${res.pax < num(k.guideMin || 10) ? `<option value="1" ${s.guide ? 'selected' : ''}>Yes, add a national guide</option>` : ''}</select></label>${res.needGuide ? `<label>Guide language<select data-act-change="slField" data-k="guideLang">${String(k.guideLangs || 'English').split(',').map(l => l.trim()).map(l => `<option ${s.guideLang === l ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select></label><label>Guide accommodation<select data-act-change="slField" data-k="guideAcc"><option value="">Not included</option><option value="1" ${s.guideAcc ? 'selected' : ''}>Add guide accommodation</option></select></label>` : ''}</div></div>
     <div class="card"><h2>Where do you want to go? <span class="sub">tap the places, then set the nights. We put them in the best travel order for you.</span></h2>
-    <div class="slareas">${areaList.map(a => `<button class="chip ${chosen.has(a.name) ? 'on' : ''}" data-act="slArea" data-id="${esc(a.name)}">${chosen.has(a.name) ? '✓ ' : '+ '}${esc(a.name)}</button>`).join('')}</div>
+    <div class="slareas">${areaList.filter(a => !a.region).map(a => `<button class="chip ${chosen.has(a.name) ? 'on' : ''}" data-act="slArea" data-id="${esc(a.name)}">${chosen.has(a.name) ? '✓ ' : '+ '}${esc(a.name)}</button>`).join('')}</div>${areaList.some(a => a.region) ? `<div class="slareas" style="margin-top:10px"><span class="note" style="align-self:center;margin-right:4px">Or a whole area, all its hotels:</span>${areaList.filter(a => a.region).map(a => `<button class="chip ${chosen.has(a.name) ? 'on' : ''}" data-act="slArea" data-id="${esc(a.name)}">${chosen.has(a.name) ? '✓ ' : '+ '}${esc(a.name)} – all areas</button>`).join('')}</div>` : ''}
     ${st.length ? `<div class="slroute" style="margin-top:12px">${st.map((x, i) => `<div class="slstop"><span class="sln">${i + 1}</span><b>${esc(x.area)}</b><span class="note">${s.start ? esc(niceD(addDays(s.start, x.first))) + ' – ' + esc(niceD(addDays(s.start, x.first + x.nights))) : ''}</span><span class="sp"></span>
       <div class="stepper"><button data-act="slNights" data-id="${i}" data-k="-1" aria-label="One night less">−</button><input type="number" min="1" max="60" inputmode="numeric" class="slnin" value="${x.nights}" data-act-change="slNightsSet" data-id="${i}" aria-label="Nights in ${esc(x.area)}"><span>night${x.nights > 1 ? 's' : ''}</span><button data-act="slNights" data-id="${i}" data-k="1" aria-label="One night more">+</button></div>${areaOf(k, x.area).flex && st.length > 1 ? `<button class="btn s" data-act="slEnd" data-id="${esc(x.area)}">${s.atEnd?.[x.area] ? 'Move to start' : 'Move to end'}</button>` : ''}<button class="icon d" data-act="slStopDel" data-id="${i}" aria-label="Remove">✕</button></div>`).join('')}</div>` : ''}
     ${want ? `<p class="${have === want ? 'note' : 'warn'}" style="margin-top:10px">${have === want ? `✓ ${have} nights planned, matching your dates.` : `${have} of ${want} nights planned. ${have < want ? 'Add ' + (want - have) + ' more.' : 'Remove ' + (have - want) + '.'}`}</p>` : ''}
