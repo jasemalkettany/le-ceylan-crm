@@ -881,3 +881,4 @@ select[multiple]{background-image:none;padding-right:11px}
 .slgroups{gap:8px}.slgrp{padding:9px 12px}
 .aglogo-n{font-size:14px;color:#1F2A37;white-space:nowrap;padding:0 4px}
 .vcur{width:auto!important;min-height:32px!important;padding:3px 26px 3px 8px!important;font-size:13px;font-weight:600}
+.hdr .vcur,.vcur{color:#1F2A37!important;background-color:#fff!important;min-width:84px!important;max-width:96px}
