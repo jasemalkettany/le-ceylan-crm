@@ -1,6 +1,7 @@
 import { db, doc, collection, updateDoc, setDoc, writeBatch, getDocs, getDoc, sysSend } from './fb.js';
 var parseKitFn; export function setKitParser(f) { parseKitFn = f; }
 import { S, UI, $, esc, num, fmt, today, cfg, coById, toast, openModal, closeModal, save, tagFor, table, field, inp, sel, CURS, photoTag, isAdmin, APPROVAL_COLS, flatLines, confirmBtn, userName, rateTo, compressPhoto } from './core.js';
+import { withTeamCc } from './core.js';
 import { V, EDIT } from './staff.js';
 import { P } from './portal.js';
 import { mediaFor } from './media.js';
@@ -154,6 +155,7 @@ export function mime({ to, cc, subject, text, from, atts, sig, sys = true }) {
   return [...head, ...body, ''].join('\r\n');
 }
 export async function gmailSend(msg, threadId) {
+  if (msg.sys !== false && (/reservation@leceylan\.ae/i.test(msg.from || '') || /reservation@leceylan\.ae/i.test(S.me?.email || ''))) msg = { ...msg, cc: withTeamCc(msg.cc, msg.to) };
   const tok = await gToken();
   const r = await fetch('https://gmail.googleapis.com/gmail/v1/users/me/messages/send', { method: 'POST', headers: { Authorization: 'Bearer ' + tok, 'Content-Type': 'application/json' }, body: JSON.stringify({ raw: b64url(mime(msg)), ...(threadId ? { threadId } : {}) }) });
   const j = await r.json().catch(() => ({})); if (!r.ok) { if (r.status === 401) gTok = null; throw new Error(j.error?.message || 'Gmail refused the email (' + r.status + ')'); } return j;
