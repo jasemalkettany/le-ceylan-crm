@@ -118,3 +118,29 @@ export function initPickers() {
   addEventListener('resize', () => draw());
   new MutationObserver(() => document.querySelectorAll(SEL).forEach(el => { if (!el.dataset.flagged) { el.dataset.flagged = '1'; showFlag(el); } })).observe(document.body, { childList: true, subtree: true });
 }
+
+/* ---------- searchable drop-downs ---------- */
+// Any drop-down with more than 8 choices opens a small list with a search box: type C, then O… and it narrows down.
+let sp = null, spSel = null, spHi = 0;
+const spClose = () => { sp?.remove(); sp = null; spSel = null; };
+function spDraw(q) {
+  const qq = q.trim().toLowerCase(); const opts = [...spSel.options].filter(o => !o.disabled && o.value !== '' || o.text.trim());
+  const a = opts.filter(o => !qq || o.text.toLowerCase().startsWith(qq)), b = qq ? opts.filter(o => !o.text.toLowerCase().startsWith(qq) && o.text.toLowerCase().includes(qq)) : [];
+  const list = [...a, ...b]; spHi = Math.min(spHi, Math.max(0, list.length - 1));
+  sp.querySelector('ul').innerHTML = list.length ? list.map((o, i) => `<li role="option" data-v="${esc(o.value)}" class="${i === spHi ? 'hi' : ''} ${o.value === spSel.value ? 'cur' : ''}">${esc(o.text)}</li>`).join('') : '<li class="none">No match</li>';
+  sp.querySelector('li.hi')?.scrollIntoView({ block: 'nearest' });
+}
+function spPick(v) { const s = spSel; spClose(); if (!s || s.value === v) { s?.focus(); return; } s.value = v; s.dispatchEvent(new Event('input', { bubbles: true })); s.dispatchEvent(new Event('change', { bubbles: true })); s.focus(); }
+function spOpen(sel, first = '') {
+  spClose(); spSel = sel; spHi = 0; const r = sel.getBoundingClientRect();
+  sp = document.createElement('div'); sp.className = 'spop'; sp.innerHTML = `<input type="text" placeholder="Type to search…" aria-label="Search the list"><ul role="listbox"></ul>`;
+  document.body.appendChild(sp); const w = Math.max(r.width, 220); sp.style.width = w + 'px'; sp.style.left = Math.min(r.left + scrollX, scrollX + innerWidth - w - 8) + 'px'; const below = innerHeight - r.bottom > 260; sp.style.top = (below ? r.bottom + scrollY + 2 : r.top + scrollY - 2 - Math.min(300, 40 + sel.options.length * 30)) + 'px';
+  const inp = sp.querySelector('input'); inp.value = first; spDraw(first); inp.focus();
+  inp.addEventListener('input', () => { spHi = 0; spDraw(inp.value); });
+  inp.addEventListener('keydown', e => { const lis = [...sp.querySelectorAll('li[data-v]')]; if (e.key === 'ArrowDown') { spHi = Math.min(spHi + 1, lis.length - 1); spDraw(inp.value); e.preventDefault(); } else if (e.key === 'ArrowUp') { spHi = Math.max(spHi - 1, 0); spDraw(inp.value); e.preventDefault(); } else if (e.key === 'Enter') { const li = lis[spHi]; if (li) spPick(li.dataset.v); e.preventDefault(); } else if (e.key === 'Escape' || e.key === 'Tab') { const s = spSel; spClose(); s?.focus(); } });
+  sp.addEventListener('mousedown', e => { const li = e.target.closest('li[data-v]'); if (li) { e.preventDefault(); spPick(li.dataset.v); } });
+}
+const spOk = el => el && el.tagName === 'SELECT' && !el.multiple && !el.disabled && el.options.length > 8 && !el.closest('.spop');
+addEventListener('mousedown', e => { if (sp && !e.target.closest('.spop')) spClose(); const el = e.target; if (spOk(el) && e.button === 0) { e.preventDefault(); el.focus(); spOpen(el); } }, true);
+addEventListener('keydown', e => { const el = e.target; if (!spOk(el) || sp) return; if (e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey) { e.preventDefault(); spOpen(el, e.key); } else if (e.key === 'Enter' || e.key === ' ' || (e.altKey && e.key === 'ArrowDown')) { e.preventDefault(); spOpen(el); } }, true);
+addEventListener('scroll', e => { if (sp && !e.target.closest?.('.spop')) spClose(); }, true);
