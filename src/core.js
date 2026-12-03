@@ -256,6 +256,7 @@ export function payLinks(co, b, amount, cur) { co = co || {}; const out = []; co
   if (co.paypalMe) { const u = String(co.paypalMe).replace(/^https?:\/\/(www\.)?paypal\.me\//i, '').replace(/\/.*$/, ''); if (u) out.push({ label: 'PayPal', url: `https://paypal.me/${encodeURIComponent(u)}${amt ? '/' + amt + (cur || '') : ''}` }); }
   if (co.ziinaLink) out.push({ label: 'Ziina (card, Apple Pay, Google Pay)', url: co.ziinaLink });
   if (co.wioLink) out.push({ label: 'Wio payment link', url: co.wioLink });
+  if (co.otherLink) out.push({ label: co.otherLinkName || 'Pay online', url: co.otherLink });
   return out.filter(x => /^https?:\/\//i.test(x.url)); }
 /* the four companies carry their legal names (renamed once, by the first admin who opens the CRM) */
 let coNamesDone = false;
