@@ -53,9 +53,10 @@ export function staffBar() { document.getElementById('qmBar')?.remove(); // ever
 /* staff: new visa requests from agents pop up at the top, and one email goes to reservations (sent once, by the first team member online) */
 const vzSent = new Set();
 const rgSent = new Set();
+const __llc = () => ((cfg().companies || []).find(c => /uae|emirates/i.test(c.country || '') && !/curative/i.test((c.group || '') + c.name)) || {}).id || '';
 function signupWatch() { for (const g of (S.registrations || []).filter(g => (g.status || 'New request') === 'New request' && !g.notifiedAt)) { if (rgSent.has(g.id)) continue; rgSent.add(g.id); const to = (cfg().portal || {}).email || 'reservation@leceylan.me';
     updateDoc(doc(db, 'registrations', g.id), { notifiedAt: new Date().toISOString() }).then(() => { const text = `New agent sign-up from the website:\n\nAgency: ${g.agency || ''}\nName: ${g.name || ''}\nEmail: ${g.email || ''}\nPhone: ${g.phone || ''}\nCountry: ${g.country || ''}\nCurrency: ${g.currency || ''}\nLicence / IATA: ${g.license || ''}\n\nReview it in the CRM: https://crm.leceylan.ae/#/registrations`;
-      toast('🆕 New agent sign-up: ' + (g.agency || '')); return sysSend({ to, subject: `New agent sign-up – ${g.agency || ''}`, text, html: text.replace(/\n/g, '<br>') }); }).catch(e => console.warn('signup notify', e)); } }
+      toast('🆕 New agent sign-up: ' + (g.agency || '')); return sysSend({ co: __llc(), to, subject: `New agent sign-up – ${g.agency || ''}`, text, html: text.replace(/\n/g, '<br>') }); }).catch(e => console.warn('signup notify', e)); } }
 export function visaWatch() { signupWatch(); const nw = (S.visaRequests || []).filter(v => (v.status || 'New request') === 'New request'); let bar = document.getElementById('vzBar');
   bar?.remove();
   for (const v of nw) { if (v.notifiedAt || vzSent.has(v.id)) continue; vzSent.add(v.id);
@@ -63,5 +64,5 @@ export function visaWatch() { signupWatch(); const nw = (S.visaRequests || []).f
     updateDoc(doc(db, 'visaRequests', v.id), { notifiedAt: new Date().toISOString(), notifiedBy: S.me?.name || '' }).then(() => {
       const f = v.form || {}; const rows = [['Agent', v.agentName || agentName(v.agentId) || ''], ['Visa', v.country || ''], ['Traveller', v.name || ''], ['Nationality', v.nationality || ''], ['Date of birth', f.dob || ''], ['Place of birth', f.birthPlace || ''], ['Passport', f.passportNo || ''], ['Arrival', v.travelDate || ''], ['Files', String(v.fileCount || 0)]];
       const text = 'New visa request from the agent portal:\n\n' + rows.map(r => r[0] + ': ' + r[1]).join('\n') + '\n\nOpen it in the CRM: https://crm.leceylan.ae/#/visareq';
-      return sysSend({ to, subject: `New visa request – ${v.country || ''} – ${v.name || ''} (${v.agentName || ''})`, text, html: text.replace(/\n/g, '<br>') }); }).catch(e => console.warn('visa notify', e)); }
+      return sysSend({ co: __llc(), to, cc: /sri ?lanka/i.test(v.country || '') ? 'reservation@curativevacations.com' : '', subject: `New visa request – ${v.country || ''} – ${v.name || ''} (${v.agentName || ''})`, text, html: text.replace(/\n/g, '<br>') }); }).catch(e => console.warn('visa notify', e)); }
 }

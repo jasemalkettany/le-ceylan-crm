@@ -1,7 +1,7 @@
 import { photoTag, dayDate, prettyDate } from './core.js';
 import { photosField, programBuilder, dayPicker } from './widgets.js';
 export { dayPicker };
-import { S, UI, esc, num, fmt, today, cfg, agentName, userName, byNew, tagFor, qMatch, sel, inp, area, field, agentOpts, table, LINE_TYPES, MEALS, DEST, CURS, CURS_MAIN, isAdmin, destArt, ROLES, roleName } from './core.js';
+import { inCo, S, UI, esc, num, fmt, today, cfg, agentName, userName, byNew, tagFor, qMatch, sel, inp, area, field, agentOpts, table, LINE_TYPES, MEALS, DEST, CURS, CURS_MAIN, isAdmin, destArt, ROLES, roleName } from './core.js';
 import { V, EDIT } from './staff.js';
 import { priceGrid, dayPriceCard } from './pkgprice.js';
 
@@ -85,7 +85,7 @@ EDIT.offer = r => `<div class="card"><h2>${esc(r.title || 'New offer')} ${tagFor
 
 /* ---------- portal requests ---------- */
 V.requests = { title: 'Portal requests', render() {
-  const r = S.requests.filter(x => x.kind !== 'staffQuote' && x.kind !== 'qMsg').filter(qMatch).sort(byNew);
+  const r = S.requests.filter(inCo).filter(x => x.kind !== 'staffQuote' && x.kind !== 'qMsg').filter(qMatch).sort(byNew);
   return `<div class="card">${table(['Received', 'Agent', 'Request', 'Dates', 'Pax', 'Status'], r.map(x => `<tr class="click" data-go="request/${esc(x.id)}"><td>${esc((x.createdAt || '').slice(0, 10))}</td><td><b>${esc(agentName(x.agentId))}</b><div class="note">${esc(x.byName)}</div></td><td>${esc(x.title || 'Availability request')}</td><td>${esc(x.arrival)} → ${esc(x.departure)}</td><td>${num(x.adults)}A ${num(x.children) ? num(x.children) + 'C' : ''}</td><td>${tagFor(x.status || 'New request')}</td></tr>`), 'No requests from agents yet.')}</div>`;
 } };
 EDIT.request = r => `<div class="card"><h2>${esc(r.title || 'Availability request')} ${tagFor(r.status || 'New request')}</h2>

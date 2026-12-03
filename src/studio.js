@@ -2,7 +2,7 @@ import { publicPay } from './company.js';
 // Staff side of the agent portal: Sri Lanka builder settings, offer audiences, sign-ups, visa requests,
 // agent quotations follow-up, contacts and email campaigns, public register/unsubscribe pages.
 import { db, auth, doc, collection, setDoc, updateDoc, getDoc, deleteDoc, createLogin, sendPasswordResetEmail, getDocs, query, orderBy, limit, sysSend } from './fb.js';
-import { S, UI, $, esc, num, fmt, today, cfg, toast, openModal, closeModal, save, table, field, inp, sel, area, tagFor, isAdmin, confirmBtn, userName, CURS } from './core.js';
+import { inCo, S, UI, $, esc, num, fmt, today, cfg, toast, openModal, closeModal, save, table, field, inp, sel, area, tagFor, isAdmin, confirmBtn, userName, CURS } from './core.js';
 import { V, EDIT } from './staff.js';
 import { redraw, gmailSend, tiers, setKitParser } from './more.js';
 
@@ -371,14 +371,14 @@ for (const k of ['offer', 'itinerary']) { const base = EDIT[k]; if (!base) conti
 
 /* ---------- agent sign-ups ---------- */
 V.registrations = { title: 'Agent sign-ups', render() {
-  const r = (S.registrations || []).slice().sort((a, b) => __cs(b.createdAt).localeCompare(__cs(a.createdAt)));
+  const r = (S.registrations || []).filter(inCo).sort((a, b) => __cs(b.createdAt).localeCompare(__cs(a.createdAt)));
   return `<div class="pagehead"><div><h1>Agent sign-ups</h1><p class="lead">Agencies that registered from the portal. Approving creates the agent and their login, and emails them a set-password link.</p></div><button class="btn" data-act="copyReg">Copy registration link</button></div>
   <div class="card">${table(['Date', 'Agency', 'Contact', 'Country', 'Currency', 'Status', ''], r.map(x => `<tr class="click" data-act="regReview" data-id="${esc(x.id)}"><td class="note">${esc((x.createdAt || '').slice(0, 10))}</td><td><b>${esc(x.agency)}</b><div class="note">${esc(x.license || '')}</div></td><td>${esc(x.name)}<div class="note">${esc(x.email)} · ${esc(x.phone)}</div></td><td>${esc(x.country)}</td><td>${esc(x.currency)}</td><td>${tagFor(x.status || 'New request')}${x.lastMsg ? `<div class="note" title="${esc(x.lastMsg)}">asked ${esc(String(x.lastMsgAt || '').slice(0, 10))}</div>` : ''}</td><td>${x.status === 'Approved' ? '' : `<div class="row"><button class="btn s p" data-act="regReview" data-id="${esc(x.id)}">Review & approve</button><button class="btn s" data-act="regAsk" data-id="${esc(x.id)}" data-k="more">Ask for more</button><button class="btn s d" data-act="rejectReg" data-id="${esc(x.id)}">Reject</button></div>`}</td></tr>`), 'No sign-ups yet.')}</div>`;
 } };
 
 /* ---------- visa requests ---------- */
 V.visareq = { title: 'Visa requests', render() {
-  const r = (S.visaRequests || []).slice().sort((a, b) => __cs(b.createdAt).localeCompare(__cs(a.createdAt)));
+  const r = (S.visaRequests || []).filter(inCo).sort((a, b) => __cs(b.createdAt).localeCompare(__cs(a.createdAt)));
   return `<div class="pagehead"><div><h1>Visa requests</h1><p class="lead">Sent by agents from the portal with their documents.</p></div></div>
   <div class="card">${table(['Date', 'Agent', 'Country', 'Traveller', 'Travel', 'Files', 'Status · application'], r.map(x => `<tr><td class="note">${esc((x.createdAt || '').slice(0, 10))}</td><td>${esc(x.agentName)}<div class="note">${esc(x.byName)}</div></td><td>${esc(x.country)}</td><td>${esc(x.name)}<div class="note">${esc(x.nationality || '')}</div></td><td>${esc(x.travelDate || '')}</td><td><button class="btn s p" data-act="vzDetails" data-id="${esc(x.id)}">Details</button> <button class="btn s" data-act="visaFiles" data-id="${esc(x.id)}">${num(x.fileCount)} files</button></td><td><select data-act-change="visaStatus" data-id="${esc(x.id)}">${[...new Set(['New request', 'In progress', 'Applied', 'Completed', 'Rejected', x.status || 'New request'])].map(s => `<option ${s === (x.status || 'New request') ? 'selected' : ''}>${s}</option>`).join('')}</select>
   <div class="vzapp"><input placeholder="Application no." value="${esc(x.appNo || '')}" data-act-change="visaSet" data-id="${esc(x.id)}" data-k="appNo"><input type="date" title="Expected date" value="${esc(x.expectedDate || '')}" data-act-change="visaSet" data-id="${esc(x.id)}" data-k="expectedDate"></div><div class="note">Application no. · expected date (the agent sees both)</div></td></tr>`), 'No visa requests yet.')}</div>`;

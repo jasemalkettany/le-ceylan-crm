@@ -72,7 +72,16 @@ export const bkAgent = b => agentName(b.agent) || (b.direct ? (b.clientName ? b.
 export const supName = (id, l) => (S.suppliers.find(a => a.id === id) || {}).name || l?.supplierName || '';
 export const userName = id => { const u = S.users.find(x => x.id === id); return u?.name || u?.email || ''; };
 export const curCo = () => { let v = ''; try { v = localStorage.getItem('lc_co') || ''; } catch (e) { } const al = S.me?.companies || []; if (al.length && !al.includes(v)) return al.length === 1 ? al[0] : ''; return v; };
-export const inCo = r => { if (curCo()) return !r.company || r.company === curCo() || r.opCompany === curCo(); const al = S.me?.companies; return !al?.length || !r.company || al.includes(r.company); };
+/* Agent-side records (agents, sign-ups, visa and portal requests) belong to Le Ceylan LLC; Indonesia also to PT Le Ceylan Bali; Sri Lanka also to Le Ceylan Sri Lanka and Curative. */
+const agentSide = r => !r.company && !!(r.agentId || r.agency || /^AG-/.test(r.code || '') || r.fileCount !== undefined);
+export const coFor = r => { const cos = cfg().companies || []; const id = f => (cos.find(f) || {}).id; const grp = c => (c.group || '') + ' ' + (c.name || '');
+  const llc = id(c => /uae|emirates/i.test(c.country || '') && !/curative/i.test(grp(c))) || id(c => /llc/i.test(c.name || '')); const out = [llc];
+  const t = r.agency ? '' : [r.country && r.fileCount !== undefined ? r.country : '', r.destination, r.dest, r.title, r.routeText, r.rec?.dest].filter(Boolean).join(' ');
+  if (/indonesia|bali|lombok|komodo|java/i.test(t)) out.push(id(c => /indonesia/i.test(c.country || '')));
+  if (/sri ?lanka|colombo|kandy|galle|ella|sigiriya|bentota/i.test(t)) out.push(id(c => /sri lanka/i.test(c.country || '') && !/curative/i.test(grp(c))), id(c => /curative/i.test(grp(c))));
+  return out.filter(Boolean); };
+export const inCo = r => { if (agentSide(r)) { const cs = coFor(r); if (curCo()) return cs.includes(curCo()); const al = S.me?.companies; return !al?.length || cs.some(c => al.includes(c)); }
+  if (curCo()) return !r.company || r.company === curCo() || r.opCompany === curCo(); const al = S.me?.companies; return !al?.length || !r.company || al.includes(r.company); };
 export const fx = (amt, from, to) => { const r = cfg().fx || {}; if (from === to) return num(amt); const a = num(r[from]), b = num(r[to]); if (!a || !b) return NaN; return num(amt) * a / b; };
 globalThis.__cs = v => typeof v === 'string' ? v : v && v.seconds !== undefined ? new Date(v.seconds * 1000).toISOString() : v && typeof v.toDate === 'function' ? v.toDate().toISOString() : v ? String(v) : '';
 export const byNew = (a, b) => __cs(b.createdAt).localeCompare(__cs(a.createdAt));
