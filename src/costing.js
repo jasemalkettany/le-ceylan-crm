@@ -3,7 +3,7 @@
 // system reads (transport, activities, hotels, misc) are rebuilt from them by syncCost().
 import { regionOf } from './regions.js';
 import { db, doc, getDoc, setDoc, collection } from './fb.js';
-import { S, UI, esc, num, fmt, today, addDays, cfg, coById, field, table, ROOM_TYPES, nightsBetween, CURS, DEST, totals, rateTo, openModal, closeModal, toast, personFields, splitName, finalPP } from './core.js';
+import { S, UI, esc, num, fmt, today, addDays, cfg, coById, field, table, ROOM_TYPES, nightsBetween, CURS, DEST, totals, rateTo, openModal, closeModal, toast, personFields, splitName, finalPP, SUPP_PER, suppQty, suppNet } from './core.js';
 import { programBuilder } from './widgets.js';
 import { buildDoc } from './docs.js';
 import { toursFor } from './daytours.js';
@@ -176,10 +176,21 @@ function hotels(q) {
     ${field('Meal plan', PS(`hotels.${i}.meal`, [['RO', 'Room only'], ['BB', 'Bed & breakfast'], ['HB', 'Half board'], ['FB', 'Full board'], ['AI', 'All inclusive']], h.meal || 'BB'))}${field('Currency', PS(`hotels.${i}.currency`, curList(h.currency), h.currency || 'USD'))}</div>
     <div class="grid internal" style="margin-top:6px"><label>Availability by ${help('Only our team sees this. Who checked or gave the availability, e.g. Nadun at the hotel, or RateHawk.')}<input data-path="hotels.${i}.availBy" list="staffDL" value="${esc(h.availBy || '')}" placeholder="e.g. Nadun – hotel reservations"></label><label>Special rate by ${help('Only our team sees this. Who gave the special rate, and any reference, so booking is easy.')}<input data-path="hotels.${i}.rateBy" value="${esc(h.rateBy || '')}" placeholder="e.g. Sales manager, offer ref SP-221"></label></div>
     ${h.name ? `<details class="gm"><summary class="note">Show ${esc(h.name)} on Google Maps</summary>${gmapFrame(`${h.name}, ${h.area || ''}, ${h.dest || (q.destinations || [])[0] || 'Sri Lanka'}`)}</details>` : ''}
-    <div class="scroll"><table class="rooms"><thead><tr><th>Occupancy</th><th class="num">Rooms</th><th class="num">Rate per room per night</th></tr></thead><tbody>${OCC.map(([k, l]) => `<tr><td>${l}</td><td class="num">${P(`hotels.${i}.rooms.${k}.n`, h.rooms?.[k]?.n ?? '', 'number', 'min="0" class="sm"')}</td><td class="num">${P(`hotels.${i}.rooms.${k}.rate`, h.rooms?.[k]?.rate ?? '', 'number', 'step="any" class="md"')}</td></tr>`).join('')}</tbody></table></div></div>`; }).join('');
+    <div class="scroll"><table class="rooms"><thead><tr><th>Occupancy</th><th class="num">Rooms</th><th class="num">Rate per room per night</th></tr></thead><tbody>${OCC.map(([k, l]) => `<tr><td>${l}</td><td class="num">${P(`hotels.${i}.rooms.${k}.n`, h.rooms?.[k]?.n ?? '', 'number', 'min="0" class="sm"')}</td><td class="num">${P(`hotels.${i}.rooms.${k}.rate`, h.rooms?.[k]?.rate ?? '', 'number', 'step="any" class="md"')}</td></tr>`).join('')}</tbody></table></div>
+    <div class="supps"><div class="row" style="flex-wrap:wrap;gap:6px;align-items:center"><b style="margin-right:4px">Supplements</b>${suppQuick(h).map(([nm, per]) => `<button class="btn s ${/christmas|new year|perahera/i.test(nm) ? 'p' : ''}" data-act="supAdd" data-id="${i}" data-k="${esc(nm)}" data-per="${per}">+ ${esc(nm)}</button>`).join('')}</div>
+    ${(h.supps || []).length ? `<table class="lines" style="margin-top:6px"><thead><tr><th>Supplement</th><th>Charged</th><th class="num">Price (${esc(h.currency || '')})</th><th class="num">× how many</th><th class="num">Total</th><th></th></tr></thead><tbody>${h.supps.map((x, k) => `<tr><td>${P(`hotels.${i}.supps.${k}.name`, x.name, 'text', 'style="min-width:190px"')}</td><td>${PS(`hotels.${i}.supps.${k}.per`, SUPP_PER, x.per || 'pp')}</td><td class="num">${P(`hotels.${i}.supps.${k}.price`, x.price ?? '', 'number', 'step="any" class="md"')}</td><td class="num">${P(`hotels.${i}.supps.${k}.qty`, x.qty ?? '', 'number', `min="0" class="sm" placeholder="${suppQty({ ...x, qty: 0 }, h)}"`)}</td><td class="num"><b>${esc(fmt(num(x.price) * suppQty(x, h), h.currency))}</b></td><td><button class="icon d" data-act="supDel" data-id="${i}" data-k="${k}" aria-label="Remove">✕</button></td></tr>`).join('')}</tbody></table><p class="note" style="margin:4px 0 0">"× how many" is worked out from the rooms, guests and nights; type a number to change it.</p>` : ''}</div></div>`; }).join('');
 }
 const VIEWS = ['Ocean view', 'Partial ocean view', 'Sea view', 'Beach front', 'City view', 'Mountain view', 'Hill view', 'Lake view', 'Lagoon view', 'River view', 'Pool view', 'Garden view', 'Jungle view', 'Rice field view', 'Tea estate view'];
-const hNet = h => { const n = nightsBetween(h.checkIn, h.checkOut); return OCC.reduce((s, [k]) => s + num(h.rooms?.[k]?.n) * num(h.rooms?.[k]?.rate) * n, 0); };
+const hNet = h => { const n = nightsBetween(h.checkIn, h.checkOut); return OCC.reduce((s, [k]) => s + num(h.rooms?.[k]?.n) * num(h.rooms?.[k]?.rate) * n, 0) + suppNet(h); };
+/* supplements: the quick buttons offered for a hotel stay; Christmas / New Year only when the stay covers that night, Perahera only in Kandy */
+const nightsOn = (h, md) => { if (!h.checkIn || !h.checkOut) return false; for (let d = h.checkIn; d < h.checkOut; d = addDays(d, 1)) if (d.slice(5) === md) return true; return false; };
+function suppQuick(h) { const out = [];
+  if (nightsOn(h, '12-24') || nightsOn(h, '12-25')) out.push(['Christmas gala dinner', 'pp']);
+  if (nightsOn(h, '12-31')) out.push(["New Year's Eve gala dinner", 'pp']);
+  if (/kandy/i.test(h.area || '') || /kandy/i.test((S.suppliers || []).find(x => x.id === h.supplierId)?.city || '')) out.push(['Perahera supplement', 'rn']);
+  out.push(['Extra bed', 'rn'], ['Peak season surcharge', 'rn'], ['Compulsory dinner', 'pp'], ['Other supplement', 'pp']); return out; }
+const suppRate = (h, name) => { const k = name.toLowerCase(); const rx = /christmas/.test(k) ? /christmas|x-?mas|24(th)? dec/i : /new year/.test(k) ? /new ?year|nye|31(st)? dec|gala/i : /perahera/.test(k) ? /perahera/i : /extra bed/.test(k) ? /extra bed/i : null; if (!rx || !h.supplierId) return null;
+  return (S.rates || []).filter(r => r.supplierId === h.supplierId && rx.test(r.service || '') && (!r.validTo || !h.checkIn || r.validTo >= h.checkIn)).sort((a, b) => String(b.validFrom || '').localeCompare(String(a.validFrom || '')))[0] || null; };
 /* fill the room rate from the contract for the stay dates */
 /* rooms from the travellers: 1 adult a single, 3 adults in one room a triple, otherwise doubles (and a single for an odd adult) */
 function roomSplit(q, h) { const A = Math.max(1, num(q.adults) || 1); const R = Math.max(1, num(q.roomsN) || (A === 3 ? 1 : Math.ceil(A / 2))); const base = Math.floor(A / R), extra = A % R; const sizes = Array.from({ length: R }, (_, k) => base + (k < extra ? 1 : 0));
@@ -310,6 +321,8 @@ export function costingTop(q) {
 export const COST_A = {
   qHelp(t, el) { document.querySelectorAll('.qpop').forEach(x => x.remove()); const b = el.getBoundingClientRect(); const d = document.createElement('div'); d.className = 'qpop'; d.textContent = t; d.style.top = (b.bottom + scrollY + 6) + 'px'; d.style.left = Math.max(8, Math.min(b.left + scrollX - 120, innerWidth - 300)) + 'px'; document.body.appendChild(d); setTimeout(() => document.addEventListener('click', function f(e) { if (!d.contains(e.target)) { d.remove(); document.removeEventListener('click', f); } }), 0); },
   rtAdd() { const q = UI.edit.rec; q.route = q.route || []; const last = q.route[q.route.length - 1]; q.route.push({ from: last ? (last.to || last.from) : 'Airport', to: '', km: '', acts: [], kind: 'move' }); UI.redraw(); },
+  supAdd(i, el) { const q = UI.edit.rec; const h = q.hotels[+i]; if (!h) return; const nm = el.dataset.k; const rt = suppRate(h, nm); (h.supps = h.supps || []).push({ name: /^Other/.test(nm) ? '' : nm, per: rt ? (/night/i.test(rt.unit || '') ? (/person/i.test(rt.unit || '') ? 'ppn' : 'rn') : /room/i.test(rt.unit || '') ? 'room' : /person/i.test(rt.unit || '') ? 'pp' : el.dataset.per) : el.dataset.per, price: rt ? rt.cost : '', qty: '' }); if (rt) toast('Price from the contract: ' + fmt(rt.cost, rt.currency)); UI.markDirty?.(); UI.redraw(); },
+  supDel(i, el) { const q = UI.edit.rec; (q.hotels[+i]?.supps || []).splice(+el.dataset.k, 1); UI.markDirty?.(); UI.redraw(); },
   rtViaAdd(i) { const r = UI.edit.rec.route[+i]; (r.via = r.via || []).push(''); UI.redraw(); },
   rtViaDel(i, el) { const q = UI.edit.rec; const r = q.route[+i]; (r.via || []).splice(+el.dataset.k, 1); costHook(q, `route.${i}.via.0`); UI.redraw(); },
   rtDel(i) { UI.edit.rec.route.splice(+i, 1); UI.redraw(); },
@@ -409,6 +422,7 @@ export function costHook(q, path) {
     if (isBali(q)) { r0.svc = ''; r0.svcManual = false; r0.svcNone = false; } return true; }
   if (false) { const r = q.route[+m[1]]; if (isBali(q)) { r.svc = ''; r.svcManual = false; r.svcNone = false; } const k = kmOf(r.from, r.to, (q.destinations || [])[0]); r.km = k === '' ? (r.from === r.to ? 0 : r.km) : k; if (r.trip) { const t = kmOf(r.to || r.from, r.trip, (q.destinations || [])[0]); if (t !== '') r.km = num(r.km) + 2 * num(t); } if (m[2] === 'to') { const nx = q.route[+m[1] + 1]; if (nx && !nx.from) nx.from = r.to; } return true; }
   if (/^hotels\.\d+\.scope$/.test(path)) return true;
+  if (/^hotels\.\d+\.supps\./.test(path)) return true;
   if (path === 'veh.type' && isBali(q)) { (q.route || []).forEach(r => { if (!r.svcManual) r.svc = ''; }); return true; }
   m = path.match(/^route\.(\d+)\.svc$/); if (m) { const r = q.route[+m[1]]; r.svcEst = ''; r.svcManual = true; r.svcNone = !r.svc; return true; }
   m = path.match(/^route\.(\d+)\.(cars|svcPrice)$/); if (m) return true;

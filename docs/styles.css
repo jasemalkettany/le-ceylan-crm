@@ -841,3 +841,4 @@ body.staff .aglogo{display:none}
 .pdfview{width:100%;height:76vh;border:1px solid #E1E9F1;border-radius:8px;background:#525659}
 .pdfmodal{width:min(1000px,96vw)!important;max-width:96vw!important}
 .hdr .aglogo{margin:0 12px 0 8px;padding:0;border-left:0}
+.supps{margin-top:10px;padding:10px 12px;background:#F7FAFC;border:1px solid #E6EDF3;border-radius:8px}

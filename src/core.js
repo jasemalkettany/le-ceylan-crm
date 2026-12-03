@@ -91,7 +91,12 @@ export function tagFor(s) {
 /* money — a costing has four sections, each line in its own currency */
 export const ROOM_TYPES = [['SGL', 'Single', 1], ['DBL', 'Double', 2], ['TPL', 'Triple', 3], ['QUAD', 'Quad', 4], ['EXB', 'Extra bed', 1], ['CWB', 'Child w/ bed', 1], ['CNB', 'Child no bed', 1], ['GUIDE', 'Guide room', 0]];
 export const nightsBetween = (a, b) => (a && b) ? Math.max(0, Math.round((new Date(b + 'T00:00:00Z') - new Date(a + 'T00:00:00Z')) / 864e5)) : 0;
-export function hotelNet(h) { const n = nightsBetween(h.checkIn, h.checkOut); return ROOM_TYPES.reduce((s, [k]) => s + num(h.rooms?.[k]?.n) * num(h.rooms?.[k]?.rate) * n, 0); }
+/* hotel supplements (gala dinners, Perahera, extra bed…): price × how many, worked out from the rooms, guests and nights */
+export const SUPP_PER = [['pp', 'Per person'], ['ppn', 'Per person per night'], ['room', 'Per room'], ['rn', 'Per room per night'], ['once', 'Once']];
+export function suppQty(x, h) { if (num(x.qty) > 0) return num(x.qty); const n = nightsBetween(h.checkIn, h.checkOut) || 1; const rooms = ROOM_TYPES.filter(([k]) => !['EXB', 'CWB', 'CNB', 'GUIDE'].includes(k)).reduce((s, [k]) => s + num(h.rooms?.[k]?.n), 0) || 1; const pax = Math.max(1, hotelPax(h));
+  return { pp: pax, ppn: pax * n, room: rooms, rn: rooms * n, once: 1 }[x.per || 'pp'] || 1; }
+export const suppNet = h => (h.supps || []).reduce((s, x) => s + num(x.price) * suppQty(x, h), 0);
+export function hotelNet(h) { const n = nightsBetween(h.checkIn, h.checkOut); return ROOM_TYPES.reduce((s, [k]) => s + num(h.rooms?.[k]?.n) * num(h.rooms?.[k]?.rate) * n, 0) + suppNet(h); }
 export function hotelPax(h) { return ROOM_TYPES.reduce((s, [k, , occ]) => s + num(h.rooms?.[k]?.n) * occ, 0); }
 export function transportNet(t) { if (t.method === 'fixed') return num(t.qty || 1) * num(t.price); if (t.method === 'package') return num(t.pax) * num(t.price); return num(t.km) * num(t.perKm) + num(t.days) * num(t.perDay) + num(t.extras); }
 export const activityNet = a => (a.per === 'group' ? 1 : num(a.pax)) * num(a.price) * Math.max(1, num(a.qty || 1));
@@ -120,7 +125,7 @@ export function flatLines(q) {
   if (q.flat) return q.flat;
   const t = totals(q); const ratio = t.net ? t.sell / t.net : 1; const out = [];
   const push = (sec, idx, it, type, date, desc, netLocal) => { const net = netLocal * rateTo(it.currency || q.currency, q); out.push({ sec, idx, type, date: date || '', desc, supplier: it.supplierId || '', supplierName: it.supplierName || it.name || '', meal: it.meal || '', conf: it.conf || '', paid: Array.isArray(it.pays) ? it.pays.reduce((a, p) => a + num(p.amount), 0) : num(it.paid), currency: it.currency || q.currency, netLocal, net, sell: isNaN(net) ? 0 : net * ratio }); };
-  if (q.hotelsIncluded !== false) (q.hotels || []).forEach((h, i) => { const n = nightsBetween(h.checkIn, h.checkOut); const rooms = ROOM_TYPES.filter(([k]) => num(h.rooms?.[k]?.n)).map(([k]) => num(h.rooms[k].n) + ' ' + k).join(', '); push('hotels', i, h, 'Hotel', h.checkIn, `${h.name || 'Hotel'}${h.category ? ' · ' + h.category : ''} · ${rooms || 'rooms'} · ${n} night${n === 1 ? '' : 's'}${h.meal ? ' · ' + h.meal : ''}`, hotelNet(h)); });
+  if (q.hotelsIncluded !== false) (q.hotels || []).forEach((h, i) => { const n = nightsBetween(h.checkIn, h.checkOut); const rooms = ROOM_TYPES.filter(([k]) => num(h.rooms?.[k]?.n)).map(([k]) => num(h.rooms[k].n) + ' ' + k).join(', '); push('hotels', i, h, 'Hotel', h.checkIn, `${h.name || 'Hotel'}${h.category ? ' · ' + h.category : ''} · ${rooms || 'rooms'} · ${n} night${n === 1 ? '' : 's'}${h.meal ? ' · ' + h.meal : ''}${(h.supps || []).filter(x => x.name && num(x.price)).length ? ' · incl. ' + h.supps.filter(x => x.name && num(x.price)).map(x => x.name).join(', ') : ''}`, hotelNet(h)); });
   if (q.transportIncluded !== false) (q.transport || []).forEach((t, i) => push('transport', i, t, t.method === 'package' ? 'Package' : 'Transport', t.date, t.desc || t.vehicle || 'Transport', transportNet(t)));
   (q.activities || []).forEach((a, i) => push('activities', i, a, 'Activity', a.date, a.name || 'Activity', activityNet(a)));
   (q.misc || []).forEach((m, i) => push('misc', i, m, 'Other', m.date, m.desc || 'Service', miscNet(m)));
