@@ -411,3 +411,4 @@ export const RH_A = {
   rhJump() { $('#rhRooms')?.scrollIntoView({ behavior: 'smooth' }); },
   rhOpenRecent(id, el) { const s = hs(); if (el.dataset.cin) { s.cin = el.dataset.cin; s.cout = el.dataset.cout; } location.hash = '#/hotel/' + id; },
 };
+globalThis.__rhDbg = { stayQuote, offersFor, results, hs: () => hs() };
