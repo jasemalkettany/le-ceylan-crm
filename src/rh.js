@@ -6,6 +6,9 @@ import { withMedia } from './media.js';
 import { coordOf } from './geo.js';
 import { redraw, reqModal } from './more.js';
 import { money, agentCur, conv, AREAS, liveOffers, liveItins } from './agentx.js';
+import { regionsOf, regionOf, isRegion } from './regions.js';
+/* area filter: a plain area, or a whole region written as R:South coast */
+const cityOk = (h, c) => !c || (String(c).startsWith('R:') ? regionOf(h.city, h.destination) === c.slice(2) : h.city === c);
 
 const go = h => `href="#/${h}"`;
 const portal = () => cfg().portal || {};
@@ -80,8 +83,8 @@ const PREFS = [['sea', 'Sea / ocean view', /sea|ocean|beach/i], ['villa', 'Villa
 /* ---------- RateHawk-style search bar: destination or hotel name, dates, rooms and guests ---------- */
 function qbar(compact) {
   const s = hs(); const hl = hotels();
-  const opts = [...new Set([...hl.map(h => h.destination), ...hl.map(h => h.city).filter(Boolean).map(c => c), ...hl.map(h => h.name)])].filter(Boolean);
-  const val = s.q || s.city || s.dest || '';
+  const opts = [...new Set([...hl.map(h => h.destination), ...regionsOf('Sri Lanka').map(([r]) => r), ...hl.map(h => h.city).filter(Boolean).map(c => c), ...hl.map(h => h.name)])].filter(Boolean);
+  const val = s.q || String(s.city || '').replace(/^R:/, '') || s.dest || '';
   return `<div class="rh-qbar ${compact ? 'c' : ''}"><label class="q"><span>Destination or hotel name</span><input id="qb_q" list="qb_list" value="${esc(val)}" placeholder="Colombo, Bali, Maldives or a hotel" autocomplete="off"><datalist id="qb_list">${opts.map(o => `<option value="${esc(o)}">`).join('')}</datalist></label>
   <label><span>Check-in</span><input id="qb_cin" type="date" value="${esc(s.cin)}" min="${today()}"></label><label><span>Check-out</span><input id="qb_cout" type="date" value="${esc(s.cout)}" min="${today()}"></label>
   <label class="sm"><span>Rooms</span><input id="qb_rooms" type="number" min="1" value="${esc(s.rooms || 1)}"></label><label class="sm"><span>Adults</span><input id="qb_ad" type="number" min="1" value="${esc(s.adults || s.guests || 2)}"></label><label class="sm"><span>Children</span><input id="qb_ch" type="number" min="0" value="${esc(s.children || 0)}"></label>
@@ -94,9 +97,10 @@ const COUNTRIES = ['Sri Lanka', 'Indonesia', 'Maldives', 'Thailand', 'Malaysia',
 const ctyOf = d => d === 'Bali' ? 'Indonesia' : d;
 export const BUILD_DEST = [['Sri Lanka', 'slbuild', 'Pick the places and nights. We order the route, choose hotels, car and guide, and write the itinerary.'], ['Indonesia', 'idbuild', 'Bali and beyond: choose your areas and nights, hotels, transfers and tours.']];
 export const BUILD_SOON = ['Thailand', 'Malaysia', 'UAE'];
-function whereList(cs) { const hl = hotels(); return [...new Set([...cs, ...cs.flatMap(c => AREAS[c] || []), ...hl.map(h => h.city).filter(c => c && c !== 'Bali')])]; }
+function whereList(cs) { const hl = hotels(); return [...new Set([...cs, ...cs.flatMap(c => regionsOf(c).map(([r]) => r)), ...cs.flatMap(c => AREAS[c] || []), ...hl.map(h => h.city).filter(c => c && c !== 'Bali')])]; }
 function whereOf(v, cs) { const q = String(v || '').trim().toLowerCase(); if (!q) return { c: cs[0], ar: '' };
   const c = cs.find(x => x.toLowerCase() === q) || (q === 'bali' ? 'Indonesia' : ''); if (c) return { c, ar: q === 'bali' ? 'Bali' : '' };
+  for (const x of cs) { const rg = regionsOf(x).find(([r]) => r.toLowerCase() === q); if (rg) return { c: x, ar: 'R:' + rg[0] }; }
   for (const x of cs) { const ar = (AREAS[x] || []).find(a => a.toLowerCase() === q); if (ar) return { c: x, ar }; }
   const h = hotels().find(y => (y.city || '').toLowerCase() === q); if (h) return { c: ctyOf(h.destination), ar: h.city };
   const p = cs.find(x => x.toLowerCase().startsWith(q)); return { c: p || cs[0], ar: '' }; }
@@ -139,7 +143,7 @@ P.home = { ...P.home, render(...a) {
 /* ---------- hotel results ---------- */
 function results() {
   const s = hs(); const n = nightsOf(s.cin, s.cout), rooms = Math.max(1, num(s.rooms));
-  let res = hotels().filter(h => h.destination === s.dest && (!s.city || h.city === s.city) && (!s.name || (h.name || '').toLowerCase().includes(s.name.toLowerCase())) && (!s.starSet.length || s.starSet.includes(String(num(h.stars)))))
+  let res = hotels().filter(h => h.destination === s.dest && cityOk(h, s.city) && (!s.name || (h.name || '').toLowerCase().includes(s.name.toLowerCase())) && (!s.starSet.length || s.starSet.includes(String(num(h.stars)))))
     .map(h => { const rs = (h.rooms || []).filter(r => roomOk(r, s.cin) && (!s.meals.length || s.meals.includes(r.meal || 'Room only')) && (!s.free || cancelInfo(r, s.cin).cls === 'ok')); return { h, rs }; })
     .filter(x => x.rs.length).map(x => { const main = x.rs.filter(r => !r.extra && !/extra (bed|mattress|person|adult|child)|supplement|upgrade|surcharge/i.test(r.service || '')); const best = (main.length ? main : x.rs).reduce((a, b) => (b.price < a.price ? b : a));
       const pr = (s.prefs || []).map(k => PREFS.find(p => p[0] === k)).filter(Boolean); const rq = String(s.rtq || '').toLowerCase();
@@ -176,7 +180,10 @@ P.hotels = { title: 'Hotels', render() {
     <div class="card rh-pn"><h3>Price for</h3><div class="rh-view"><button class="${pn ? '' : 'on'}" data-act="rhPn" data-id="stay">Whole stay</button><button class="${pn ? 'on' : ''}" data-act="rhPn" data-id="night">A night</button></div></div>
     <div class="rh-view"><button class="${compact ? 'on' : ''}" data-act="rhView" data-id="compact">Compact</button><button class="${mapView || compact ? '' : 'on'}" data-act="rhView" data-id="list">List view</button><button class="${mapView ? 'on' : ''}" data-act="rhView" data-id="map">Map view</button></div>
     <button class="btn rh-fbtn" data-act="rhFilt">${s.showF ? 'Hide filters' : 'Filters'}</button><div class="card rh-filt ${s.showF ? 'show' : ''}"><h3>Hotel name</h3><input id="rf_name" value="${esc(s.name)}" placeholder="For example, Cinnamon" data-act-change="rhName">
-    ${cities.length ? `<h3>Area</h3><select data-act-change="rhCity"><option value="">All areas</option>${cities.map(c => `<option ${c === s.city ? 'selected' : ''}>${esc(c)}</option>`).join('')}</select>` : ''}
+    ${cities.length ? (() => { const regs = regionsOf(s.dest); if (!regs.length) return `<h3>Area</h3><select data-act-change="rhCity"><option value="">All areas</option>${cities.map(c => `<option ${c === s.city ? 'selected' : ''}>${esc(c)}</option>`).join('')}</select>`;
+      const cnt = c => all.filter(h => h.destination === s.dest && h.city === c).length; const byR = regs.map(([r]) => [r, cities.filter(c => regionOf(c, s.dest) === r)]).filter(([, cs]) => cs.length); const other = cities.filter(c => !regionOf(c, s.dest)); const curR = String(s.city || '').startsWith('R:') ? s.city.slice(2) : regionOf(s.city, s.dest);
+      return `<h3>Area</h3><select data-act-change="rhCity"><option value="">All of ${esc(s.dest)}</option>${byR.map(([r, cs]) => `<optgroup label="${esc(r)}"><option value="R:${esc(r)}" ${s.city === 'R:' + r ? 'selected' : ''}>${esc(r)} – all areas</option>${cs.map(c => `<option value="${esc(c)}" ${c === s.city ? 'selected' : ''}>${esc(r)} · ${esc(c)}</option>`).join('')}</optgroup>`).join('')}${other.map(c => `<option value="${esc(c)}" ${c === s.city ? 'selected' : ''}>${esc(c)}</option>`).join('')}</select>
+      <div class="rgn">${byR.map(([r, cs]) => `<div class="rgn-r ${curR === r ? 'on' : ''}"><button class="link" data-act="rhArea" data-id="R:${esc(r)}"><b>${esc(r)}</b> <span class="note">${cs.reduce((a, c) => a + cnt(c), 0)}</span></button>${curR === r ? `<div class="rgn-a">${cs.map(c => `<button class="link ${c === s.city ? 'on' : ''}" data-act="rhArea" data-id="${esc(c)}">${esc(c)} <span class="note">${cnt(c)}</span></button>`).join('')}</div>` : ''}</div>`).join('')}</div>`; })() : ''}
     <h3>Room type</h3><input value="${esc(s.rtq || '')}" placeholder="Deluxe, suite, villa…" data-act-change="rzRtq">
     <h3>Preferences</h3>${PREFS.map(([k, l]) => `<label class="rh-chk"><input type="checkbox" data-act-change="rzPref" data-id="${k}" ${(s.prefs || []).includes(k) ? 'checked' : ''}> ${l}</label>`).join('')}
     <h3>Sort by</h3><select data-act-change="rhSort">${[['price', 'Lowest price'], ['stars', 'Stars'], ['name', 'Name']].map(([v, l]) => `<option value="${v}" ${v === s.sort ? 'selected' : ''}>${l}</option>`).join('')}</select>
@@ -186,7 +193,7 @@ P.hotels = { title: 'Hotels', render() {
     <h3>Price (${esc(agentCur())})</h3><div class="rz-pr"><input type="number" value="${esc(s.min || '')}" placeholder="From" data-act-change="rzMin"><input type="number" value="${esc(s.max)}" placeholder="To" data-act-change="rhMax"></div>
     ${s.name || s.city || s.meals.length || s.starSet.length || s.free || num(s.max) || num(s.min) || s.rtq || (s.prefs || []).length ? `<button class="btn s" style="margin-top:12px;width:100%" data-act="rhClear">Clear filters</button>` : ''}</div>
   </aside>
-  <section class="rh-list ${mapView ? 'withmap' : ''}"><div class="card rh-head"><h1>${esc(s.city || s.dest || 'Hotels')}: ${res.length} ${res.length === 1 ? 'hotel' : 'hotels'}</h1><p class="note">${n ? `${nice(s.cin)} – ${nice(s.cout)} · ${n} night${n > 1 ? 's' : ''} · ` : ''}Your agency prices${mkNote()}. Extra guests, children, season surcharges and transfers are included.</p>${(() => { const bl = hotels().filter(h => h.destination === s.dest && stayIssue(h, s.cin, s.cout)); const n0 = nightsOf(s.cin, s.cout); const shown = new Set(res.map(x => x.h.id)); const minOf = h => { const ns = (h.rooms || []).map(r => (String(r.service).match(/^(\d+)-night package/) || [])[1]).filter(Boolean).map(Number); return ns.length ? Math.min(...ns) : 0; };
+  <section class="rh-list ${mapView ? 'withmap' : ''}"><div class="card rh-head"><h1>${esc(String(s.city || '').replace(/^R:/, '') + (String(s.city || '').startsWith('R:') ? ' – all areas' : '') || s.dest || 'Hotels')}: ${res.length} ${res.length === 1 ? 'hotel' : 'hotels'}</h1><p class="note">${n ? `${nice(s.cin)} – ${nice(s.cout)} · ${n} night${n > 1 ? 's' : ''} · ` : ''}Your agency prices${mkNote()}. Extra guests, children, season surcharges and transfers are included.</p>${(() => { const bl = hotels().filter(h => h.destination === s.dest && stayIssue(h, s.cin, s.cout)); const n0 = nightsOf(s.cin, s.cout); const shown = new Set(res.map(x => x.h.id)); const minOf = h => { const ns = (h.rooms || []).map(r => (String(r.service).match(/^(\d+)-night package/) || [])[1]).filter(Boolean).map(Number); return ns.length ? Math.min(...ns) : 0; };
       const more = n0 ? hotels().filter(h => h.destination === s.dest && (!s.city || h.city === s.city) && !shown.has(h.id) && !stayIssue(h, s.cin, s.cout) && minOf(h) > n0) : []; const need = more.length ? Math.min(...more.map(minOf)) : 0;
       return (bl.length ? `<div class="warn" style="margin-top:8px">${bl.length} hotel${bl.length > 1 ? 's are' : ' is'} not shown for these dates: ${esc(stayIssue(bl[0], s.cin, s.cout))}</div>` : '') + (more.length ? `<div class="warn" style="margin-top:8px">${more.length} more hotel${more.length > 1 ? 's' : ''} (${esc(more.map(h => h.name).join(', '))}) sell packages from ${need} nights. <button class="btn s p" data-act="rhNights" data-id="${need}">Search ${need} nights</button></div>` : ''); })()}</div>
     <div class="${mapView ? 'rh-split' : ''}"><div>${compact && !mapView ? `<div class="card rz-list"><div class="rz-head"><span>Hotel</span><span>Stars</span><span>Area</span><span>From</span><span>Availability</span></div>${res.map(row).join('')}</div>` : ''}${(compact && !mapView ? [] : res).map(card).join('') || (all.length ? '<div class="empty">No hotels match. Try another area or clear a filter.</div>' : `<div class="empty">${S.me?._preview ? 'No hotels are published yet. Add hotel rates in Rates & supply, then press Publish in Admin → Agent portal.' : 'Our hotel list is being updated. Send us an offline request and we will quote you.'}</div>`)}</div>
@@ -353,6 +360,7 @@ export const RH_A = {
   rcCalc() { const s = hs(); const v = k => $('#' + k)?.value ?? ''; Object.assign(s, { cin: v('rc_cin'), cout: v('rc_cout'), rooms: v('rc_rooms') || 1, adults: v('rc_ad') || 2, children: v('rc_ch') || 0, meal: v('rc_meal'), cbed: v('rc_cbed') || 'share' }); s.guests = num(s.adults) + num(s.children); if (s.cin && s.cout && s.cout <= s.cin) { toast('Check-out must be after check-in'); return; } s.rpEdit = false; redraw(); setTimeout(() => ($('#rhRooms') || $('#rcCard'))?.scrollIntoView({ block: 'start' }), 50); },
   rhTab(id) { UI.rhTab = id; redraw(); },
   rhTabR(id) { UI.rhTab = id; redraw(); },
+  rhArea(id) { const s = hs(); s.city = id; redraw(); },
   rhNights(n) { const s = hs(); const d = new Date(s.cin + 'T12:00:00'); d.setDate(d.getDate() + num(n)); s.cout = d.toISOString().slice(0, 10); redraw(); },
   buildGo(d) { if (d === 'Sri Lanka') { UI.slCountry = d; } },
   rhPn(id) { hs().pn = id; redraw(); },
@@ -367,6 +375,7 @@ export const RH_A = {
     if (!s.cin || !s.cout || s.cout <= s.cin) { toast('Choose check-in and a later check-out'); return; }
     const hl = hotels(); const hit = hl.find(h => (h.name || '').toLowerCase() === lq);
     if (hit) { s.dest = hit.destination; s.city = ''; s.q = ''; s.rpEdit = false; location.hash = '#/hotel/' + hit.id; redraw(); return; }
+    const rg = ['Sri Lanka'].flatMap(d => regionsOf(d).map(([r]) => [d, r])).find(([, r]) => r.toLowerCase() === lq); if (rg) { s.dest = rg[0]; s.city = 'R:' + rg[1]; s.name = ''; s.q = qv; location.hash = '#/hotels'; redraw(); return; }
     const city = hl.find(h => (h.city || '').toLowerCase() === lq); const dest = hl.find(h => (h.destination || '').toLowerCase() === lq || (lq === 'indonesia' && h.destination === 'Bali'));
     if (city) { s.dest = city.destination; s.city = city.city; s.name = ''; }
     else if (dest) { s.dest = dest.destination; s.city = ''; s.name = ''; }
@@ -379,7 +388,7 @@ export const RH_A = {
     if (tab === 'package') { location.hash = '#/pkgsearch'; redraw(); return; }
     if (tab === 'transport' || tab === 'tours') { UI.tf = { dest: c, kind: tab === 'transport' ? 'Transfer' : '', from: '', to: '', car: '', pax: s.guests, bags: '', name: ar, sort: 'price' }; location.hash = '#/tours'; redraw(); return; }
     const hd = hotels().some(h => h.destination === c) ? c : c === 'Indonesia' && hotels().some(h => h.destination === 'Bali') ? 'Bali' : c; if (hd !== s.dest) s.city = ''; s.dest = hd;
-    if (ar && hotels().some(h => h.destination === hd && h.city === ar)) s.city = ar;
+    if (ar && (String(ar).startsWith('R:') || hotels().some(h => h.destination === hd && h.city === ar))) s.city = ar;
     if (c === 'Sri Lanka' && !hotels().some(h => h.destination === 'Sri Lanka')) { location.hash = '#/slbuild'; return; }
     location.hash = '#/hotels'; redraw(); },
   rhEdit() { UI.rhTab = 'hotels'; location.hash = '#/home'; setTimeout(() => $('#rb_dest')?.focus(), 50); },

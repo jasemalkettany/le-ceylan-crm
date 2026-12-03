@@ -813,3 +813,10 @@ html:not(.cv) body.staff .sltour.on{border-color:#3C79A9;box-shadow:0 0 0 2px #D
 .mkall input{width:13px!important;height:13px!important;min-height:0!important;padding:0!important;margin:0!important;accent-color:var(--navy)}
 .lcrel{display:none;font-size:16px;line-height:1;padding:6px 10px}
 @media (display-mode: standalone), (display-mode: minimal-ui), (display-mode: tabbed), (display-mode: window-controls-overlay){.lcrel{display:inline-flex}}
+.rgn{margin-top:8px;display:grid;gap:2px}
+.rgn-r>.link{display:flex;justify-content:space-between;width:100%;padding:5px 6px;border-radius:6px;text-align:left}
+.rgn-r.on>.link{background:#EEF3F8}
+.rgn-a{display:grid;gap:1px;padding:2px 0 6px 14px}
+.rgn-a .link{display:flex;justify-content:space-between;padding:3px 6px;border-radius:5px;text-align:left;font-size:13px}
+.rgn-a .link.on{background:var(--navy);color:#fff}
+.rgn-a .link.on .note{color:#e8eef5}

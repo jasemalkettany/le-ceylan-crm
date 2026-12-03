@@ -1,6 +1,7 @@
 // Costing (quotation) builder: Start → Routing & activities → Hotels → Miscellaneous → Quote & book.
 // Routing, vehicle, guide and activities are kept as the team enters them; the money lines the rest of the
 // system reads (transport, activities, hotels, misc) are rebuilt from them by syncCost().
+import { regionOf } from './regions.js';
 import { db, doc, getDoc, setDoc, collection } from './fb.js';
 import { S, UI, esc, num, fmt, today, addDays, cfg, coById, field, table, ROOM_TYPES, nightsBetween, CURS, DEST, totals, rateTo, openModal, closeModal, toast, personFields, splitName, finalPP } from './core.js';
 import { programBuilder } from './widgets.js';
@@ -160,7 +161,9 @@ function hotels(q) {
   if (!(q.hotels || []).length) return `<div class="card empty"><b>No nights yet</b><br>Add the route first; the hotel nights follow the route.</div>`;
   return `<datalist id="viewDL">${VIEWS.map(v => `<option value="${v}">`).join('')}</datalist><datalist id="staffDL">${(S.users || []).map(u => u.name).filter(Boolean).map(n => `<option value="${esc(n)}">`).join('')}</datalist><datalist id="catDL">${['Standard', 'Superior', 'Deluxe', 'Super Deluxe', 'Premium', 'Executive', 'Junior Suite', 'Suite', 'Villa', 'Pool Villa'].map(v => `<option value="${v}">`).join('')}</datalist><div class="row" style="margin-bottom:8px"><p class="note" style="margin:0">One block per area, from the route. Nearby areas (Sigiriya, Dambulla, Habarana) share one block.</p><span class="sp"></span><button class="btn s" data-act="htRebuild">Rebuild from route</button></div>` + q.hotels.map((h, i) => {
     if (!h.category && h.catSel && h.catSel !== '_other') h.category = h.catSel;
-    const list = hotelsOf(h.area, h.dest || (q.destinations || [])[0] || 'Sri Lanka'); const cats = h.supplierId ? catsOf(h.supplierId) : [];
+    const dst = h.dest || (q.destinations || [])[0] || 'Sri Lanka'; const near = hotelsOf(h.area, dst); const rg = regionOf(h.area, dst);
+    const more = rg ? (S.suppliers || []).filter(x => x.type === 'Hotel' && x.destination === dst && regionOf(x.city, dst) === rg && !near.includes(x)).sort((a, b) => String(a.city).localeCompare(String(b.city)) || a.name.localeCompare(b.name)) : [];
+    const list = [...near, ...more.map(x => ({ ...x, name: `${x.name} · ${x.city} (${rg})` }))]; const cats = h.supplierId ? catsOf(h.supplierId) : [];
     const n = nightsBetween(h.checkIn, h.checkOut);
     return `<div class="card block"><div class="row"><b>${esc(h.area || 'Hotel')}</b><span class="note">${esc(nice(h.checkIn))} → ${esc(nice(h.checkOut))} · ${n} night${n === 1 ? '' : 's'}</span><span class="sp"></span><span>Net <b>${esc(fmt(hNet(h), h.currency))}</b></span></div>
     <div class="grid" style="margin-top:8px"><label>Hotel${PS(`hotels.${i}.supplierId`, [['', list.length ? 'Choose a hotel…' : 'No contracted hotel here – type below'], ...list.map(s => [s.id, s.name]), ['_other', 'Other hotel (type the name)']], h.supplierId || (h.name && !h.supplierId ? '_other' : ''))}</label>
