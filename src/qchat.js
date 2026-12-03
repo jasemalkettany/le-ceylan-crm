@@ -56,7 +56,11 @@ export function staffBar() { let bar = document.getElementById('qmBar'); const u
 
 /* staff: new visa requests from agents pop up at the top, and one email goes to reservations (sent once, by the first team member online) */
 const vzSent = new Set();
-export function visaWatch() { const nw = (S.visaRequests || []).filter(v => (v.status || 'New request') === 'New request'); let bar = document.getElementById('vzBar');
+const rgSent = new Set();
+function signupWatch() { for (const g of (S.registrations || []).filter(g => (g.status || 'New request') === 'New request' && !g.notifiedAt)) { if (rgSent.has(g.id)) continue; rgSent.add(g.id); const to = (cfg().portal || {}).email || 'reservation@leceylan.me';
+    updateDoc(doc(db, 'registrations', g.id), { notifiedAt: new Date().toISOString() }).then(() => { const text = `New agent sign-up from the website:\n\nAgency: ${g.agency || ''}\nName: ${g.name || ''}\nEmail: ${g.email || ''}\nPhone: ${g.phone || ''}\nCountry: ${g.country || ''}\nCurrency: ${g.currency || ''}\nLicence / IATA: ${g.license || ''}\n\nReview it in the CRM: https://crm.leceylan.ae/#/registrations`;
+      toast('🆕 New agent sign-up: ' + (g.agency || '')); return sysSend({ to, subject: `New agent sign-up – ${g.agency || ''}`, text, html: text.replace(/\n/g, '<br>') }); }).catch(e => console.warn('signup notify', e)); } }
+export function visaWatch() { signupWatch(); const nw = (S.visaRequests || []).filter(v => (v.status || 'New request') === 'New request'); let bar = document.getElementById('vzBar');
   if (!nw.length) { bar?.remove(); } else { if (!bar) { bar = document.createElement('div'); bar.id = 'vzBar'; document.body.appendChild(bar); } const v = nw.sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)))[0];
     bar.innerHTML = `<span>🛂</span><b>New visa request: ${esc(v.name || '')} · ${esc(v.country || '')}</b><span class="note">${esc(v.agentName || agentName(v.agentId) || '')}${nw.length > 1 ? ` · +${nw.length - 1} more` : ''}</span><a class="btn s p" href="#/visareq">Open</a>`; }
   for (const v of nw) { if (v.notifiedAt || vzSent.has(v.id)) continue; vzSent.add(v.id);
