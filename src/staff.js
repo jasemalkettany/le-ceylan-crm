@@ -1,5 +1,5 @@
 import { programBuilder, fileTasks, photosField, filesField } from './widgets.js';
-import { CSTEPS, costingBody, costingTop, syncCost, plusWrap } from './costing.js';
+import { CSTEPS, costingBody, costingTop, syncCost, plusWrap, daysFollow } from './costing.js';
 import { auditLine } from './core.js';
 import { S, UI, esc, num, fmt, today, addDays, cfg, coById, agentName, bkAgent, supName, userName, inCo, qMatch, byNew, tagFor, totals, flatLines, received,
   sel, inp, area, field, coOpts, isCurative, destsOk, nextAgentCode, CV_DEST, agentOpts, supOpts, table, isAdmin, opCompanyFor, icAmount, IC_PROFIT_USD, DEST, CURS, curCo, ROOM_TYPES, nightsBetween, hotelNet, hotelPax, transportNet, activityNet, miscNet, rateTo , nextNo, personFields } from './core.js';
@@ -253,7 +253,7 @@ const stepBody = {
 };
 export const EDIT = {};
 EDIT.quote = q => { const neu = Array.isArray(q.route); const ST = neu ? CSTEPS : STEPS; const last = ST.length - 1; const step = Math.min(UI.step || 0, last); const a = S.agents.find(x => x.id === q.agent);
-  if (neu) syncCost(q);
+  if (neu) { syncCost(q); daysFollow(q); }
   return `${q.id ? auditLine(q) : ''}<div class="pagehead"><div>${neu ? costingTop(q) : `<h1>Proforma ${esc(q.no || '(new)')}</h1>`}<p class="lead">${esc(a?.name || 'No agent yet')} · billed in ${esc(q.currency || 'AED')}</p></div><div class="row"><span class="note" id="saveState">${q.id ? 'All changes saved' : 'Not saved yet'}</span>${num(q.rev) ? `<span class="tag acc">Rev ${num(q.rev)}</span>` : ''}${tagFor(q.status || 'Draft')}${q.id ? `<a class="btn" href="#/quote/new?copy=${esc(q.id)}" title="Make a new quotation from this one">⧉ Copy</a>` : ''}${q.id ? `<button class="btn" data-act="qAmend" title="The agent asked for changes">✎ Amend</button>` : ''}<button class="btn" data-act="saveQuote">Save</button><button class="btn" data-act="doc" data-id="itinPrice">Preview itinerary</button><button class="btn p" data-act="qEmail">✉ Email quotation</button><a class="link" href="#/quotes">All quotations</a></div></div>
   <div class="steps">${ST.map((s, i) => `<button class="${i === step ? 'on' : i < step ? 'done' : ''}" data-act="step" data-id="${i}">${i < step ? '✓' : i + 1} ${s}</button>`).join('')}</div>
   ${neu ? costingBody(q, step) : stepBody[step](q)}

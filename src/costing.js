@@ -108,10 +108,18 @@ function stays(q) {
 function nightsWarn(q) { const rn = Math.max(0, (q.route || []).length - 1), dn = nightsBetween(q.arrival, q.departure); if (!q.arrival || !rn || !dn || rn === dn) return '';
   const want = addDays(q.arrival, rn); return `<div class="warn" style="margin-bottom:10px">The route has <b>${rn} night${rn > 1 ? 's' : ''}</b> but the dates give <b>${dn}</b> (${esc(nice(q.arrival))} → ${esc(nice(q.departure))})${rn > dn ? ', so the last places have no hotel' : ''}. <button class="btn s p" data-act="rtFitDates">Set departure to ${esc(nice(want))}</button></div>`; }
 export function syncHotels(q) {
-  const st = stays(q); const old = q.hotels || [];
-  q.hotels = st.map((s, i) => { const h = old.find(o => o.area === s.area && o.checkIn === s.checkIn) || old[i] && old[i].area === s.area && old[i] || null;
+  const st = stays(q); const old = q.hotels || []; const used = new Set();
+  const take = f => { const j = old.findIndex((o, k) => !used.has(k) && f(o)); if (j < 0) return null; used.add(j); return old[j]; };
+  const plan = st.map(s => take(o => o.area === s.area && o.checkIn === s.checkIn)); // same place, same date first
+  q.hotels = st.map((s, i) => { const h = plan[i] || take(o => o.area === s.area) || take(o => sameArea(o.area, s.area)); // then the same place on another date
     return h ? { ...h, checkIn: s.checkIn, checkOut: s.checkOut, area: s.area } : { area: s.area, checkIn: s.checkIn, checkOut: s.checkOut, name: '', supplierId: '', category: '', meal: 'BB', currency: 'USD', rooms: {}, dest: (q.destinations || [])[0] || 'Sri Lanka' }; });
 }
+/* hotels follow the route by themselves: when the route or dates change, the blocks are rebuilt and the hotels already chosen stay where the place is the same */
+export function hotelsFollow(q) { const want = stays(q).map(s => s.area + s.checkIn + s.checkOut).join(','); const have = (q.hotels || []).map(h => h.area + h.checkIn + h.checkOut).join(','); if (want !== have) { syncHotels(q); return true; } return false; }
+const routeSig = q => JSON.stringify([q.arrival, (q.route || []).map(r => [r.from, r.to, r.kind, r.trip, r.via, (r.acts || []).map(a => a.name)])]);
+/* the day-by-day follows the route too, unless someone has edited the days by hand */
+export function daysFollow(q) { const sig = routeSig(q); if (!(q.program || []).length) { q.program = daysFromRoute(q); q.progSig = sig; q.progAuto = JSON.stringify(q.program); return; }
+  if (q.progSig === sig) return; if (q.progAuto && q.progAuto === JSON.stringify(q.program)) { q.program = daysFromRoute(q); q.progSig = sig; q.progAuto = JSON.stringify(q.program); } else q.progStale = true; }
 
 /* ---------- step 1: start ---------- */
 function agentBox(q) {
@@ -161,6 +169,7 @@ const OCC = [['SGL', 'Single'], ['DBL', 'Double'], ['TPL', 'Triple'], ['QUAD', '
 function hotelsOf(area, dest) { const cl = clusterOf(area).map(x => x.toLowerCase()); return (S.suppliers || []).filter(s => s.type === 'Hotel' && (!dest || s.destination === dest || (dest === 'Bali' && s.destination === 'Indonesia')) && cl.some(c => String(s.city || '').toLowerCase().includes(c) || c.includes(String(s.city || '').toLowerCase()) && s.city)).sort((a, b) => a.name.localeCompare(b.name)); }
 const catsOf = sid => [...new Set((S.rates || []).filter(r => r.supplierId === sid && !r.supplement && !/extra|supplement|surcharge|child/i.test(r.service || '')).map(r => String(r.service || '').replace(/ \((Q4 campaign|Low|High|Peak|Season \d)[^)]*\)$/i, '')))].sort();
 function hotels(q) {
+  if (Array.isArray(q.route) && hotelsFollow(q) && UI.edit) UI.edit.dirty = true;
   if (!(q.hotels || []).length) return `<div class="card empty"><b>No nights yet</b><br>Add the route first; the hotel nights follow the route.</div>`;
   const nw = nightsWarn(q);
   return nw + `<datalist id="viewDL">${VIEWS.map(v => `<option value="${v}">`).join('')}</datalist><datalist id="staffDL">${(S.users || []).map(u => u.name).filter(Boolean).map(n => `<option value="${esc(n)}">`).join('')}</datalist><datalist id="catDL">${['Standard', 'Superior', 'Deluxe', 'Super Deluxe', 'Premium', 'Executive', 'Junior Suite', 'Suite', 'Villa', 'Pool Villa'].map(v => `<option value="${v}">`).join('')}</datalist><div class="row" style="margin-bottom:8px"><p class="note" style="margin:0">One block per area, from the route. Nearby areas (Sigiriya, Dambulla, Habarana) share one block.</p><span class="sp"></span><button class="btn s" data-act="htRebuild">Rebuild from route</button></div>` + q.hotels.map((h, i) => {
@@ -283,7 +292,8 @@ function quote(q) {
   const inCur = c => { const r = rateTo(c, q); return isNaN(r) || !r ? '' : fmt(t.perPax / r, c); };
   const opt = (q.optFees || []).filter(o => o.name);
   const sec = (k, l) => `<div class="kvrow"><span>${l}</span><b>${esc(fmt(t.bySec?.[k] || 0, qc))}</b></div>`;
-  return `<div class="cols"><div>${programBuilder(q, { withDates: true })}<div class="row" style="margin:-6px 0 14px"><button class="btn s" data-act="qtDays">Rebuild days from the route</button>${help('Days are written from the route and activities. Edit any day freely; rebuilding replaces your edits.')}</div>
+  if (Array.isArray(q.route)) daysFollow(q); const stale = q.progStale && q.progSig !== routeSig(q);
+  return `${stale ? `<div class="warn" style="margin-bottom:10px">The route has changed since the days were edited by hand. <button class="btn s p" data-act="qtDays">Rewrite the days from the new route</button></div>` : ''}<div class="cols"><div>${programBuilder(q, { withDates: true })}<div class="row" style="margin:-6px 0 14px"><button class="btn s" data-act="qtDays">Rebuild days from the route</button>${help('Days are written from the route and activities. Edit any day freely; rebuilding replaces your edits.')}</div>
   ${opt.length ? `<div class="card"><h2>Entrance fees not included <span class="sub">listed on the itinerary as optional, per person</span></h2>${table(['Date', 'Excursion', 'Price'], opt.map(o => `<tr><td>${esc(nice(o.date))}</td><td>${esc(o.name)}</td><td class="num">${o.price ? esc(fmt(o.price, o.currency)) : 'On request'}</td></tr>`))}</div>` : ''}
   <div class="g2"><div class="card"><h2>Inclusions <span class="sub">one per line</span></h2>${PA('inclusions', q.inclusions, 'style="min-height:150px"')}</div><div class="card"><h2>Exclusions <span class="sub">one per line</span></h2>${PA('exclusions', q.exclusions, 'style="min-height:150px"')}</div></div>
   <div class="card"><h2>Payment, cancellation & terms</h2>${PA('terms', q.terms, 'style="min-height:200px"')}</div></div>
@@ -344,7 +354,7 @@ export const COST_A = {
   htRebuild() { syncHotels(UI.edit.rec); UI.redraw(); },
   rtFitDates() { const q = UI.edit.rec; const rn = Math.max(0, (q.route || []).length - 1); if (!q.arrival || !rn) return; q.departure = addDays(q.arrival, rn); syncCost(q); syncHotels(q); UI.edit.dirty = true; UI.redraw(); toast('Departure set to ' + nice(q.departure) + ' · hotels follow the route'); },
   msAdd() { const q = UI.edit.rec; (q.misc = q.misc || []).push({ date: q.arrival || '', item: 'Welcome garlands', desc: '', per: 'person', price: (cfg().miscPrices || {})['Welcome garlands'] ?? '', currency: isBali(q) ? 'IDR' : 'LKR' }); UI.redraw(); },
-  qtDays() { const q = UI.edit.rec; q.program = daysFromRoute(q); UI.redraw(); toast('Days written from the route'); },
+  qtDays() { const q = UI.edit.rec; q.program = daysFromRoute(q); q.progSig = routeSig(q); q.progAuto = JSON.stringify(q.program); q.progStale = false; UI.edit.dirty = true; UI.redraw(); toast('Days written from the route'); },
   async qtToPortal() { const q = UI.edit.rec; if (!q.agent) { toast('Choose the agent first'); return; } if (!q.id) { await UI.saveQuote(); if (!q.id) return; } syncCost(q); const t = totals(q);
     const d = buildDoc('itinPrice', q); const route = (q.route || []).map(r => r.to).filter((x, i, a) => x && x !== a[i - 1] && !/airport/i.test(x));
     try { await setDoc(doc(db, 'agentQuotes', 'st_' + q.id), { agentId: q.agent, fromStaff: true, quoteId: q.id, no: q.no || '', qname: `${(q.destinations || [])[0] || 'Tour'} ${nightsBetween(q.arrival, q.departure)} nights${q.lead ? ' · ' + q.lead : ''}`, routeText: route.join(' – '), pax: pax(q), total: Math.round(t.sell * 100) / 100, perPax: Math.round(t.perPax * 100) / 100, currency: q.currency || 'AED', arrival: q.arrival || '', departure: q.departure || '', html: d.html, status: 'Quoted', versions: [], updatedAt: new Date().toISOString() });

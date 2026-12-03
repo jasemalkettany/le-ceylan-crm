@@ -521,7 +521,7 @@ Object.assign(A, {
   stmt() { const a = $('#stmtAgent').value; if (!a) { toast('Choose an agent'); return; } showDoc(statement(a, $('#stmtFrom')?.value || '', $('#stmtTo')?.value || '')); },
   qb(kind) { qbExport(kind); },
   step(i, el) { const q = UI.edit?.rec; const to = +i;
-    if (q && Array.isArray(q.route)) { if (to === 2 && (!q.hotels?.length || q.hotels.length !== new Set((q.hotels || []).map(h => h.checkIn)).size || !q.hotels.some(h => h.supplierId || h.name))) syncHotels(q); if (to === 4 && !(q.program || []).length) q.program = daysFromRoute(q); }
+    if (q && Array.isArray(q.route)) { if (to === 2) syncHotels(q); if (to === 4 && !(q.program || []).length) q.program = daysFromRoute(q); }
     UI.step = to; render(); scrollTo(0, 0); if (el?.dataset?.save && q && q.agent) A.saveQuote(); },
   rmAtt(i) { UI.atts.splice(+i, 1); drawPend(); },
   addLink() { openModal('Share a Google Drive link', `<form id="linkForm" style="display:grid;gap:12px"><label>Link<input name="url" required placeholder="https://drive.google.com/…"></label><label>Name<input name="name" placeholder="Hotel contract 2027"></label><div class="row"><span class="sp"></span><button class="btn p">Add to message</button></div></form>`); },
