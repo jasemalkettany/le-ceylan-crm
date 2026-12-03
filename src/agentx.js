@@ -212,9 +212,8 @@ function slAreaGroups(areaList, chosen) { if (KC !== 'Sri Lanka') return `<div c
   for (const [full] of regionsOf('Sri Lanka')) { const nm = RG_SHORT(full); const t = towns.filter(a => regionOf(a.name) === full); const r = regs.find(a => a.name === nm); if (t.length || r) groups.push({ title: GROUP_NAME[full] || nm, r, t }); }
   const rest = towns.filter(a => !regionOf(a.name)); if (rest.length) groups.push({ title: 'Other places', t: rest });
   const box = (a, label, kind) => `<button type="button" class="slpick ${kind} ${chosen.has(a.name) ? 'on' : ''}" data-act="slArea" data-id="${esc(a.name)}" aria-pressed="${chosen.has(a.name)}"><i></i>${esc(label)}</button>`;
-  const open = UI.slGrp || (UI.slGrp = {});
-  return `<div class="slgroups">${groups.map(g => { const any = [g.r, ...g.t].some(a => a && chosen.has(a.name)); const on = any || open[g.title];
-    return `<div class="slgrp ${on ? 'open' : ''}"><button type="button" class="slpick dot slhead ${on ? 'on' : ''}" data-act="slGrp" data-id="${esc(g.title)}" aria-expanded="${!!on}"><i></i>${esc(g.title)}</button>${on ? `<div class="slgrp-row">${g.r ? box(g.r, 'All areas', 'tick') : ''}${g.t.map(a => box(a, a.name, 'tick')).join('')}</div>` : ''}</div>`; }).join('')}</div>`; }
+  return `<div class="slgroups">${groups.map(g => { const head = g.r || (g.t.length === 1 ? g.t[0] : g.t.find(a => /sigiriya/i.test(a.name))); const subs = g.t.filter(a => a !== head || g.r);
+    return `<div class="slgrp ${[g.r, ...g.t].some(a => a && chosen.has(a.name)) ? 'open' : ''}">${head ? box(head, g.title + (g.r ? ' – all areas' : ''), 'dot slhead') : `<b class="slhead0">${esc(g.title)}</b>`}${subs.length ? `<div class="slgrp-row slsmall">${subs.map(a => box(a, a.name, 'tick')).join('')}</div>` : ''}</div>`; }).join('')}</div>`; }
 const kit = c => withRegions(kits().find(d => (d.country || 'Sri Lanka') === (c || KC)) || null);
 const inKC = d => { const x = String(d.destination || ''); return x === KC || (KC === 'Indonesia' && /bali|indonesia|lombok/i.test(x)); };
 const SAARC_RX = /india|pakistan|bangladesh|nepal|bhutan|maldiv|afghan|sri ?lanka/i;
