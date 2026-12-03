@@ -753,3 +753,8 @@ html:not(.cv) body.staff .sltour.on{border-color:#3C79A9;box-shadow:0 0 0 2px #D
 .sl-opt{margin:12px 0 4px;display:flex;flex-direction:column;gap:6px}
 .slincl{margin:0;padding-left:18px;columns:2;column-gap:28px}.slincl li{margin:3px 0;break-inside:avoid}
 @media(max-width:700px){.slincl{columns:1}}
+.files{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:6px}
+.fchip{display:inline-flex;align-items:center;gap:2px;background:#F1F5F9;border:1px solid var(--line);border-radius:8px;padding:2px 4px 2px 8px;font-size:12.5px}
+.fchip .link{max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fup{cursor:pointer}
+.suppay{background:#F8FAFC;border:1px solid var(--line);border-radius:10px;padding:10px 12px}
