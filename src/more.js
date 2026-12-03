@@ -54,7 +54,7 @@ V.portalset = { title: 'Agent portal', render() {
 } };
 
 /* Profit & markups: the same settings with the profit groups on top */
-V.profit = { title: 'Profit & markups', render() {
+V.profit = { title: 'Profit for all agents', render() {
   const h = V.portalset.render(); const i = h.indexOf('<div class="card" id="profitCard">'), j = h.indexOf('<div class="row"><button class="btn p" data-act="savePortalSet">');
   if (i < 0 || j < 0) return h;
   const head = `<div class="pagehead"><div><h1>Profit & markups</h1><p class="lead">Your markup on our net rates, per agent group and per service. Agents only see the final selling price, never the net rate or the markup. Save, then publish.</p></div><button class="btn p" data-act="publishPortal">Publish prices to agents</button></div>`;

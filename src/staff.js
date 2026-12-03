@@ -69,7 +69,7 @@ V.bookings = { title: 'Bookings', render() {
 V.agents = { title: 'Travel Agents & Customers', render() {
   const r = S.agents.filter(inCo).filter(qMatch).sort((a, b) => (a.code || '').localeCompare(b.code || ''));
   const logins = id => S.users.filter(u => u.agentId === id && u.active !== false).length;
-  return `<div class="pagehead"><div><h1>Travel Agents & customers</h1><p class="lead">Register travel agents and direct customers. Issue portal logins under Team & Users.</p></div><a class="btn p" ${go('agent/new')}>+ New travel agent</a></div>
+  return `<div class="pagehead"><div><h1>Travel Agents & customers</h1><p class="lead">Register travel agents and direct customers. Issue portal logins under Agent logins. Each agent's own profit is on their page.</p></div><div class="row"><a class="btn" ${go('profit')}>Profit for all agents</a><a class="btn p" ${go('agent/new')}>+ New travel agent</a></div></div>
   <div class="card">${table(['No.', 'Company', 'Contact', 'Country', 'Billing', 'Type', 'Portal'], r.map(a => `<tr class="click" data-go="agent/${esc(a.id)}"><td class="ref">${esc(a.code)}</td><td><b>${esc(a.name)}</b></td><td>${esc(a.contact)}</td><td>${esc(a.country)}</td><td>${esc(a.currency)}</td><td>${esc(a.type || 'Travel Agent')}</td><td>${logins(a.id) ? tagFor('Active') : '<span class="tag gr">No login</span>'}</td></tr>`), 'No travel agents yet.')}</div>`;
 } };
 V.suppliers = { title: 'Suppliers', render() {
