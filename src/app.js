@@ -215,10 +215,11 @@ function route() {
 const NAVSTACK = [location.hash], SCROLLS = {};
 window.addEventListener('scroll', () => { SCROLLS[location.hash] = scrollY; }, { passive: true });
 let LAST_HASH = location.hash;
-window.addEventListener('beforeunload', e => { if (UI.edit?.dirty) { e.preventDefault(); e.returnValue = ''; } });
+window.addEventListener('beforeunload', e => { if (UI.edit?.kind === 'quote') { if (UI.edit.unsaved) quoteAutoSave(); return; } if (UI.edit?.dirty) { e.preventDefault(); e.returnValue = ''; } });
 function askLeave(to) { const kind = UI.edit?.kind || '';
   openModal('Save your changes?', `<p>You have changes on this ${esc(kind === 'quote' ? 'quotation' : kind || 'page')} that are not saved yet.</p>`, `<button class="btn" data-act="leaveStay">Stay here</button><button class="btn d" data-act="leaveDiscard" data-id="${esc(to)}">Don't save</button><button class="btn p" data-act="leaveSave" data-id="${esc(to)}">Save and go</button>`); }
-window.addEventListener('hashchange', () => { if (S.user && UI.edit?.dirty && !UI.leaving && location.hash !== LAST_HASH) { const to = location.hash; history.replaceState(null, '', LAST_HASH); askLeave(to); return; } UI.leaving = false; LAST_HASH = location.hash; if (!S.user) { if (/^#\/(register|unsub)/.test(location.hash)) root.innerHTML = publicView(location.hash); else if (!$('#loginForm')) publicOrLogin(); return; } route(); });
+window.addEventListener('hashchange', () => { if (S.user && UI.edit?.kind === 'quote' && UI.edit.rec && (UI.edit.dirty || UI.edit.unsaved) && !UI.leaving) { const e = UI.edit; e.unsaved = true; clearTimeout(UI.qAutoT); quoteAutoSave(); e.dirty = false; }
+  if (S.user && UI.edit?.dirty && !UI.leaving && location.hash !== LAST_HASH) { const to = location.hash; history.replaceState(null, '', LAST_HASH); askLeave(to); return; } UI.leaving = false; LAST_HASH = location.hash; if (!S.user) { if (/^#\/(register|unsub)/.test(location.hash)) root.innerHTML = publicView(location.hash); else if (!$('#loginForm')) publicOrLogin(); return; } route(); });
 function startEdit() {
   const { name, id, params } = current; const col = EDIT_COL[name];
   if (id && id !== 'new') { const r = S[col].find(x => x.id === id); if (!r) { UI.edit = { kind: name, col, waiting: id }; return; } UI.edit = { kind: name, col, rec: clone(r) }; }
@@ -345,12 +346,12 @@ document.addEventListener('change', e => {
   if (['supplier', 'rate'].includes(UI.edit.kind)) { const r = UI.edit.rec; if (fk === 'currency') UI.edit.curSet = true; else if ((fk === 'destination' || fk === 'type') && !UI.edit.curSet) { r.currency = destCur(r.destination, r.type); render(); return; } }
   if (el.tagName === 'SELECT' && /(^currency$|\.currency$|^markupMethod$|\.method$)/.test(fk)) render(); else refreshCalcs();
 });
-function markDirty() { if (UI.edit) UI.edit.dirty = true; const s = $('#saveState'); if (s) s.textContent = 'Unsaved changes'; if (UI.edit?.kind === 'quote') { UI.edit.unsaved = true; clearTimeout(UI.qAutoT); UI.qAutoT = setTimeout(quoteAutoSave, 3000); } }
+function markDirty() { if (UI.edit) UI.edit.dirty = true; const s = $('#saveState'); if (s) s.textContent = 'Unsaved changes'; if (UI.edit?.kind === 'quote') { UI.edit.unsaved = true; UI.edit.ver = (UI.edit.ver || 0) + 1; clearTimeout(UI.qAutoT); UI.qAutoT = setTimeout(quoteAutoSave, 3000); } }
 /* quotations save themselves: 3 seconds after each change (each day, hotel or excursion added), and every 60 seconds as a safety net */
-async function quoteAutoSave() { const e = UI.edit; if (!e || e.kind !== 'quote' || !e.unsaved || UI.autoSaving || !isStaff()) return; const r = e.rec; if (!r) return; UI.autoSaving = true;
+async function quoteAutoSave() { const e = UI.edit; if (!e || e.kind !== 'quote' || !e.unsaved || UI.autoSaving || !isStaff()) return; const r = e.rec; if (!r) return; UI.autoSaving = true; const v0 = e.ver || 0;
   try { if (Array.isArray(r.route)) syncCost(r); if ((r.program || []).length) r.itinerary = programText(r); if (!r.no) r.no = await nextNo('pf', 'PF-', 1000); if (!r.status) r.status = 'Draft';
-    const id = await save('quotes', r, { silent: true }); if (id && UI.edit === e) { if (!r.id) { r.id = id; history.replaceState(null, '', '#/quote/' + id); current = parseHash(); } e.unsaved = false; const s = $('#saveState'); if (s) s.textContent = 'Saved automatically ' + new Date().toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }); } }
-  catch (x) { } UI.autoSaving = false; }
+    const id = await save('quotes', r, { silent: true }); if (id && UI.edit === e) { if (!r.id) { r.id = id; history.replaceState(null, '', '#/quote/' + id); LAST_HASH = location.hash; current = parseHash(); } if ((e.ver || 0) === v0) { e.unsaved = false; e.dirty = false; } const s = $('#saveState'); if (s) s.textContent = 'Saved automatically ' + new Date().toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }); } }
+  catch (x) { console.warn('autosave', x); } UI.autoSaving = false; }
 setInterval(quoteAutoSave, 60000); document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') quoteAutoSave(); });
 function bindPage() {
   const d = $('#drop'); if (!d) return;
@@ -488,7 +489,7 @@ function readAccess(box, role) {
 /* ---------- actions ---------- */
 const A = MORE_A; UI.saveQuote = () => A.saveQuote(); UI.toBooking = () => A.toBooking();
 Object.assign(A, WL_A, IB_A, PKG_A, PEOPLE_A, SIG_A, FU_A, ML_A, BV_A, HRPT_A, AGENTBK_A, CHAT_A, QM_A);
-for (const k of ['saveQuote', 'saveBooking', 'saveSimple']) { const f = A[k]; if (f) A[k] = async function (...a) { const e = UI.edit; const before = e?.rec ? JSON.stringify(e.rec).length : 0; const r = await f.apply(this, a); if (e && (e.rec?.id || !before)) e.dirty = false; return r; }; }
+for (const k of ['saveQuote', 'saveBooking', 'saveSimple']) { const f = A[k]; if (f) A[k] = async function (...a) { for (let w = 0; UI.autoSaving && w < 50; w++) await new Promise(res => setTimeout(res, 100)); clearTimeout(UI.qAutoT); const e = UI.edit; const before = e?.rec ? JSON.stringify(e.rec).length : 0; const r = await f.apply(this, a); if (e && (e.rec?.id || !before)) e.dirty = false; return r; }; }
 Object.assign(A, {
   menu() { $('#sub').classList.toggle('open'); },
   async logout() { try { await wlSignOut('signout'); } catch (e) { } signOut(auth); location.hash = ''; },
