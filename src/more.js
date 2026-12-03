@@ -432,5 +432,4 @@ export { SIG_A };
 /* profit table: "same for all" copies the profit typed in one service to every service of that destination */
 document.addEventListener('input', e => { const el = e.target; const tr = el.closest?.('tr'); if (!tr || !tr.querySelector('.mkallcb:checked') || !el.matches('input[type=number]')) return; tr.querySelectorAll('input[type=number]').forEach(i => { if (i !== el) i.value = el.value; }); });
 document.addEventListener('change', e => { const el = e.target; const tr = el.closest?.('tr'); if (!tr) return;
-  if (el.matches('.mkallcb') && el.checked) { const src = [...tr.querySelectorAll('input[type=number]')].find(i => i.value !== ''); const sel = src?.closest('.mkpair')?.querySelector('select'); if (src) tr.querySelectorAll('input[type=number]').forEach(i => { i.value = src.value; }); if (sel) tr.querySelectorAll('.mkpair select').forEach(x => { x.value = sel.value; }); }
-  else if (el.matches('.mkpair select') && tr.querySelector('.mkallcb:checked')) tr.querySelectorAll('.mkpair select').forEach(x => { x.value = el.value; }); });
+  if (el.matches('.mkpair select') && tr.querySelector('.mkallcb:checked')) tr.querySelectorAll('.mkpair select').forEach(x => { x.value = el.value; }); });
