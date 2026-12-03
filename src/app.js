@@ -8,7 +8,7 @@ import { V, EDIT, ratePicker, calcText, crumbs, DEFAULT_TERMS, DEFAULT_INC, DEFA
 import { RATE_COLS, RATE_PAGES, accessFields, ROLE_PRESETS, SHEET_COLS, dayPicker } from './admin.js';
 import { P } from './portal.js';
 import { MORE_A, setRender, syncTiers, pendingCount, portalFooter } from './more.js';
-import { AGENT_A, loadProfile } from './agentx.js';
+import { AGENT_A, loadProfile, agentUnread } from './agentx.js';
 import { RH_A } from './rh.js';
 import './idbuild.js';
 import { VISA_A } from './visa.js';
@@ -112,6 +112,7 @@ const MODS_AGENT = [
   { k: 'tours', label: 'Transfers & tours', icon: 'bookings', items: [['tours', 'Transfers & tours']] },
   { k: 'offerlist', label: 'Offers', icon: 'offers', items: [['offerlist', 'Hotel & resort offers']] },
   { k: 'packages', label: 'Full packages', icon: 'itineraries', items: [['packages', 'Full packages'], ['build', 'Build your package']] },
+  { k: 'notifs', label: 'Notifications', icon: 'requests', items: [['notifs', 'Notifications']] },
   { k: 'requests', label: 'Requests', icon: 'requests', items: [['requests', 'My requests'], ['myquotes', 'My quotations'], ['request/new', 'Request availability']] },
   { k: 'bookings', label: 'Bookings', icon: 'bookings', items: [['bookings', 'My bookings'], ['cxreqs', 'Cancellation requests']] },
   { k: 'accounts', label: 'Accounts', icon: 'finance', items: [['invoices', 'Invoices'], ['credit', 'Credit statement'], ['statement', 'Statement of account']] },
@@ -173,7 +174,7 @@ function shell() { if (!isStaff()) setTimeout(() => loadProfile(true).then(p => 
   setTimeout(() => { drawBar(); if (window.__lcInstall) document.querySelectorAll('.lcinst').forEach(b => { b.hidden = false; }); }, 0); document.body.classList.toggle('staff', isStaff()); document.body.classList.toggle('agent', !isStaff()); document.documentElement.classList.toggle('staffx', isStaff());
   const initials = (S.me.name || S.me.email || '?').split(/\s+/).map(w => w[0]).slice(0, 2).join('').toUpperCase();
   root.innerHTML = `<header class="hdr"><button class="btn s menu-btn" data-act="menu" aria-label="Menu">☰</button><button class="btn s" data-act="goBack" aria-label="Back" title="Back" style="margin-left:4px">←</button><div class="brand"><img src="${document.documentElement.classList.contains('cv') && isStaff() ? 'brand/cv-logo.png' : 'logo.png'}" alt="Le Ceylan Destinations" class="lclogo"><div class="brand-sub"><b id="brandName">${isStaff() ? 'CRM' : 'Agents'}</b><span></span></div></div><span class="sp"></span>
-    ${isStaff() && S.me.role === 'admin' ? `<button class="btn s" data-act="previewAgent">View agent portal</button>` : ''}${isStaff() ? `<select id="coSel" aria-label="Company"></select>` : ''}<input id="q" placeholder="Search…" aria-label="Search">
+    ${isStaff() && S.me.role === 'admin' ? `<button class="btn s" data-act="previewAgent">View agent portal</button>` : ''}${isStaff() ? `<select id="coSel" aria-label="Company"></select>` : ''}${!isStaff() ? `<a class="btn s ntbell" href="#/notifs" title="Notifications" aria-label="Notifications">🔔<em id="ntBadge" hidden></em></a>` : ''}<input id="q" placeholder="Search…" aria-label="Search">
     ${isStaff() ? '<span id="workbar" class="workbar"></span>' : ''}<button class="btn s lcrel" onclick="location.reload()" title="Refresh" aria-label="Refresh">↻</button><button class="btn s lcinst" hidden onclick="var e=window.__lcInstall;if(e){e.prompt();e.userChoice.then(function(){window.__lcInstall=null;document.querySelectorAll('.lcinst').forEach(function(b){b.hidden=true})})}" title="Install as an app with the Le Ceylan icon">⬇ Install app</button>${isStaff() ? '' : `<span class="aglogo" id="agLogoHdr" hidden></span>`}<div class="me"><i>${esc(initials)}</i><div><b>${esc(S.me.name || S.me.email)}</b><span>${esc(isStaff() ? roleName(S.me.role) : 'Travel agent')}</span></div><button class="link" data-act="logout">Sign out</button></div></header>${S.me._preview ? `<div class="pvbar">Preview: you are seeing the agent portal as <b>${esc(S.myAgent?.name || '')}</b> sees it. Saving and sending are switched off. <button class="btn s" data-act="exitPreview">Back to the CRM</button></div>` : ''}
   <nav class="mods" id="mods">${isStaff() ? `<a class="modlogo" href="#/dashboard" aria-label="Dashboard"><img src="${document.documentElement.classList.contains('cv') ? 'brand/cv-logo-white.png' : 'brand/lc-logo-white.png'}" alt=""><span>CRM</span></a>` : ''}${mods().map(m => `<a href="#/${m.k === 'hr' && !UI.canHR ? 'leave' : m.items[0][0]}" data-mod="${m.k}">${ico(m.icon)}<span>${m.label}</span>${m.k === 'dashboard' && isStaff() ? '<em class="badge" id="reqBadge" hidden></em>' : m.k === 'chat' ? '<em class="badge" id="chatBadge" hidden></em>' : ''}</a>`).join('')}</nav>
   <div class="body"><aside class="sub" id="sub"></aside><main id="main"><div class="empty">Opening the register…</div></main></div>${isStaff() ? '' : '<footer class="pfoot" id="pfoot"></footer>'}`;
@@ -244,6 +245,7 @@ function onChat() { badges(); if (current.name !== 'chat') return; const list = 
 function onData() {
   fillCo(); syncTiers(); document.body.dataset.role = S.me?.role || '';
   badges();
+  const nb = $('#ntBadge'); if (nb && !isStaff()) { const n = current.name === 'notifs' ? 0 : agentUnread(); nb.hidden = !n; nb.textContent = n; }
   const b = $('#reqBadge'); if (b) { const n = S.requests.filter(r => (r.status || 'New request') === 'New request').length; b.hidden = !n; b.textContent = n; }
   if (UI.edit?.waiting) { const r = S[UI.edit.col].find(x => x.id === UI.edit.waiting); if (r) { startEdit(); render(); } return; }
   if (UI.edit) return; // never re-render under someone typing

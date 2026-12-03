@@ -61,7 +61,8 @@ P.home = { title: 'Home', render() {
   const deck = [...offers.map(o => [o, 'offer']), ...itins.filter(i => num(i.priceFrom)).map(o => [o, 'itinerary'])].filter(([o]) => tab === 'Top deals' || o.destination === tab).sort(([x], [y]) => pct(y) - pct(x) || (x.validTo || '9').localeCompare(y.validTo || '9'));
   const ending = offers.filter(o => o.countdown && o.validTo).sort((x, y) => x.validTo.localeCompare(y.validTo))[0];
   const ban = (p.banner || '').startsWith('https://') ? ` style="background-image:linear-gradient(180deg,rgba(29,43,56,.35),rgba(29,43,56,.55)),url('${esc(p.banner)}')"` : '';
-  return `${ending ? `<a class="cdbar" ${go('offer/' + esc(ending.id))}><b>${esc(ending.title)}</b>${pct(ending) ? ` · up to ${pct(ending)}% off` : ''}<span class="cdpill">ends in <span data-cd="${esc(ending.validTo)}">${countdown(ending.validTo)}</span></span></a>` : ''}
+  const nUn = agentUnread(); const nTop = nUn ? agentNotes().filter(n => n.t > ntSeen())[0] : null;
+  return `${nTop ? `<a class="ntbar" href="#/notifs"><span>🔔</span><b>${esc(nTop.title)}</b>${nUn > 1 ? `<span class="note">+ ${nUn - 1} more</span>` : ''}<span class="sp"></span><span class="btn s p">See notifications</span></a>` : ''}${ending ? `<a class="cdbar" ${go('offer/' + esc(ending.id))}><b>${esc(ending.title)}</b>${pct(ending) ? ` · up to ${pct(ending)}% off` : ''}<span class="cdpill">ends in <span data-cd="${esc(ending.validTo)}">${countdown(ending.validTo)}</span></span></a>` : ''}
   <div class="phero"${ban}><h1>${esc(p.headline || 'Welcome')}${a.name ? ', ' + esc(a.name) : ''}</h1><p>${esc(p.welcome || 'Ready packages, hotels, tours and your bookings in one place.')}</p>
   <div class="psearch"><label><span>Where?</span><select id="ps_where">${MAIN_DEST.map(d => `<option>${d}</option>`).join('')}</select></label><label><span>When?</span><input id="ps_when" type="month"></label><label><span>Travellers</span><input id="ps_pax" type="number" min="1" value="2"></label><button class="btn p" data-act="pSearch" aria-label="Search">Search</button></div></div>
   <div class="row" style="margin:22px 0 10px"><h2 style="font-size:22px;margin:0">Deals for you</h2></div>
@@ -547,3 +548,22 @@ export const AGENT_A = {
   },
   helpLang(id) { UI.helpLang = id; redraw(); },
 };
+
+/* ---------- notifications: new quotations from Le Ceylan, answers to requests, booking status ---------- */
+const ntKey = () => 'lc_nt_' + (S.me?.agentId || S.myAgent?.id || S.me?.uid || '');
+const ntSeen = () => { try { return localStorage.getItem(ntKey()) || ''; } catch (e) { return ''; } };
+const tsOf = x => { const v = x.updatedAt || x.createdAt || ''; return typeof v === 'string' ? v : v?.toDate ? v.toDate().toISOString() : v?.seconds ? new Date(v.seconds * 1000).toISOString() : ''; };
+export function agentNotes() {
+  const out = [];
+  for (const r of S.requests || []) { const t = tsOf(r);
+    if (r.kind === 'staffQuote') out.push({ t, icon: '📄', title: `New quotation ${r.no || ''} from Le Ceylan`, text: [r.qname, r.routeText, r.total ? money(r.total, r.currency) : ''].filter(Boolean).join(' · '), act: `data-act="aqView" data-id="${esc(r.id)}"`, btn: 'Open' });
+    else if (r.kind === 'cancel') { if (r.status && r.status !== 'Cancellation requested') out.push({ t, icon: '✖', title: `Cancellation: ${r.status}`, text: r.title || r.ref || '', act: 'href="#/cxreqs"', btn: 'View' }); }
+    else if (r.status && r.status !== 'New request') out.push({ t, icon: '💬', title: `Your request: ${r.status}`, text: r.title || '', act: 'href="#/requests"', btn: 'View' }); }
+  for (const b of S.bookings || []) if (b.status) out.push({ t: tsOf(b), icon: '🧳', title: `Booking ${b.ref || b.no || ''}: ${b.status}`, text: [b.lead, b.arrival].filter(Boolean).join(' · '), act: 'href="#/bookings"', btn: 'View' });
+  for (const a of S.agentQuotes || []) if (a.fromStaff) out.push({ t: tsOf(a), icon: '📄', title: `New quotation ${a.no || ''} from Le Ceylan`, text: [a.qname, a.routeText].filter(Boolean).join(' · '), act: `data-act="aqView" data-id="${esc(a.id)}"`, btn: 'Open' });
+  return out.filter(n => n.t).sort((a, b) => b.t.localeCompare(a.t)).slice(0, 80);
+}
+export const agentUnread = () => { const s = ntSeen(); return agentNotes().filter(n => n.t > s).length; };
+P.notifs = { title: 'Notifications', render() { const seen = ntSeen(); const list = agentNotes(); setTimeout(() => { try { localStorage.setItem(ntKey(), new Date().toISOString()); } catch (e) { } const b = document.getElementById('ntBadge'); if (b) b.hidden = true; }, 1500);
+  return `<div class="pagehead"><div><h1>Notifications</h1><p class="lead">New quotations from Le Ceylan, answers to your requests and booking updates.</p></div></div>
+  <div class="card">${list.length ? list.map(n => `<div class="ntrow ${n.t > seen ? 'new' : ''}"><span class="nti">${n.icon}</span><div class="ntb"><b>${esc(n.title)}</b>${n.text ? `<div class="note">${esc(n.text)}</div>` : ''}<div class="note">${esc(n.t.slice(0, 16).replace('T', ' '))}</div></div>${n.t > seen ? '<span class="tag acc">New</span>' : ''}${n.act.startsWith('href') ? `<a class="btn s" ${n.act}>${n.btn}</a>` : `<button class="btn s p" ${n.act}>${n.btn}</button>`}</div>`).join('') : '<p class="note">No notifications yet.</p>'}</div>`; } };
