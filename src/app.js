@@ -1,3 +1,4 @@
+import { QCHAT_A, staffBar, markRead } from './qchat.js';
 import { payWatch, PAY_A } from './paywatch.js';
 import { auth, db, doc, getDoc, setDoc, writeBatch, collection, onAuthStateChanged, signInWithEmailAndPassword, signOut, sendPasswordResetEmail, createLogin, sysSend } from './fb.js';
 import { IB_A } from './inbox.js';
@@ -51,7 +52,7 @@ async function publicOrLogin(msg) {
   if (ON_AGENTS && AGENTS_LIVE) { location.replace(WWW + (msg ? '?lm=' + encodeURIComponent(msg) : '') + '#s-login'); return; }
   if (ON_CRM) { loginView(msg); return; } if (msg) { loginView(msg); return; } root.innerHTML = '<div class="boot">Loading…</div>'; try { root.innerHTML = await publicHome(); const lm = new URLSearchParams(location.search).get('lm'); if (lm) { const e = document.getElementById('loginErr'); if (e) e.textContent = lm; document.getElementById('s-login')?.scrollIntoView(); history.replaceState(null, '', location.pathname); } } catch (e) { loginView(); } }
 const DEMO_AGENT = { id: '_demo', name: 'Demo agency (sample)', country: 'United Arab Emirates', currency: 'AED', tier: 'A', creditLimit: 50000, wallet: 5000 };
-Object.assign(MORE_A, PAY_A, HR_A, RUP_A, AGENT_A, STUDIO_A, RH_A, CT_A, VISA_A, BOOKS_A, COST_A, RS_A, TEAMS_A, CO_A, AGT_A, {
+Object.assign(MORE_A, PAY_A, QCHAT_A, HR_A, RUP_A, AGENT_A, STUDIO_A, RH_A, CT_A, VISA_A, BOOKS_A, COST_A, RS_A, TEAMS_A, CO_A, AGT_A, {
   previewAgent() { if (S.me?.role !== 'admin') return; const list = [...S.agents.filter(a => a.type !== 'Direct customer'), DEMO_AGENT];
     openModal('View the agent portal', `<p class="note">See the portal exactly as one of your agents sees it: their offers, prices in their currency and their profit group.</p><label>Agent<select id="pvAgent">${list.map(a => `<option value="${esc(a.id)}">${esc(a.name)}${a.country ? ' · ' + esc(a.country) : ''}${a.currency ? ' · ' + esc(a.currency) : ''}</option>`).join('')}</select></label><div class="row" style="margin-top:12px"><button class="btn p" data-act="startPreview">Open portal</button></div>`); },
   startPreview() { if (S.me?.role !== 'admin') return; const aid = $('#pvAgent').value; const a = aid === DEMO_AGENT.id ? DEMO_AGENT : S.agents.find(x => x.id === aid); if (!a) return; closeModal(); stopChat(); S.realMe = S.me; S.me = { ...S.me, role: 'agent', agentId: aid, tier: a.tier || 'A', _preview: true }; S.myAgent = { ...a }; UI.prof = null; UI.sl = null; shell(); startData(onData); location.hash = '#/home'; route(); },
@@ -226,7 +227,7 @@ window.addEventListener('hashchange', () => { if (S.user && UI.edit?.kind === 'q
   if (S.user && UI.edit?.dirty && !UI.leaving && location.hash !== LAST_HASH) { const to = location.hash; history.replaceState(null, '', LAST_HASH); askLeave(to); return; } UI.leaving = false; LAST_HASH = location.hash; if (!S.user) { if (/^#\/(register|unsub)/.test(location.hash)) root.innerHTML = publicView(location.hash); else if (!$('#loginForm')) publicOrLogin(); return; } route(); });
 function startEdit() {
   const { name, id, params } = current; const col = EDIT_COL[name];
-  if (id && id !== 'new') { const r = S[col].find(x => x.id === id); if (!r) { UI.edit = { kind: name, col, waiting: id }; return; } UI.edit = { kind: name, col, rec: clone(r) }; }
+  if (id && id !== 'new') { const r = S[col].find(x => x.id === id); if (!r) { UI.edit = { kind: name, col, waiting: id }; return; } UI.edit = { kind: name, col, rec: clone(r) }; if (name === 'quote' && isStaff()) markRead(id); }
   else UI.edit = { kind: name, col, rec: name === 'contract' ? blankContract(params) : blank(name, params) };
   const r = UI.edit.rec;
   if (name === 'quote' && r && !r.id && params?.copy) { const src = S.quotes.find(x => x.id === params.copy); if (src) { const c = clone(src); for (const k of ['id', 'createdAt', 'createdBy', 'updatedAt', 'updatedBy', 'no', 'rev', 'versions', 'sentAt', 'sentRev', 'amendNote', 'bookingId', 'booking', 'request', 'followUp', 'lostReason']) delete c[k]; c.status = 'Draft'; c.copiedFrom = src.no || ''; UI.edit.rec = c; UI.step = 0; UI.edit.unsaved = true; nextNo('pf', 'PF-', 1000).then(n => { if (UI.edit?.rec === c && !c.no) { c.no = n; render(); } }); toast('Copy of ' + (src.no || 'quotation') + ': change the agent, dates or anything else, then Save'); } }
@@ -248,7 +249,8 @@ function onData() {
   fillCo(); syncTiers(); document.body.dataset.role = S.me?.role || '';
   badges();
   const nb = $('#ntBadge'); if (nb && !isStaff()) { const n = current.name === 'notifs' ? 0 : agentUnread(); nb.hidden = !n; nb.textContent = n; }
-  const b = $('#reqBadge'); if (b) { const n = S.requests.filter(r => (r.status || 'New request') === 'New request').length; b.hidden = !n; b.textContent = n; }
+  if (isStaff()) staffBar();
+  const b = $('#reqBadge'); if (b) { const n = S.requests.filter(r => r.kind !== 'qMsg' && r.kind !== 'staffQuote' && (r.status || 'New request') === 'New request').length; b.hidden = !n; b.textContent = n; }
   if (UI.edit?.waiting) { const r = S[UI.edit.col].find(x => x.id === UI.edit.waiting); if (r) { startEdit(); render(); } return; }
   if (UI.edit) return; // never re-render under someone typing
   if (current.name === 'chat') { onChat(); return; }

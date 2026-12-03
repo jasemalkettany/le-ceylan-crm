@@ -10,6 +10,7 @@ import { mapDiv, routeSvg } from './geo.js';
 import { parseDays, RTL } from './studio.js';
 import { priceTable } from './pkgprice.js';
 import { regionOf, mergedRegion, REGION_PLACES, regionsOf } from './regions.js';
+import { thread, sendMsg, msgsOf } from './qchat.js';
 const pTbl = o => priceTable(o, v => v, v => UI.amkShow ? fmt(Math.ceil(withMk(conv(v, o.currency))), agentCur()) : money(v, o.currency));
 // the chosen language of an itinerary: returns the translated copy, or the original
 export function inLang(i, L = UI.itLang) { const t = L && (i.tr || {})[L]; if (!t || !t.title) return i; const tdays = parseDays(t.days); return { ...i, title: t.title, summary: t.summary || i.summary, program: tdays.length ? tdays.map((d, n) => ({ ...(i.program || [])[n], ...d })) : i.program, _rtl: RTL.includes(L) }; }
@@ -129,7 +130,7 @@ P.itinerary = { title: 'Itinerary', render(id) {
 } };
 
 /* ---------- agent branding: logo, details, own markup ---------- */
-export async function loadProfile(force) { if (UI.prof && !force) return UI.prof; const aid = S.me?.agentId; if (!aid) return {}; try { const s = await getDoc(doc(db, 'agentProfiles', aid)); UI.prof = s.exists() ? s.data() : {}; } catch (e) { UI.prof = {}; } return UI.prof; }
+export async function loadProfile(force) { if (UI.prof && !force) return UI.prof; const aid = S.me?.agentId; if (!aid) return {}; try { const s = await getDoc(doc(db, 'agentProfiles', aid)); UI.prof = s.exists() ? s.data() : {}; } catch (e) { UI.prof = {}; } if (UI.prof.logo) { try { const { whiteLogo, cleanLogo } = await import('./ux.js'); UI.prof._logoWhite = await whiteLogo(UI.prof.logo); UI.prof._logoClean = await cleanLogo(UI.prof.logo); } catch (e) { } } return UI.prof; }
 export const prof = () => UI.prof || {};
 const accountBase = P.account.render;
 P.account = { title: 'My account', render() {
@@ -521,7 +522,7 @@ export const AGENT_A = {
     else { const s = slState(), k = kit(); const res = slPrice(k, s); const tot = withMk(conv(res.total, res.cur, to));
       const st = [k.startArea || 'Airport', ...res.stops.map(y => y.area), k.endArea || k.startArea || 'Airport'];
       r = { sellTotal: 0, company, title: s.qname ? `${s.title} · ${s.qname}` : s.title, destinations: [KC], destination: KC, arrival: s.start || '', program: slDays(k, s, res).map(d => ({ title: d.title, description: d.description, overnight: d.overnight || '' })), route: st.slice(1).map((t, i) => ({ from: st[i], to: t })), hotelNames: res.stops.filter(y => y.hotel).map(y => ({ name: y.hotel.name, category: y.room?.service || '', meal: y.room?.meal || '' })), currency: to, _priceFrom: Math.ceil(tot / Math.max(1, res.pax)), no: s.no || '' }; }
-    if (mode === 'mine' || mode === 'mineNP') r._agentBrand = { name: p.name || a.name || '', logo: p.logo || '', phone: p.phone || a.phone || '', email: p.email || a.email || '' };
+    if (mode === 'mine' || mode === 'mineNP') r._agentBrand = { name: p.name || a.name || '', logo: p._logoClean || p.logo || '', logoCover: p._logoWhite || '', phone: p.phone || a.phone || '', email: p.email || a.email || '' };
     if (mode === 'mineNP') r._noPrice = true;
     if (mode === 'plain') r._noLogo = true;
     showDoc(buildDoc(mode === 'plain' ? 'itinPlain' : 'itinPrice', r)); },
@@ -555,6 +556,7 @@ const tsOf = x => { const v = x.updatedAt || x.createdAt || ''; return typeof v 
 export function agentNotes() {
   const out = [];
   for (const r of S.requests || []) { const t = tsOf(r);
+    if (r.kind === 'qMsg') { if (r.from === 'staff') out.push({ t, icon: '💬', title: `Le Ceylan replied on ${r.no || 'your quotation'}`, text: (r.text || '').slice(0, 140), act: `data-act="aqView" data-id="${esc(r.sqId || '')}"`, btn: 'Open' }); continue; }
     if (r.kind === 'staffQuote') out.push({ t, icon: '📄', title: `New quotation ${r.no || ''} from Le Ceylan`, text: [r.qname, r.routeText, r.total ? money(r.total, r.currency) : ''].filter(Boolean).join(' · '), act: `data-act="aqView" data-id="${esc(r.id)}"`, btn: 'Open' });
     else if (r.kind === 'cancel') { if (r.status && r.status !== 'Cancellation requested') out.push({ t, icon: '✖', title: `Cancellation: ${r.status}`, text: r.title || r.ref || '', act: 'href="#/cxreqs"', btn: 'View' }); }
     else if (r.status && r.status !== 'New request') out.push({ t, icon: '💬', title: `Your request: ${r.status}`, text: r.title || '', act: 'href="#/requests"', btn: 'View' }); }
@@ -576,7 +578,7 @@ function aqMk() { const p = prof(); const st = UI.aqMk || (UI.aqMk = { v: p.mark
 function aqRec(q, mode) { const a = me(), p = prof(), rec = q.rec; const m = aqMk(), pax = Math.max(1, num(rec.adults) + num(rec.children));
   const mine = !/Net$/.test(mode); const f = v => !mine ? v : m.t === 'pct' ? v * (1 + num(m.v) / 100) : v + num(m.v);
   const r = { ...rec, sellTotal: 0, hotelNames: undefined, _occ: (rec.occ || []).map(o => ({ k: o.k, v: Math.ceil(f(o.v)) })), _priceFrom: Math.ceil(f(num((rec.occ || []).find(o => o.k === 'DBL')?.v) || num(rec.perPax))) };
-  if (/^my/.test(mode)) r._agentBrand = { name: p.name || a.name || '', logo: p.logo || '', phone: p.phone || a.phone || '', email: p.email || a.email || '' };
+  if (/^my/.test(mode)) r._agentBrand = { name: p.name || a.name || '', logo: p._logoClean || p.logo || '', logoCover: p._logoWhite || '', phone: p.phone || a.phone || '', email: p.email || a.email || '' };
   if (/^no/.test(mode)) r._noLogo = true; if (/NP$/.test(mode)) r._noPrice = true; r._clientTotal = mine ? (m.t === 'pct' ? num(rec.total) * (1 + num(m.v) / 100) : num(rec.total) + num(m.v) * pax) : num(rec.total);
   return r; }
 const aqDoc = (q, mode) => buildDoc(mode === 'noNP' ? 'itinPlain' : 'itinPrice', aqRec(q, mode));
@@ -592,9 +594,13 @@ P.aq = { title: 'Quotation', render(id) { const q = aqFind(id); if (!q) return '
     <div class="kvrow" style="margin-top:10px"><span>Price for your client</span><b>${esc(fmt(Math.ceil(cl._clientTotal), cur))} total · ${esc(fmt(Math.ceil(cl._clientTotal / pax), cur))} per person</b></div><div class="kvrow"><span>Your profit</span><b>${esc(fmt(Math.ceil(cl._clientTotal - num(rec.total)), cur))}</b></div>
     <h3 style="margin:14px 0 6px">Download</h3><div class="aqdl">${AQV.map(([k, l, d]) => `<button class="btn ${mode === k ? 'p' : ''}" data-act="aqShow" data-id="${esc(q.id)}" data-k="${k}"><b>${l}</b><span class="note">${d}</span></button>`).join('')}</div>
     <button class="btn p" style="margin-top:10px;width:100%" data-act="aqPdf" data-id="${esc(q.id)}">⬇ Download PDF: ${esc(AQV.find(v => v[0] === mode)[1])}</button></div></div>
+  <div class="card"><h2>Changes & messages <span class="sub">ask us to change something, confirm, or just write to us</span></h2>${thread(rec.quoteId || q.quoteId, 'agent')}<div class="qreply"><textarea id="aqMsg" rows="3" placeholder="e.g. change the Kandy hotel to a 5-star, add one night in Bentota…"></textarea><div class="row" style="gap:6px;flex-wrap:wrap"><button class="btn p" data-act="aqSend" data-id="${esc(q.id)}" data-k="amend">✎ Request changes</button><button class="btn" data-act="aqSend" data-id="${esc(q.id)}" data-k="msg">Send message</button><button class="btn" style="border-color:#1E8E5A;color:#1E8E5A" data-act="aqSend" data-id="${esc(q.id)}" data-k="confirm">✓ Confirm this quotation</button></div></div></div>
   <div class="card"><h2>Preview <span class="sub">${esc(AQV.find(v => v[0] === mode)[1])}</span></h2><div class="aqprev">${aqDoc(q, mode).html}</div></div>`; } };
 Object.assign(AGENT_A, {
   aqView(id) { location.hash = '#/aq/' + id; },
+  async aqSend(id, el) { const q = aqFind(id); if (!q) return; const k = el.dataset.k; const box = document.getElementById('aqMsg'); const text = (box?.value || '').trim() || (k === 'confirm' ? 'We confirm this quotation, please go ahead with the booking.' : '');
+    if (!text) { toast(k === 'amend' ? 'Write what you would like us to change' : 'Write your message'); return; } if (S.me?._preview) { toast('Preview: sending is switched off'); return; }
+    el.disabled = true; try { await sendMsg({ quoteId: q.quoteId, sqId: q.id, no: q.no, agentId: S.me.agentId, from: 'agent', text, action: k }); if (box) box.value = ''; toast(k === 'amend' ? 'Sent. Our team will update the quotation.' : k === 'confirm' ? 'Thank you, our team will book it.' : 'Message sent'); redraw(); } catch (e) { toast('Not sent: ' + (e.code || e.message)); el.disabled = false; } },
   aqMkV(_, el) { aqMk().v = el.value; redraw(); },
   aqMkT(_, el) { aqMk().t = el.value; redraw(); },
   async aqShow(id, el) { await loadProfile(); UI.aqMode = el.dataset.k; redraw(); },

@@ -85,7 +85,7 @@ EDIT.offer = r => `<div class="card"><h2>${esc(r.title || 'New offer')} ${tagFor
 
 /* ---------- portal requests ---------- */
 V.requests = { title: 'Portal requests', render() {
-  const r = S.requests.filter(x => x.kind !== 'staffQuote').filter(qMatch).sort(byNew);
+  const r = S.requests.filter(x => x.kind !== 'staffQuote' && x.kind !== 'qMsg').filter(qMatch).sort(byNew);
   return `<div class="card">${table(['Received', 'Agent', 'Request', 'Dates', 'Pax', 'Status'], r.map(x => `<tr class="click" data-go="request/${esc(x.id)}"><td>${esc((x.createdAt || '').slice(0, 10))}</td><td><b>${esc(agentName(x.agentId))}</b><div class="note">${esc(x.byName)}</div></td><td>${esc(x.title || 'Availability request')}</td><td>${esc(x.arrival)} → ${esc(x.departure)}</td><td>${num(x.adults)}A ${num(x.children) ? num(x.children) + 'C' : ''}</td><td>${tagFor(x.status || 'New request')}</td></tr>`), 'No requests from agents yet.')}</div>`;
 } };
 EDIT.request = r => `<div class="card"><h2>${esc(r.title || 'Availability request')} ${tagFor(r.status || 'New request')}</h2>
