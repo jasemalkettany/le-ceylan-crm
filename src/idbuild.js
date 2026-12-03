@@ -19,7 +19,7 @@ const MEALN = { RO: 'Room only', BB: 'Breakfast', HB: 'Half board', FB: 'Full bo
 /* ---------- Build your package: choose the destination ---------- */
 P.build = { title: 'Build your package', render() {
   return `<div class="pagehead"><div><h1>Build your package</h1><p class="lead">Choose the destination. You pick the places, hotels and tours; we work out the price and the day-by-day itinerary.</p></div></div>
-  <div class="tgrid">${BUILD_DEST.map(([d, r, t]) => `<a class="tcard" ${go(r)} data-act="buildGo" data-id="${esc(d)}"><div class="tc-ph bd-ph"><span>${esc(d)}</span></div><div class="tc-bd"><b>Build a ${esc(d)} package</b><div class="note">${esc(t)}</div></div></a>`).join('')}
+  <div class="tgrid">${BUILD_DEST.map(([d, r, t]) => `<a class="tcard" ${go(r)} data-act="buildGo" data-id="${esc(d)}"><div class="tc-ph bd-ph"><span>${esc(d)}</span></div><div class="tc-bd"><b>Build ${/^[AEIOU]/.test(d) ? 'an' : 'a'} ${esc(d)} package</b><div class="note">${esc(t)}</div></div></a>`).join('')}
   ${BUILD_SOON.map(d => `<div class="tcard soon" aria-disabled="true"><div class="tc-ph bd-ph"><span>${esc(d)}</span></div><div class="tc-bd"><b>${esc(d)}</b><div class="note">Coming soon. Send us an offline request meanwhile.</div></div></div>`).join('')}</div>`;
 } };
 
