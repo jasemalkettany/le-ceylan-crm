@@ -42,7 +42,6 @@ V.dashboard = { title: 'Dashboard', render() {
   const reqs = S.requests.filter(r => r.kind !== 'qMsg' && r.kind !== 'staffQuote' && (r.status || 'New request') === 'New request').length;
   return `<div class="pagehead"><div><h1>Your reservations, at a glance.</h1><p class="lead">Welcome back${name ? ', ' + esc(name) : ''}. ${live.filter(b => b.status !== 'Completed').length} live booking${live.length === 1 ? '' : 's'} and ${onTour.reduce((s, b) => s + paxOf(b), 0)} travellers to look after.</p></div><a class="btn p" ${go('quote/new')}>+ New quotation</a></div>
   ${(() => { const cx = S.bookings.filter(inCo).filter(b => b.status === 'Cancellation requested'); return cx.length && isAdmin() ? `<div class="warnline">${cx.length} cancellation request${cx.length > 1 ? 's' : ''} waiting for your confirmation: ${cx.map(b => `<a href="#/booking/${esc(b.id)}">${esc(b.no)}</a>`).join(', ')}</div>` : ''; })()}
-  ${attentionBox()}
   <div class="qstchips" style="margin-bottom:12px"><span class="note" style="align-self:center">Quotations:</span>${Q_STATES.map(x => { const n = qs.filter(q => qState(q) === x).length; return `<a class="chip ${x === 'Amendment requested' && n ? 'amendc' : x === 'Agent confirmed' && n ? 'okc' : ''}" href="#/quotes" onclick="window.LC&&(LC.UI.filter.qst=${esc(JSON.stringify(x))})">${esc(x)} <b>${n}</b></a>`; }).join('')}</div>
   <div class="strip"><a ${go('bookings')}><span>Awaiting confirmation</span><b>${awaiting.length}</b></a><a ${go('bookings')}><span>Confirmed bookings</span><b>${confirmed.length}</b></a><a ${go('bookings')} class="${onTour.length ? 'hot' : ''}"><span>Travelling now</span><b>${onTour.length}</b></a></div>
   <div class="cols"><div>
@@ -51,7 +50,7 @@ V.dashboard = { title: 'Dashboard', render() {
       ${table(['Ref', 'Agent', 'Lead guest', 'Arrival', 'Pax', 'Status'], list.slice(0, 10).map(b => `<tr class="click" data-go="booking/${esc(b.id)}"><td><b class="ref">${esc(b.no)}</b></td><td>${esc(bkAgent(b))}</td><td>${esc(b.lead)}</td><td>${esc(b.arrival)}</td><td>${paxOf(b)}</td><td>${tagFor(b.status || 'Under process')}</td></tr>`), '<b>No bookings in this view</b><br>Choose another filter, or mark a quotation as booked to start a new booking.')}</div>
     <div class="card"><h2>Latest quotations <a class="link" ${go('quotes')}>View all ↗</a></h2>
       ${table(['Ref', 'Agent', 'Destinations', 'Travel', 'Selling ', 'Status'], qs.slice().sort(byNew).slice(0, 8).map(q => `<tr class="click" data-go="quote/${esc(q.id)}"><td><b class="ref">${esc(q.no)}</b></td><td>${esc(agentName(q.agent))}</td><td>${esc(destOf(q)) || '—'}</td><td>${q.arrival ? esc(q.arrival) : '—'}</td><td class="num">${esc(fmt(totals(q).sell, q.currency))}</td><td>${qTag(qState(q))}</td></tr>`), 'No quotations yet.')}</div>
-  </div><div>
+  </div><div>${attentionBox()}
     <div class="card queue"><h2>Your work queue</h2>
       <a ${go('quotes')}><div><b>Open quotations</b><span>Draft, sent or awaiting approval</span></div><em>${openQ.length}</em></a>
       <a ${go('requests')} class="${reqs ? 'hot' : ''}"><div><b>Portal requests</b><span>New requests from agents</span></div><em>${reqs}</em></a>

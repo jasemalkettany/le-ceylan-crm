@@ -895,3 +895,8 @@ select{padding-right:30px!important;text-overflow:ellipsis}
 .attn-row.fresh{box-shadow:0 0 0 2px #E8890C inset;animation:attnPulse 1.6s ease-in-out 4}.attn-row.fresh .attn-b b::after{content:' NEW';color:#C2410C;font-size:11px;font-weight:800;margin-left:6px}
 @keyframes attnPulse{50%{box-shadow:0 0 0 4px rgba(232,137,12,.35) inset}}
 #qmBar,#vzBar{display:none!important}
+/* Needs attention: compact list in the right column */
+.attn h2{font-size:14px!important}.attn .attn-list{gap:4px;max-height:360px;overflow:auto}
+.attn-row{padding:5px 8px;gap:8px;font-size:12.5px;border-radius:8px}.attn-row .btn{display:none}.attn-i{font-size:14px;width:18px}
+.attn-b b{font-size:12.5px}.attn-b .note{font-size:11.5px}.attn-row>.note{font-size:11px;white-space:nowrap}
+.attn-row.fresh{animation:none;box-shadow:inset 3px 0 0 #E8890C}.attn-row.fresh .attn-b b::after{font-size:10px}
