@@ -131,10 +131,14 @@ export const received = b => (b.payments || []).reduce((s, p) => s + num(p.amoun
 
 /* photos: compressed in the browser and kept in the database (works on the free plan) */
 const photoCache = {};
+/* logos keep their see-through background (PNG); only very large ones fall back to a JPEG on white */
+export async function compressLogo(file) { const bmp = await createImageBitmap(file);
+  for (const max of [500, 360, 260]) { const k = Math.min(1, max / Math.max(bmp.width, bmp.height)); const c = document.createElement('canvas'); c.width = Math.round(bmp.width * k); c.height = Math.round(bmp.height * k); c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height); const u = c.toDataURL('image/png'); if (u.length < 300000) return u; }
+  return compressPhoto(file, 320); }
 export async function compressPhoto(file, max = 1400) {
   const bmp = await createImageBitmap(file); const k = Math.min(1, max / Math.max(bmp.width, bmp.height));
   const c = document.createElement('canvas'); c.width = Math.round(bmp.width * k); c.height = Math.round(bmp.height * k);
-  c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height);
+  const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(bmp, 0, 0, c.width, c.height);
   let q = .78, url = c.toDataURL('image/jpeg', q); while (url.length > 850000 && q > .35) { q -= .1; url = c.toDataURL('image/jpeg', q); }
   return url;
 }

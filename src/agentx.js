@@ -1,7 +1,7 @@
 // Agent portal v2: TourRadar-style pages, offer audiences, agent currency, Sri Lanka route builder,
 // agent branding, quotations with versions, visa requests, help videos.
 import { db, doc, collection, setDoc, updateDoc, getDoc } from './fb.js';
-import { S, UI, $, esc, num, fmt, today, cfg, coById, toast, openModal, closeModal, save, table, compressPhoto, photoTag, tagFor , isCurative, CV_DEST } from './core.js';
+import { S, UI, $, esc, num, fmt, today, cfg, coById, toast, openModal, closeModal, save, table, compressPhoto, compressLogo, photoTag, tagFor , isCurative, CV_DEST } from './core.js';
 import { P } from './portal.js';
 import { visaForm, readVisaForm, VISA_TIPS, VISA_TIPS_AR, bl } from './visa.js';
 import { redraw } from './more.js';
@@ -436,7 +436,7 @@ export const AGENT_A = {
     printHtml((o._rtl ? '<div dir="rtl">' : '<div>') + clientDoc({ title: o.title, sub: [o.destination, num(o.nights) ? num(o.nights) + ' nights' : '', o.travel].filter(Boolean).join(' · '), lines: [], dayList: o.program || [], priceLines: price ? [['Price from, ' + (o.priceUnit || 'per person'), fmt(Math.ceil(price), agentCur())]] : [], extraHtml: k === 'offer' ? offerTable(o, true, true) : '', notes: [o.body, o.inclusions ? 'Includes:\n' + o.inclusions : '', o.exclusions ? 'Excludes:\n' + o.exclusions : '', 'Subject to availability at the time of booking.'].filter(Boolean).join('\n\n') }) + '</div>', o.title); },
   async saveBrand() {
     const aid = S.me?.agentId; if (!aid) return; const f = $('#brLogo')?.files?.[0]; let logo = prof().logo || '';
-    try { if (f) { logo = await compressPhoto(f, 500); if (logo.length > 300000) logo = await compressPhoto(f, 320); }
+    try { if (f) { logo = await compressLogo(f); }
       const d = { logo, name: $('#br_name').value.trim(), phone: $('#br_phone').value.trim(), email: $('#br_email').value.trim(), web: $('#br_web').value.trim(), address: $('#br_addr').value.trim(), markupPct: num($('#br_mk').value), agentId: aid, updatedAt: new Date().toISOString() };
       await setDoc(doc(db, 'agentProfiles', aid), d); UI.prof = d; toast('Branding saved'); redraw(); } catch (e) { toast('Could not save: ' + (e.code || e.message)); } },
   slStyle(id) { UI.slStyle = id; redraw(); },

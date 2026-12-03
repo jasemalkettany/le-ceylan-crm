@@ -2,7 +2,7 @@ import { cleanLogo } from './ux.js';
 import { db, doc, collection, updateDoc, setDoc, writeBatch, getDocs, getDoc, sysSend } from './fb.js';
 var parseKitFn; export function setKitParser(f) { parseKitFn = f; }
 import { S, UI, $, esc, num, fmt, today, cfg, coById, toast, openModal, closeModal, save, tagFor, table, field, inp, sel, CURS, photoTag, isAdmin, APPROVAL_COLS, flatLines, confirmBtn, userName, rateTo, compressPhoto } from './core.js';
-import { withTeamCc } from './core.js';
+import { withTeamCc, compressLogo } from './core.js';
 import { V, EDIT } from './staff.js';
 import { P } from './portal.js';
 import { mediaFor } from './media.js';
@@ -326,7 +326,7 @@ export const MORE_A = {
     t.mkDest = md; try { await setDoc(doc(db, 'settings', 'main'), { tiers: ts }, { merge: true }); if ((a.tier || 'A') !== t.id) await save('agents', { ...a, tier: t.id }, { silent: true }); syncTiers(); toast('Special profit saved for ' + (a.name || 'the agent') + '. Publish prices to apply it.'); } catch (e) { toast('Could not save: ' + (e.code || e.message)); } },
   addTier() { const box = $('#tierRows'); const used = [...box.querySelectorAll('.tierRow')].map(x => x.dataset.id); const id = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('').find(l => !used.includes(l)); if (!id) return; box.insertAdjacentHTML('beforeend', `<div class="grid tierRow" data-id="${id}" style="margin-bottom:8px"><label>Group ${id} name<input class="tName" value=""></label><label>Markup %<input class="tMk" type="number" step="any" value="12"></label></div>`); },
   async agLogoSave() { const r = UI.edit?.rec; const f = $('#agLogoIn')?.files?.[0]; if (!r?.id || !f) return toast('Choose the logo file first.');
-    try { let logo = await compressPhoto(f, 500); if (logo.length > 300000) logo = await compressPhoto(f, 320); await setDoc(doc(db, 'agentProfiles', r.id), { logo, agentId: r.id, updatedAt: new Date().toISOString() }, { merge: true }); const b = document.getElementById('agLogoBox'); if (b) b.innerHTML = `<img src="${logo}" alt="Logo" style="max-height:70px;max-width:220px">`; toast('Logo saved – it shows on their portal'); } catch (e) { toast('Could not save: ' + (e.code || e.message)); } },
+    try { let logo = await compressLogo(f); await setDoc(doc(db, 'agentProfiles', r.id), { logo, agentId: r.id, updatedAt: new Date().toISOString() }, { merge: true }); const b = document.getElementById('agLogoBox'); if (b) b.innerHTML = `<img src="${logo}" alt="Logo" style="max-height:70px;max-width:220px">`; toast('Logo saved – it shows on their portal'); } catch (e) { toast('Could not save: ' + (e.code || e.message)); } },
   async agMkSet() { const r = UI.edit?.rec; if (!r?.id) return; const v = $('#agMkPct').value; if (v === '' || isNaN(+v)) return toast('Type the % first.'); const pct = num(v);
     const ts = tiers(); let t = ts.find(x => x.agentId === r.id); const svs = ['Hotel', 'Transfer', 'Tour', 'Guide', 'Visa', 'Other'];
     if (!t) { const base = ts.find(x => x.id === (r.tier || 'A')) || ts[0] || { markup: 15 }; const used = ts.map(x => x.id); const id = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('').concat(Array.from({ length: 50 }, (_, i) => 'S' + (i + 1))).find(l => !used.includes(l)); t = { ...JSON.parse(JSON.stringify(base)), id, name: 'Special: ' + (r.name || ''), agentId: r.id }; ts.push(t); }
