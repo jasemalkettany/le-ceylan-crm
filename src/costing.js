@@ -469,8 +469,8 @@ export async function learnRates(q) {
 document.addEventListener('change', e => {
   { const el = e.target; if (el?.matches?.('select[data-path^="route."]') && el.value === '_new') { const path = el.dataset.path; const [, i, side] = path.split('.'); const q = UI.edit?.rec; const r = q?.route?.[+i];
     setTimeout(() => { if (r) r[side] = ''; el.value = ''; COST_A.placeNew(path, { dataset: { k: side === 'to' ? r?.from : r?.to } }); }, 0); return; } }
-  const el = e.target; if (!el?.matches?.('input[list="actDL"], input[list="actDL2"], input[list="miscDL"]')) return;
-  setTimeout(() => { const q = UI.edit?.rec; if (!q) return; const misc = el.matches('[list="miscDL"]'); const r = misc ? (S.rates || []).find(x => x.type === 'Misc' && String(x.service || '').replace(/^.+? – /, '').toLowerCase() === el.value.trim().toLowerCase()) : knownAct(el.value, isBali(q) ? 'Bali' : (q.destinations || [])[0]); if (!r) return;
+  const el = e.target; if (!el?.matches?.('input[list="actDL"], input[list="actDL2"], input[list="miscDL"], input[data-ta-list="actDL"], input[data-ta-list="actDL2"], input[data-ta-list="miscDL"]')) return;
+  setTimeout(() => { const q = UI.edit?.rec; if (!q) return; const misc = el.matches('[list="miscDL"], [data-ta-list="miscDL"]'); const r = misc ? (S.rates || []).find(x => x.type === 'Misc' && String(x.service || '').replace(/^.+? – /, '').toLowerCase() === el.value.trim().toLowerCase()) : knownAct(el.value, isBali(q) ? 'Bali' : (q.destinations || [])[0]); if (!r) return;
     const path = (el.dataset.path || '').split('.'); let o = q; for (let i = 0; i < path.length - 1; i++) o = o?.[path[i]]; if (!o) return;
     const saarc = /india|pakistan|bangladesh|nepal|bhutan|maldiv|afghan|sri lanka|saarc/i.test(q.nationality || '');
     if (!(num(o.price) > 0)) { o.price = saarc && num(r.costSaarc) ? num(r.costSaarc) : r.cost; if ('cur' in o || path[0] === 'route') o.cur = r.currency; else o.currency = r.currency; if (r.unit && 'per' in o) o.per = /group/i.test(r.unit) ? 'group' : 'person'; UI.redraw?.(); } }, 0);
