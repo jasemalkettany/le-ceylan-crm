@@ -55,8 +55,8 @@ const DEMO_AGENT = { id: '_demo', name: 'Demo agency (sample)', country: 'United
 Object.assign(MORE_A, PAY_A, QCHAT_A, HR_A, RUP_A, AGENT_A, STUDIO_A, RH_A, CT_A, VISA_A, BOOKS_A, COST_A, RS_A, TEAMS_A, CO_A, AGT_A, {
   previewAgent() { if (S.me?.role !== 'admin') return; const list = [...S.agents.filter(a => a.type !== 'Direct customer'), DEMO_AGENT];
     openModal('View the agent portal', `<p class="note">See the portal exactly as one of your agents sees it: their offers, prices in their currency and their profit group.</p><label>Agent<select id="pvAgent">${list.map(a => `<option value="${esc(a.id)}">${esc(a.name)}${a.country ? ' · ' + esc(a.country) : ''}${a.currency ? ' · ' + esc(a.currency) : ''}</option>`).join('')}</select></label><div class="row" style="margin-top:12px"><button class="btn p" data-act="startPreview">Open portal</button></div>`); },
-  startPreview() { if (S.me?.role !== 'admin') return; const aid = $('#pvAgent').value; const a = aid === DEMO_AGENT.id ? DEMO_AGENT : S.agents.find(x => x.id === aid); if (!a) return; closeModal(); stopChat(); S.realMe = S.me; S.me = { ...S.me, role: 'agent', agentId: aid, tier: a.tier || 'A', _preview: true }; S.myAgent = { ...a }; UI.prof = null; UI.sl = null; shell(); startData(onData); location.hash = '#/home'; route(); },
-  exitPreview() { if (!S.realMe) return; S.me = S.realMe; S.realMe = null; S.myAgent = null; UI.prof = null; shell(); startData(onData); startChat(onChat); location.hash = '#/dashboard'; route(); },
+  startPreview() { if (S.me?.role !== 'admin') return; const aid = $('#pvAgent').value; const a = aid === DEMO_AGENT.id ? DEMO_AGENT : S.agents.find(x => x.id === aid); if (!a) return; closeModal(); stopChat(); S.realMe = S.me; S.me = { ...S.me, role: 'agent', agentId: aid, tier: a.tier || 'A', _preview: true }; S.myAgent = { ...a }; uiSwitch(); shell(); startData(onData); location.hash = '#/home'; route(); },
+  exitPreview() { if (!S.realMe) return; S.me = S.realMe; S.realMe = null; S.myAgent = null; uiSwitch(); shell(); startData(onData); startChat(onChat); location.hash = '#/dashboard'; route(); },
 });
 import { ROLES, roleName } from './core.js';
 import { withTeamCc } from './core.js';
@@ -274,7 +274,9 @@ function applyTheme() { if (!isStaff()) return; coNames(); const al = S.me?.comp
 document.addEventListener('mouseover', e => { const td = e.target.closest?.('table.stack td'); if (td && !td.title && td.scrollWidth > td.clientWidth) td.title = td.innerText.trim(); });
 /* the page keeps its state when it is refreshed or reopened: search, chosen tab, the package being built */
 const UI_KEYS = ['hs', 'rhTab', 'sl', 'slStep', 'slCountry', 'idb', 'idStep', 'amk', 'amkShow', 'dealTab', 'ofPer', 'df', 'pkC', 'ofC', 'dArea', 'tf', 'idTq'];
-const uiKey = () => 'lc_ui_' + (S.user?.uid || '') + (S.me?._preview ? '_pv' : '');
+const uiKey = () => 'lc_ui_' + (S.user?.uid || '') + (S.me?._preview ? '_pv_' + (S.me.agentId || '') : '');
+/* each agent (and each previewed agent) keeps its own searches and packages */
+export function uiSwitch() { UI_KEYS.forEach(k => { delete UI[k]; }); UI.vcur = undefined; UI.prof = null; UI.aqMk = null; UI.slGrp = null; uiLoad(); }
 function uiLoad() { try { const o = JSON.parse(localStorage.getItem(uiKey()) || 'null'); if (o) UI_KEYS.forEach(k => { if (o[k] !== undefined && UI[k] === undefined) UI[k] = o[k]; }); } catch (e) { } }
 function uiStore() { try { const o = {}; UI_KEYS.forEach(k => { if (UI[k] !== undefined) o[k] = UI[k]; }); localStorage.setItem(uiKey(), JSON.stringify(o)); } catch (e) { } }
 addEventListener('pagehide', uiStore);

@@ -23,7 +23,7 @@ const me = () => S.myAgent || {};
 export const agentMain = () => me().currency || portal().currency || 'USD';
 /* the agent can look at every price in another currency; their own profit stays in their main currency and is converted */
 export const VIEW_CURS = ['USD', 'AED', 'EUR', 'GBP', 'SAR', 'KWD', 'QAR', 'OMR', 'BHD', 'JOD', 'EGP', 'INR', 'LKR', 'IDR', 'MVR', 'THB', 'MYR'];
-export const agentCur = () => { let v = UI.vcur; if (v === undefined) { try { v = UI.vcur = localStorage.getItem('lc_vcur') || ''; } catch (e) { v = ''; } } const fx = cfg().fx || {}; const m = agentMain(); return v && v !== m && num(fx[v]) && num(fx[m]) ? v : m; };
+export const agentCur = () => { let v = UI.vcur; if (v === undefined) { try { v = UI.vcur = localStorage.getItem('lc_vcur_' + (S.me?.agentId || '')) || ''; } catch (e) { v = ''; } } const fx = cfg().fx || {}; const m = agentMain(); return v && v !== m && num(fx[v]) && num(fx[m]) ? v : m; };
 export function conv(v, from, to = agentCur()) {
   if (!from || from === to) return num(v);
   const fx = cfg().fx || {}; const a = num(fx[from]), b = num(fx[to]);
@@ -601,7 +601,7 @@ P.aq = { title: 'Quotation', render(id) { const q = aqFind(id); if (!q) return '
   <div class="card"><h2>Changes & messages <span class="sub">ask us to change something, confirm, or just write to us</span></h2>${thread(rec.quoteId || q.quoteId, 'agent')}<div class="qreply"><textarea id="aqMsg" rows="3" placeholder="e.g. change the Kandy hotel to a 5-star, add one night in Bentota…"></textarea><div class="row" style="gap:6px;flex-wrap:wrap"><button class="btn p" data-act="aqSend" data-id="${esc(q.id)}" data-k="amend">✎ Request changes</button><button class="btn" data-act="aqSend" data-id="${esc(q.id)}" data-k="msg">Send message</button><button class="btn" style="border-color:#1E8E5A;color:#1E8E5A" data-act="aqSend" data-id="${esc(q.id)}" data-k="confirm">✓ Confirm this quotation</button></div></div></div>
   <div class="card"><h2>Preview <span class="sub">${esc(AQV.find(v => v[0] === mode)[1])}</span></h2><div class="aqprev">${aqDoc(q, mode).html}</div></div>`; } };
 Object.assign(AGENT_A, {
-  vCur(_, el) { UI.vcur = el.value === agentMain() ? '' : el.value; try { localStorage.setItem('lc_vcur', UI.vcur); } catch (e) { } redraw(); toast('Prices shown in ' + agentCur() + (agentCur() !== agentMain() ? ` · your profit and invoices stay in ${agentMain()}` : '')); },
+  vCur(_, el) { UI.vcur = el.value === agentMain() ? '' : el.value; try { localStorage.setItem('lc_vcur_' + (S.me?.agentId || ''), UI.vcur); } catch (e) { } redraw(); toast('Prices shown in ' + agentCur() + (agentCur() !== agentMain() ? ` · your profit and invoices stay in ${agentMain()}` : '')); },
   aqView(id) { location.hash = '#/aq/' + id; },
   async aqSend(id, el) { const q = aqFind(id); if (!q) return; const k = el.dataset.k; const box = document.getElementById('aqMsg'); const text = (box?.value || '').trim() || (k === 'confirm' ? 'We confirm this quotation, please go ahead with the booking.' : '');
     if (!text) { toast(k === 'amend' ? 'Write what you would like us to change' : 'Write your message'); return; } if (S.me?._preview) { toast('Preview: sending is switched off'); return; }
