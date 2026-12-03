@@ -835,3 +835,4 @@ body.staff .aglogo{display:none}
 .aglogo[hidden]{display:none}
 .mkc-h{font-size:11px;font-weight:700;color:#6C7C8E;text-transform:uppercase;letter-spacing:.4px;margin-top:4px}
 .mkcopy-box{width:180px;max-height:230px}
+.aglogo .agname{background:#fff;color:var(--navy);border-radius:6px;padding:6px 10px;font-weight:700;font-size:13px;max-width:170px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
