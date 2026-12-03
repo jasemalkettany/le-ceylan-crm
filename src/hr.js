@@ -122,3 +122,14 @@ export const HR_A = {
   hrcoOpen(co) { UI.hrcoNew = co; location.hash = '#/hrco/new'; },
   async hrReqSet(id, el) { const x = (S.hrReqs || []).find(r => r.id === id); if (!x) return; await save('leaves', { ...x, status: el.dataset.k, decidedBy: S.user.uid, decidedAt: new Date().toISOString() }, { silent: true }); toast('Updated'); },
 };
+
+/* each employee's own file: contract, leave balance and their documents (read only) */
+V.myfile = { title: 'My file', render() {
+  if (!UI.myEmp && !UI.myEmpBusy) { UI.myEmpBusy = true; import('./fb.js').then(async ({ db, collection, query, where, getDocs }) => { try { const s = await getDocs(query(collection(db, 'employees'), where('userId', '==', S.user.uid))); UI.myEmp = s.docs[0] ? { id: s.docs[0].id, ...s.docs[0].data() } : { none: true }; } catch (e) { UI.myEmp = { none: true }; } UI.myEmpBusy = false; UI.redraw?.(); }); }
+  const e = UI.myEmp; if (!e) return '<div class="empty">Opening your file…</div>';
+  if (e.none) return `<div class="pagehead"><div><h1>My file</h1><p class="lead">Your employee file is not linked to your login yet. Ask HR to link it.</p></div><a class="btn p" href="#/leave">Apply for leave</a></div>`;
+  const kv = rows => `<div class="kv">${rows.filter(x => x[1]).map(([k, v]) => `<div><span>${k}</span><b>${esc(v)}</b></div>`).join('')}</div>`;
+  return `<div class="pagehead"><div><h1>${esc(e.name || 'My file')}</h1><p class="lead">${esc([e.position, e.department, e.branch].filter(Boolean).join(' · '))}</p></div><a class="btn p" href="#/leave">Apply for leave</a></div>
+  <div class="g2"><div class="card"><h2>Job and contract</h2>${kv([['Position', e.position], ['Department', e.department], ['Joining date', e.joinDate], ['Contract type', e.contractType], ['Contract end', e.contractEnd], ['Probation ends', e.probationEnd], ['Annual leave days', String(num(e.annualLeave || 30))]])}</div>
+  <div class="card"><h2>My documents</h2>${(e.files || []).length ? `<div class="files">${e.files.map(f => `<span class="fchip">📄 ${esc(f.name || 'File')}</span>`).join('')}</div><p class="note">Ask HR for a copy of any document.</p>` : '<p class="note">No documents uploaded yet.</p>'}${kv([['Passport no.', e.passportNo]])}</div></div>`;
+} };

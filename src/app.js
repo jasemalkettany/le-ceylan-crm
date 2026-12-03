@@ -86,16 +86,24 @@ const ico = k => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" str
 // modules across the top; each has its own side menu (RezLive-style layout, VoyEngine features)
 const MODS_STAFF = [
   { k: 'dashboard', label: 'Dashboard', icon: 'dashboard', items: [['dashboard', 'Dashboard'], ['requests', 'Portal requests']] },
-  { k: 'sales', label: 'Sales', icon: 'quotes', items: [['quotes', 'Quotations'], ['quote/new', 'New quotation'], ['agents', 'Travel Agents & Customers'], ['requests', 'Portal requests'], ['aquotes', 'Agent quotations'], ['visareq', 'Visa requests'], ['enquiries', 'Website enquiries'], ['maillog', 'Sent emails'], ['registrations', 'Agent sign-ups']] },
-  { k: 'operations', label: 'Operations', icon: 'bookings', items: [['bookings', 'Bookings'], ['pastbookings', 'Past bookings'], ['arrivals', 'Arrivals & departures'], ['passengers', 'Passengers'], ['drivers', 'Chauffeurs']] },
+  { k: 'sales', label: 'Sales', icon: 'quotes', items: [['agents', 'Travel Agents & Customers'], ['requests', 'Portal requests'], ['aquotes', 'Agent quotations'], ['visareq', 'Visa requests'], ['enquiries', 'Website enquiries'], ['maillog', 'Sent emails'], ['registrations', 'Agent sign-ups']] },
+  { k: 'operations', label: 'Operations', icon: 'bookings', items: [['quotes', 'Quotations'], ['quote/new', 'New quotation'], ['bookings', 'Bookings'], ['pastbookings', 'Past bookings'], ['arrivals', 'Arrivals & departures'], ['passengers', 'Passengers'], ['drivers', 'Chauffeurs']] },
   { k: 'rates', label: 'Rates & supply', icon: 'hotelRates', items: [['rateSheet', 'Rate sheet'], ['profit', 'Profit & markups'], ['rateUpload', 'Upload rates'], ['slkit', 'Package builder: areas & route order'], ['hotelRates', 'Hotels & Rates'], ['hotelReport', 'Hotels report'], ['transportRates', 'Transport & Tours'], ['sldist', 'Sri Lanka distances'], ['activityRates', 'Activities'], ['guideRates', 'Guides'], ['hotels', 'Hotels'], ['suppliers', 'Suppliers'], ['dayplans', 'Day plans'], ['itineraries', 'Itineraries'], ['offers', 'Portal Offers'], ['approvals', 'Waiting approval']] },
   { k: 'finance', label: 'Finance', icon: 'finance', items: [['finance/sales', 'Sales'], ['finance/recv', 'Invoices'], ['pastbookings', 'Past bookings'], ['finance/customers', 'Customers'], ['finance/pay', 'Bills & expenses'], ['finance/aging', 'Reports'], ['books/home', 'Books (accounting)'], ['finance/qb', 'QuickBooks']] },
-  { k: 'hr', label: 'HR', icon: 'users', items: [['employees', 'Employees'], ['leave', 'Leave'], ['attendance', 'Attendance'], ['hrCompany', 'Company'], ['hrDocs', 'Company documents'], ['hrRequests', 'Service requests'], ['expiries', 'Expiry alerts']] },
+  { k: 'hr', label: 'HR', icon: 'users', items: [['myfile', 'My file'], ['employees', 'Employees'], ['leave', 'Leave'], ['attendance', 'Attendance'], ['hrCompany', 'Company'], ['hrDocs', 'Company documents'], ['hrRequests', 'Service requests'], ['expiries', 'Expiry alerts']] },
   { k: 'chat', label: 'Chat & tasks', icon: 'requests', items: [['inbox', 'Inbox'], ['chat', 'Team chat'], ['tasks', 'Tasks'], ['mysig', 'My email signature']] },
   { k: 'contracts', label: 'Contracts', icon: 'contracts', items: [['contracts', 'All contracts'], ['ctemplates', 'Contract templates']] },
   { k: 'admin', label: 'Admin', icon: 'settings', items: [['users', 'Team & Users'], ['teams', 'Teams & permissions'], ['company', 'Company details'], ['maillog', 'Sent emails'], ['approvals', 'Approvals'], ['settings', 'Settings'], ['portalset', 'Agent portal'], ['website', 'Website'], ['contacts', 'Agent contacts'], ['campaigns', 'Email campaigns']] },
 ];
-const HR_ONLY = ['employees', 'employee', 'expiries'];
+/* which section's rights apply on a page: quotations follow the stronger of Sales/Operations; operations may add (not change) agents and non-hotel services */
+const LV = k => (globalThis.__lvl ? globalThis.__lvl(k) : 2);
+function permArea(navKey, name, id) {
+  if (['quotes', 'quote/new'].includes(navKey) || name === 'quote') return LV('sales') > LV('operations') ? 'sales' : 'operations';
+  if (name === 'agent' && LV('sales') < 2) return id === 'new' && LV('operations') >= 2 ? 'operations' : 'sales';
+  if (name === 'rate' && id === 'new' && LV('rates') < 2 && LV('operations') >= 2 && !/hotel/i.test(UI.ratePage || '')) return 'operations';
+  return ROUTE_MOD(navKey).k;
+}
+const HR_ONLY = ['employees', 'employee', 'expiries', 'hrCompany', 'hrDocs', 'hrdoc', 'hrco'];
 const MODS_AGENT = [
   { k: 'home', label: 'Main page', icon: 'dashboard', items: [['home', 'Main page'], ['dest/Sri%20Lanka', 'Sri Lanka'], ['dest/Indonesia', 'Indonesia'], ['dest/Maldives', 'Maldives'], ['dest/Thailand', 'Thailand'], ['dest/Malaysia', 'Malaysia'], ['dest/UAE', 'UAE']] },
   { k: 'hotels', label: 'Hotels', icon: 'hotelRates', items: [['hotels', 'Hotel search']] },
@@ -110,7 +118,7 @@ const MODS_AGENT = [
 ];
 export const SECTIONS_LIST = [['sales', 'Sales'], ['operations', 'Operations'], ['rates', 'Rates & supply'], ['finance', 'Finance'], ['admin', 'Admin']];
 const canSee = k => !isStaff() ? (k !== 'accounts' || agentCan('accounts')) && (k !== 'requests' || agentCan('book') || agentCan('quotes')) && (k !== 'bookings' || agentCan('book')) : k === 'dashboard' || (k === 'contracts' && ctAllowed().length > 0) || k === 'chat' || k === 'hr' || S.me.role === 'admin' || (S.me.access ? !!S.me.access[k] && S.me.access[k] !== 'none' : (S.me.sections || ROLE_PRESETS[S.me.role] || ['sales']).includes(k));
-const mods = () => (isStaff() ? MODS_STAFF : MODS_AGENT).filter(m => canSee(m.k));
+const mods = () => (isStaff() ? MODS_STAFF : MODS_AGENT).filter(m => canSee(m.k)).map(m => m.k === 'hr' && !UI.canHR ? { ...m, label: 'My HR' } : m);
 const ROUTE_MOD = (r) => { r = r || ''; if (!r) return (isStaff() ? MODS_STAFF : MODS_AGENT)[0]; const all = isStaff() ? MODS_STAFF : MODS_AGENT; return (all.find(m => m.k !== 'dashboard' && m.items.some(([h]) => h === r || h.split('/')[0] === r.split('/')[0])) || all[0]); };
 const EDIT_COL = { contract: 'contracts', employee: 'employees', hrco: 'hrRecs', hrdoc: 'hrRecs', dayplan: 'dayplans', quote: 'quotes', booking: 'bookings', agent: 'agents', supplier: 'suppliers', passenger: 'passengers', rate: 'rates', itinerary: 'itineraries', offer: 'offers', request: 'requests' };
 const EDIT_NAV = { passenger: 'passengers', contract: 'contracts', employee: 'employees', dayplan: 'dayplans', quote: 'quotes', booking: 'bookings', agent: 'agents', supplier: 'suppliers', itinerary: 'itineraries', offer: 'offers', request: 'requests' };
@@ -253,13 +261,14 @@ function render() {
   const m = $('#main'); if (!m) return; document.body.dataset.role = S.me?.role || ''; applyTheme(); const pf = $('#pfoot'); if (pf) pf.innerHTML = portalFooter(); const { name, id, params } = current;
   const navKey = EDIT_NAV[name] || (name === 'rate' ? UI.ratePage || 'hotelRates' : name === 'finance' ? 'finance/' + (id || 'recv') : name === 'request' && !isStaff() ? 'request/new' : name);
   drawNav(navKey);
-  const modOk = canSee(ROUTE_MOD(navKey).k);
+  const qRoute = ['quotes', 'quote/new'].includes(navKey) || name === 'quote';
+  const modOk = canSee(ROUTE_MOD(navKey).k) || (qRoute && (canSee('operations') || canSee('sales'))) || (name === 'agent' && canSee('operations'));
   if (!modOk) { setCrumbs('No access'); m.innerHTML = `<div class="pagehead"><div><h1>No access</h1><p class="lead">Your login doesn't include this section. Ask your admin to add it.</p></div></div>`; return; }
   const wrap = (title, html) => html.includes('class="pagehead"') ? html : `<div class="pagehead"><div><h1>${esc(title)}</h1></div></div>${html}`;
   if (isStaff()) {
     if (!S.loaded.settings) { m.innerHTML = '<div class="empty">Opening the register…</div>'; return; }
     if (!cfg().companies.length && name !== 'settings') { setCrumbs('Welcome'); m.innerHTML = `<div class="pagehead"><div><h1>Welcome.</h1><p class="lead">Add your companies first, then everything else opens up.</p></div><a class="btn p" href="#/settings">Open Settings</a></div>`; return; }
-    if (UI.edit) { setCrumbs(EDIT_TITLE[UI.edit.kind]); m.innerHTML = UI.edit.rec ? wrap(EDIT_TITLE[UI.edit.kind], EDIT[UI.edit.kind](UI.edit.rec)) : '<div class="empty">Opening…</div>'; bindPage(); hydratePhotos(m); applyPerms(m, ROUTE_MOD(navKey).k); return; }
+    if (UI.edit) { setCrumbs(EDIT_TITLE[UI.edit.kind]); m.innerHTML = UI.edit.rec ? wrap(EDIT_TITLE[UI.edit.kind], EDIT[UI.edit.kind](UI.edit.rec)) : '<div class="empty">Opening…</div>'; bindPage(); hydratePhotos(m); applyPerms(m, permArea(navKey, name, id)); return; }
     if (HR_ONLY.includes(name) && !UI.canHR) { m.innerHTML = `<div class="pagehead"><div><h1>No access</h1><p class="lead">Only HR can open employee files.</p></div></div>`; return; }
     if (name === 'chat') { setCrumbs('Team chat'); const keep = $('#chatForm textarea')?.value; m.innerHTML = chatView(id); if (keep) $('#chatForm textarea').value = keep; if (id) { const seed = id.startsWith('bk_') ? (() => { const b = S.bookings.find(x => x.id === id.slice(3)); return { name: 'Booking ' + (b?.no || ''), dm: false, members: [], kind: 'booking', ref: id.slice(3), refType: 'booking' }; })() : id.startsWith('qt_') ? (() => { const q = S.quotes.find(x => x.id === id.slice(3)); return { name: 'Quotation ' + (q?.no || ''), dm: false, members: [], kind: 'booking', ref: id.slice(3), refType: 'quote' }; })() : null; openThread(id, seed); drawMessages(); } bindPage(); return; }
     const v = V[name] || V.dashboard; setCrumbs(v.title); m.innerHTML = wrap(v.title, v.render(id));
@@ -268,7 +277,7 @@ function render() {
     setCrumbs(v.title); m.innerHTML = (name && name !== 'home' ? agentCrumb(name, id) : '') + wrap(v.title, v.render(arg));
     if (name === 'statement') { const bx = $('#stmtBox'); if (bx) bx.innerHTML = statement(S.me.agentId).html; }
   }
-  bindPage(); hydratePhotos(m); if (isStaff()) applyPerms(m, ROUTE_MOD(navKey).k); tableSearch(m, name);
+  bindPage(); hydratePhotos(m); if (isStaff()) applyPerms(m, permArea(navKey, name, id)); tableSearch(m, name);
 }
 /* a search box on every list: filters the rows of each table as you type (name, number, email, anything in the row) */
 function tableSearch(m, name) {
@@ -610,7 +619,7 @@ Object.assign(A, {
   bkCancelOutcome() { const o = document.querySelector('input[name="cxo"]:checked')?.value; if (!o) { toast('Choose how it is cancelled'); return; } const amt = num($('#cxAmt')?.value); if (o !== 'nocharge' && !(amt > 0)) { toast('Add the amount'); return; }
     UI.cxOutcome = { outcome: o, amount: o === 'nocharge' ? 0 : amt }; closeModal(); A.bkCancelDecide('yes'); },
   async bkHideDash(v) { const r = UI.edit?.rec; if (!r?.id) return; r.hideDash = v !== '0'; const id = await save('bookings', r, { silent: true }); if (id) { toast(r.hideDash ? 'Removed from the dashboard (still in bookings)' : 'Back on the dashboard'); render(); } },
-  async saveBooking() { if ((UI.edit.rec.program || []).length) UI.edit.rec.itinerary = programText(UI.edit.rec); const id = await save('bookings', UI.edit.rec); if (id) { await savePortalCopy(UI.edit.rec); render(); } },
+  async saveBooking() { const now = new Date().toISOString(), by = S.me?.name || S.user?.email || ''; (UI.edit.rec.payments || []).forEach(p => { if (!p.at && num(p.amount)) { p.at = now; p.by = by; } }); ['hotels', 'transport', 'activities', 'tours', 'others', 'guides'].forEach(k => (UI.edit.rec[k] || []).forEach(it => (it.pays || []).forEach(p => { if (!p.at && num(p.amount)) { p.at = now; p.by = by; } }))); if ((UI.edit.rec.program || []).length) UI.edit.rec.itinerary = programText(UI.edit.rec); const id = await save('bookings', UI.edit.rec); if (id) { await savePortalCopy(UI.edit.rec); render(); } },
   goBack() { if (history.length > 1) history.back(); else location.hash = '#/dashboard'; },
   leaveStay() { closeModal(); },
   leaveDiscard(to) { closeModal(); if (UI.edit) UI.edit.dirty = false; UI.leaving = true; location.hash = to; },

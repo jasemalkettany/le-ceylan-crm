@@ -20,6 +20,8 @@ const PRESET = {
   'Rates & contracting': { a: { rates: 'edit', contracts: 'view', sales: 'view' }, c: ['cost', 'export'], role: 'dataentry' },
 };
 const RANK = { none: 0, view: 1, edit: 2, approve: 3 };
+const dbSecs = access => { const s = AREAS.map(a => a[0]).filter(k => RANK[access[k]] > 0); if (RANK[access.operations] >= 2 && !s.includes('sales')) s.push('sales'); return s; };
+globalThis.__lvl = k => RANK[level(k)] || 0;
 const staff = () => (S.users || []).filter(u => u.role !== 'agent');
 const teams = () => cfg().teams || [];
 const uName = id => { const u = (S.users || []).find(x => x.id === id); return u ? (u.name || u.email) : ''; };
@@ -70,7 +72,7 @@ const personForm = u => { const ac = accessOf(u), cs = cansOf(u); const cos = u.
   <div class="row"><span class="sp"></span><button class="btn" data-act="closeModal">Cancel</button><button class="btn p" data-act="ppSave" data-id="${esc(u.id)}">Save permissions</button></div></div>`; };
 
 const withPreset = (u, dept) => { const p = PRESET[dept]; if (!p || u.role === 'admin') return u; const access = Object.fromEntries(AREAS.map(([k]) => [k, p.a[k] || 'none']));
-  return { ...u, access, can: Object.fromEntries(CANS.map(([k]) => [k, p.c.includes(k)])), sections: AREAS.map(a => a[0]).filter(k => RANK[access[k]] > 0), role: ['admin', 'manager'].includes(u.role) ? u.role : p.role }; };
+  return { ...u, access, can: Object.fromEntries(CANS.map(([k]) => [k, p.c.includes(k)])), sections: dbSecs(access), role: ['admin', 'manager'].includes(u.role) ? u.role : p.role }; };
 async function saveTeams(list) { S.settings.teams = list; await setDoc(doc(db, 'settings', 'main'), { teams: list }, { merge: true }); }
 
 const genPw = () => { const a = 'abcdefghjkmnpqrstuvwxyz', A = 'ABCDEFGHJKLMNPQRSTUVWXYZ', n = '23456789'; const r = s => s[crypto.getRandomValues(new Uint32Array(1))[0] % s.length]; return r(A) + Array.from({ length: 6 }, () => r(a)).join('') + r(n) + r(n) + r(n) + '!'; };
@@ -121,7 +123,7 @@ export const TEAMS_A = {
     const on = new Set([...document.querySelectorAll('input[name=pp_can]:checked')].map(i => i.value)); const all = cfg().companies.map(c => c.id); const cos = [...document.querySelectorAll('input[name=pp_co]:checked')].map(i => i.value);
     if (!cos.length) { toast('Tick at least one company'); return; }
     if (S.user?.uid === id && role !== 'admin' && u.role === 'admin') { toast('You cannot remove your own admin role'); return; }
-    const nu = { ...u, role, title: $('#pp_title').value, phone: $('#pp_phone').value.trim(), reportsTo: $('#pp_to').value, access, can: Object.fromEntries(CANS.map(([k]) => [k, on.has(k)])), sections: AREAS.map(a => a[0]).filter(k => RANK[access[k]] > 0), companies: cos.length === all.length ? [] : cos };
+    const nu = { ...u, role, title: $('#pp_title').value, phone: $('#pp_phone').value.trim(), reportsTo: $('#pp_to').value, access, can: Object.fromEntries(CANS.map(([k]) => [k, on.has(k)])), sections: dbSecs(access), companies: cos.length === all.length ? [] : cos };
     btn.disabled = true; if (await save('users', nu, { silent: true })) { closeModal(); toast('Permissions saved'); } else btn.disabled = false; },
 };
 

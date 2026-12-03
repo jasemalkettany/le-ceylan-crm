@@ -216,6 +216,7 @@ export async function save(col, rec, { silent } = {}) {
   const { id, ...data } = rec;
   const now = new Date().toISOString();
   if (S.me?.role === 'dataentry' && APPROVAL_COLS.includes(col)) { data.approved = false; data.published = false; }
+  { const L = k => (globalThis.__lvl ? globalThis.__lvl(k) : 2); const need = { agents: 'sales', rates: 'rates', suppliers: 'rates' }[col]; if (!id && need && S.me?.role !== 'admin' && L(need) < 2) { data.review = true; data.reviewBy = S.me?.name || S.user?.email || ''; } }
   data.updatedAt = now; if (!data.createdAt) data.createdAt = now; if (!data.createdBy) data.createdBy = S.user?.uid || '';
   const ref = id ? doc(db, col, id) : doc(collection(db, col));
   try { await setDoc(ref, clone(data)); if (!silent) toast('Saved'); return ref.id; }
