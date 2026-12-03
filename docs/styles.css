@@ -782,20 +782,14 @@ html:not(.cv) body.staff .sltour.on{border-color:#3C79A9;box-shadow:0 0 0 2px #D
 .auditlog{flex-basis:100%}.auditlog summary{cursor:pointer;color:#3C79A9}.auditlog .kvrow{font-size:12.5px}
 .vpnwall{position:fixed;inset:0;z-index:9999;background:rgba(20,33,61,.92);display:flex;align-items:center;justify-content:center;padding:20px}
 .vpnwall>div{background:#fff;border-radius:14px;padding:28px;max-width:460px;text-align:center}
-/* ---- simple search: round dots for the type, one Where box ---- */
-.rh-types{display:flex;flex-wrap:wrap;gap:6px 18px;margin:14px 0 12px}
-.rdot{display:inline-flex;align-items:center;gap:7px;cursor:pointer;font-size:14px;line-height:1.3;padding:3px 0}
-.rdot input,.rh-band .rdot input,.card .rdot input{appearance:none;-webkit-appearance:none;width:16px!important;height:16px!important;min-width:0!important;min-height:0!important;padding:0!important;box-shadow:none!important;border:2px solid #9DB3C8;border-radius:50%;margin:0;flex:none;background:#fff;display:grid;place-content:center;cursor:pointer}
-.rdot input:checked{border-color:var(--navy)}
-.rdot input:checked::after{content:"";width:8px;height:8px;border-radius:50%;background:var(--navy)}
-.rdot.sq input{border-radius:4px}
-.rdot.sq input:checked{background:var(--navy)}
-.rdot.sq input:checked::after{width:8px;height:5px;border:2px solid #fff;border-top:0;border-right:0;border-radius:0;background:none;transform:rotate(-45deg) translate(1px,-1px)}
-.rh-band .rh-types .rdot{color:#fff}
-.rh-band .rh-types .rdot input{border-color:rgba(255,255,255,.8);background:transparent}
-.rh-band .rh-types .rdot input:checked{border-color:#fff}
-.rh-band .rh-types .rdot input:checked::after{background:#fff}
-.rh-band .rh-types .rdot input:checked+span{font-weight:600}
+/* ---- simple search: small round dots that turn blue when picked ---- */
+.rh-types{display:flex;flex-wrap:wrap;gap:4px 20px;margin:14px 0 10px;background:#fff;border-radius:10px;padding:10px 14px}
+.rdot{display:inline-flex;align-items:center;gap:7px;cursor:pointer;font-size:14px;line-height:1.3;padding:2px 0;color:#26384A}
+.rdot input,.rh-band .rdot input,.card .rdot input{appearance:none;-webkit-appearance:none;width:14px!important;height:14px!important;min-width:0!important;min-height:0!important;padding:0!important;box-shadow:none!important;border:1.5px solid #A9B8C7!important;border-radius:50%!important;margin:0!important;flex:none;background:#fff!important;cursor:pointer;transition:background .12s,border-color .12s}
+.rdot input:checked,.rh-band .rdot input:checked,.card .rdot input:checked{background:var(--navy)!important;border-color:var(--navy)!important;box-shadow:inset 0 0 0 2.5px #fff!important}
+.rdot input:checked+span{color:var(--navy);font-weight:600}
+.rdot.sq input,.card .rdot.sq input{border-radius:4px!important}
+.rdot.sq input:checked{box-shadow:none!important;background:var(--navy) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M2.5 6.2l2.3 2.3 4.7-4.9' fill='none' stroke='%23fff' stroke-width='1.8'/%3E%3C/svg%3E") center/10px no-repeat!important}
 .rh-build{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 .btn.dis{opacity:.55;cursor:default;pointer-events:none}
 .tcard.soon{opacity:.6}
