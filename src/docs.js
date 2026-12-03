@@ -401,7 +401,7 @@ export function statement(agentId, from = '', to = '') {
 let cur = null;
 export function showDoc(d) { if (!d) return; cur = d; const it = /^itin/.test(d.kind || ''); const ar = /Ar$/.test(d.kind || '');
   if (ar && d.rec && arMissing(d.rec).length && !d._tr) { openModal(d.title, '<div class="empty">Translating the itinerary to Arabic…</div>'); arPrep(d.rec).then(() => { if (cur === d) showDoc({ ...buildDoc(d.kind, d.rec), _tr: 1 }); }); return; }
-  openModal(d.title, `<div style="max-width:820px;margin:auto">${d.html}</div>`, `${it ? `<span class="segm"><button class="btn s ${ar ? '' : 'p'}" data-act="docLang" data-id="en">English</button><button class="btn s ${ar ? 'p' : ''}" data-act="docLang" data-id="ar">العربية</button></span>${ar ? '<button class="btn s" data-act="arEdit">Correct the Arabic</button>' : ''}` : ''}<button class="btn s p" data-act="printDoc">Print or save as PDF</button>`); hydratePhotos(document.querySelector('#mbody')); }
+  openModal(d.title, `<div style="max-width:820px;margin:auto">${d.html}</div>`, `${it ? `<span class="segm"><button class="btn s ${ar ? '' : 'p'}" data-act="docLang" data-id="en">English</button><button class="btn s ${ar ? 'p' : ''}" data-act="docLang" data-id="ar">العربية</button></span>${ar ? '<button class="btn s" data-act="arEdit">Correct the Arabic</button>' : ''}` : ''}<button class="btn s" data-act="printDoc">Print</button><button class="btn s p" data-act="pdfDoc">⬇ Download PDF</button>`); hydratePhotos(document.querySelector('#mbody')); }
 export function arEdit() { if (!cur?.rec) return; const rows = arAll(cur.rec); const back = cur;
   openModal('Correct the Arabic', `<p class="note">Fix any line once and it is used in every itinerary from now on, for the whole team.</p><div style="display:grid;gap:10px;max-height:60vh;overflow:auto">${rows.map(([en, a], i) => `<label style="display:grid;gap:4px"><span class="note">${esc(en)}</span><textarea dir="rtl" rows="${en.length > 90 ? 3 : 1}" data-en="${esc(en)}" class="arFix" style="font-family:Tajawal,Arial;font-size:14px">${esc(a)}</textarea></label>`).join('')}</div>`, `<button class="btn" data-act="arBack">Back</button><button class="btn p" data-act="arSave">Save Arabic</button>`); cur = back; }
 export function arBack() { if (cur) showDoc({ ...buildDoc(cur.kind, cur.rec), _tr: 1 }); }
@@ -417,3 +417,14 @@ export function printDoc() {
       return covH + `<table style="width:100%;border-collapse:collapse"><thead><tr><td style="height:12mm;padding:0"></td></tr></thead><tfoot><tr><td style="height:12mm;padding:0"></td></tr></tfoot><tbody><tr><td style="padding:0 12mm">${tmp.innerHTML}</td></tr></tbody></table>`; })()}</body></html>`);
   w.document.close(); setTimeout(() => { w.focus(); w.print(); }, 800);
 }
+
+/* PDF inside the app: build the real PDF, show it page by page, and save it straight to Downloads (no new window) */
+let pdfCur = null;
+export async function pdfShow(html, name, blob) {
+  const fn = String(name || 'document').replace(/[\\/:*?"<>|]+/g, ' ').trim().slice(0, 90) + '.pdf';
+  openModal(fn, '<div class="empty">Making the PDF…</div>');
+  try { if (!blob) blob = await docPdf({ html }); } catch (e) { toast('Could not make the PDF: ' + (e.message || e)); return; }
+  if (pdfCur?.url) URL.revokeObjectURL(pdfCur.url); pdfCur = { blob, fn, url: URL.createObjectURL(blob) };
+  openModal(fn, `<iframe class="pdfview" src="${pdfCur.url}#view=FitH" title="${esc(fn)}"></iframe>`, `<button class="btn s p" data-act="pdfSave">⬇ Download</button>`); }
+export function pdfSave() { if (!pdfCur) return; const a = document.createElement('a'); a.href = pdfCur.url; a.download = pdfCur.fn; document.body.appendChild(a); a.click(); a.remove(); toast('Saved to Downloads: ' + pdfCur.fn); }
+export function pdfDoc() { if (!cur) return; const d = cur; pdfShow(document.querySelector('#mbody')?.innerHTML || d.html, d.fn || d.title); }

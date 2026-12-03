@@ -58,7 +58,7 @@ Object.assign(MORE_A, HR_A, RUP_A, AGENT_A, STUDIO_A, RH_A, CT_A, VISA_A, BOOKS_
 });
 import { ROLES, roleName } from './core.js';
 import { withTeamCc } from './core.js';
-import { buildDoc, statement, showDoc, printDoc, docLang, arEdit, arBack, arSave, receiptDoc, creditNoteDoc, salarySlip } from './docs.js';
+import { buildDoc, statement, showDoc, printDoc, pdfDoc, pdfSave, pdfShow, docLang, arEdit, arBack, arSave, receiptDoc, creditNoteDoc, salarySlip } from './docs.js';
 import { myEmployee, leaveDays, HR_A } from './hr.js';
 import { RUP_A } from './rateupload.js';
 import { startChat, stopChat, chatView, openThread, closeThread, send, newChannel, newDM, unreadCount, chatState, drawMessages, uploadFile, downloadFile, CHAT_A } from './chat.js';
@@ -500,6 +500,8 @@ Object.assign(A, {
   async myReset() { try { await sendPasswordResetEmail(auth, S.me.email); toast('Reset link sent to ' + S.me.email); } catch (e) { toast('Could not send the email'); } },
   closeModal, docLang,
   // saving the priced itinerary of a quotation counts as sending it: it starts the 24-hour follow-up clock
+  pdfDoc() { pdfDoc(); },
+  pdfSave() { pdfSave(); },
   printDoc() { printDoc(); const e = UI.edit; if (e?.kind === 'quote' && e.rec?.id && /Draft/.test(e.rec.status || 'Draft') && /itinPrice|quotePrice/.test(document.querySelector('#mbar b')?.textContent ? (UI.lastDocKind || '') : '')) { e.rec.status = 'Sent'; e.rec.sentAt = new Date().toISOString(); save('quotes', e.rec, { silent: true }); } }, arEdit, arBack, arSave,
   filter(id, el) { UI.filter[el.dataset.k] = id; render(); },
   tab(id, el) { UI.tab[el.dataset.k] = id; render(); },

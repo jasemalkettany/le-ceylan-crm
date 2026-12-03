@@ -5,7 +5,7 @@ import { S, UI, $, esc, num, fmt, today, cfg, coById, toast, openModal, closeMod
 import { P } from './portal.js';
 import { visaForm, readVisaForm, VISA_TIPS, VISA_TIPS_AR, bl } from './visa.js';
 import { redraw } from './more.js';
-import { showDoc, arOf, arPrepList, buildDoc } from './docs.js';
+import { showDoc, arOf, arPrepList, buildDoc, pdfShow } from './docs.js';
 import { mapDiv, routeSvg } from './geo.js';
 import { parseDays, RTL } from './studio.js';
 import { priceTable } from './pkgprice.js';
@@ -155,7 +155,8 @@ export function clientDoc({ title, sub, lines = [], dayList = [], priceLines = [
   ${priceLines.length ? `<div style="background:#F5F9FC;border:1px solid #E1E9F1;border-radius:8px;padding:12px 14px;margin-top:10px">${priceLines.map(([k, v]) => `<div style="display:flex;justify-content:space-between"><span>${esc(tr(k))}</span><b dir="ltr">${esc(v)}</b></div>`).join('')}</div>` : ''}
   ${notes ? `<p style="color:#6C7C8E;font-size:12px;margin-top:14px;white-space:pre-line">${esc(notes)}</p>` : ''}</div>`;
 }
-export function printHtml(html, title, win) { const w = win || window.open('', '_blank'); if (!w) { toast('Allow pop-ups to download the PDF'); return; } w.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>${esc(title)}</title><style>@page{margin:14mm}body{margin:0}</style></head><body>${html}<script>setTimeout(()=>print(),400)<\/script></body></html>`); w.document.close(); }
+export function printHtml(html, title, win) { if (win) try { win.close(); } catch (e) { } return pdfShow(html, title); }
+function printHtmlOld(html, title, win) { const w = win || window.open('', '_blank'); if (!w) { toast('Allow pop-ups to download the PDF'); return; } w.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>${esc(title)}</title><style>@page{margin:14mm}body{margin:0}</style></head><body>${html}<script>setTimeout(()=>print(),400)<\/script></body></html>`); w.document.close(); }
 export const amk = () => UI.amk || { v: num(prof().markupPct ?? 10), t: 'pct' };
 export const withMk = v => { const m = amk(); return m.t === 'amt' ? v + num(m.v) : v * (1 + num(m.v) / 100); };
 /* offer price table in the agent's currency, with or without the agent's markup */
@@ -505,7 +506,7 @@ export const AGENT_A = {
     showDoc(buildDoc(mode === 'plain' ? 'itinPlain' : 'itinPrice', r)); },
   async slPdf(_, el) { await loadProfile(); const s = slState(), k = kit(); const res = slPrice(k, s); const client = el.dataset.k === 'client'; const to = agentCur();
     const tot = client ? withMk(conv(res.total, res.cur, to)) : conv(res.total, res.cur, to);
-    const ar = s.lang === 'ar'; const win = ar ? window.open('', '_blank') : null; if (win) win.document.write('<p style="font:16px Arial;padding:30px">Translating to Arabic…</p>');
+    const ar = s.lang === 'ar'; const win = null;
     const cdA = { title: s.qname ? `${s.title} · ${s.qname}` : s.title, sub: `${KC} · ${s.nights.length} nights · ${res.pax} guests${s.start ? ' · arrival ' + s.start : ''}`, lines: [['Route', res.stops.map(x => `${x.nights}N ${x.area}`).join(' → ')], ['Hotels', res.stops.map(x => x.hotel ? `${x.area}: ${x.hotel.name}${x.room ? ' · ' + x.room.service + (x.room.meal ? ' ' + x.room.meal : '') : ''}` : `${x.area}: to be confirmed`).join('\n')], ['Rooms', res.plan.map(n => n === 1 ? 'Single' : n === 2 ? 'Double' : n === 3 ? 'Triple' : n + ' adults').join(' + ')], ['Transport', `${res.vehicle.name} with English-speaking chauffeur guide${res.needGuide ? `, national guide${s.guideLang ? ' (' + s.guideLang + ')' : ''}` : ''}`], ...(res.lines.some(l => l.grp === 'Tours & entrance') ? [['Tours & entrance', res.lines.filter(l => l.grp === 'Tours & entrance').map(l => l.label.replace(/ × \d+$/, '')).join('\n')]] : []), ...((res.feesOut || []).length ? [['Not included', res.feesOut.map(f => `Entrance: ${f.label} – ${money(conv(f.pp, res.cur, to) * (client ? 1 + num(prof().markupPct ?? 10) / 100 : 1), to)} per person`).join('\n')]] : [])], dayList: slDays(k, s, res), extraHtml: (() => { const mp = routeSvg([k.startArea || 'Airport', ...res.stops.map(x => x.area), k.endArea || k.startArea || 'Airport'], KC, '#3C79A9'); return mp ? `<h2 style="font-size:16px;color:#3C79A9;margin:18px 0 8px">${s.lang === 'ar' ? 'مسار الرحلة' : 'Your route'}</h2><div dir="ltr">${mp}</div>` : ''; })(), priceLines: [['Total package price', fmt(Math.ceil(tot), to)], ['Per person', fmt(Math.ceil(tot / res.pax), to)]], notes: s.lang === 'ar' ? 'الفنادق حسب التوفر عند الحجز. قد تتغير الأسعار حسب التواريخ والتوفر.' : 'Hotels are subject to availability at the time of booking. Prices may change with dates and availability.', lang: s.lang || 'en' };
     if (ar) { const L = [cdA.title, cdA.sub, cdA.notes, ...cdA.lines.filter(x => x[0] !== 'Hotels').map(x => x[1]), ...(cdA.dayList || []).flatMap(d => [d.title, d.description, d.overnight])].flatMap(v => String(v || '').split('\n')).flatMap(v => v.split(' · ')).map(v => v.trim()); await arPrepList(L); }
     printHtml(clientDoc(cdA), s.title, win); },
