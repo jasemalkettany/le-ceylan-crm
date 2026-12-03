@@ -302,8 +302,9 @@ export function slPrice(k, s) {
   const tp = t => s.saarc && num(t.priceSaarc) ? num(t.priceSaarc) : num(t.price);
   Object.entries(s.tours || {}).forEach(([id, on]) => { if (!on) return; const t = (k.tours || []).find(y => y.id === id); if (t) fee(`${t.title}${s.saarc && num(t.priceSaarc) ? ' (SAARC rate)' : ''}${t.perGroup || s.feesSep ? '' : ' × ' + pax}`, tp(t) * (t.perGroup ? 1 : pax), t.perGroup ? tp(t) / pax : tp(t), 'Tours & entrance'); });
   Object.entries(s.acts || {}).forEach(([key, on]) => { if (!on) return; const a = st.flatMap(x => [x.area, ...tripsOf(s, x.area, x.nights)]).flatMap(ar => slActs(ar)).find(y => y.key === key); if (a) { const per = /person/i.test(a.unit || ''); const v = conv(tp(a), a.currency, cur); fee(a.service + (s.saarc && num(a.priceSaarc) ? ' (SAARC rate)' : ''), v * (per ? pax : 1), per ? v : v / pax, 'Tours & entrance'); } });
-  const pp0 = total / pax; const tier = (k.tiers || []).find(t => pp0 <= num(t.upTo)) || (k.tiers || []).slice(-1)[0];
-  add(`Service & handling × ${pax}`, (tier ? num(tier.add) : num(k.markupPP)) * pax, 'Service');
+  if (k.noChart) { const pm = k.pkgMk; if (pm && num(pm.v)) { const v = conv(num(pm.v), k.currency || cur, cur); add(pm.m === 'pp' ? `Service & handling × ${pax}` : 'Service & handling', pm.m === 'pp' ? v * pax : v, 'Service'); } } // only the profit set for this agent
+  else { const pp0 = total / pax; const tier = (k.tiers || []).find(t => pp0 <= num(t.upTo)) || (k.tiers || []).slice(-1)[0];
+  add(`Service & handling × ${pax}`, (tier ? num(tier.add) : num(k.markupPP)) * pax, 'Service'); }
   const groups = {}; lines.forEach(l => { groups[l.grp] = (groups[l.grp] || 0) + l.v; });
   return { total, perPerson: total / pax, pax, rooms, plan, lines, groups, cur, stops: st, km, vehicle: veh, needGuide, missing: ab, feesOut };
 }
