@@ -827,3 +827,8 @@ html:not(.cv) body.staff .sltour.on{border-color:#3C79A9;box-shadow:0 0 0 2px #D
 .mkcopy-box label{display:flex;align-items:center;gap:6px;font-size:12.5px;font-weight:400;white-space:nowrap;cursor:pointer}
 .mkcopy-box input{width:13px!important;height:13px!important;min-height:0!important;padding:0!important;margin:0!important;accent-color:var(--navy)}
 .mkcopy-box .btn{margin-top:4px;padding:3px 8px;font-size:12px}
+/* agent portal header: our logo, a thin line, then the agent's own logo */
+.aglogo{display:inline-flex;align-items:center;margin-left:14px;padding-left:14px;border-left:1px solid rgba(255,255,255,.45);height:40px;max-width:180px;color:#fff;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.aglogo img{max-height:38px;max-width:170px;object-fit:contain;background:#fff;border-radius:6px;padding:3px 6px}
+body.staff .aglogo{display:none}
+@media (max-width:640px){.aglogo{max-width:110px}.aglogo img{max-height:30px;max-width:100px}}
