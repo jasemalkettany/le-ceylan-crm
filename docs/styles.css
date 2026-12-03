@@ -747,3 +747,9 @@ html:not(.cv) body.staff .sltour.on{border-color:#3C79A9;box-shadow:0 0 0 2px #D
  body.staff .mods .msub a:hover{background:rgba(255,255,255,.1);color:#fff}
  body.staff .mods .msub a.on{background:rgba(255,255,255,.18);color:#fff;font-weight:600}
 }
+.segm{display:inline-flex;gap:2px;background:#EEF2F6;border-radius:10px;padding:3px}
+.segm button{border:0;background:none;padding:7px 14px;border-radius:8px;cursor:pointer;color:var(--ink2);font-weight:500;font:inherit}
+.segm button.on{background:#3C79A9;color:#fff}
+.sl-opt{margin:12px 0 4px;display:flex;flex-direction:column;gap:6px}
+.slincl{margin:0;padding-left:18px;columns:2;column-gap:28px}.slincl li{margin:3px 0;break-inside:avoid}
+@media(max-width:700px){.slincl{columns:1}}
