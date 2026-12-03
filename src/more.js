@@ -90,11 +90,11 @@ const SUPP = /extra (bed|mattress|person|adult|child)|child (bed|supplement|shar
 /* profit by destination: each destination has its own markup per kind of service; it replaces every other markup for that destination */
 export const MK_DESTS = ['Sri Lanka', 'Maldives', 'Bali', 'Indonesia', 'Thailand', 'Malaysia', 'UAE'];
 export const MK_CATS = [['Package', 'Full package'], ['Hotel', 'Hotel only (per night)'], ['Transfer', 'Transport & transfers (speedboat, seaplane)'], ['Tour', 'Tours & activities'], ['Meals', 'Meal plans'], ['Extra', 'Extra adult'], ['Child', 'Extra child'], ['Other', 'Other services']];
-const mkCat = x => { const sv = String(x.service || '') + ' ' + String(x.suppKind || ''); if (x.type === 'Hotel') { if (/seaplane|speed ?boat|transfer|domestic flight/i.test(sv)) return 'Transfer'; if (/child|infant|kid/i.test(sv) && (x.supplement || SUPP.test(sv))) return 'Child'; if (/extra (adult|person|bed|mattress)|third (adult|person)/i.test(sv)) return 'Extra'; if ((x.supplement || /supplement/i.test(sv)) && /half board|full board|all inclusive|meal|dinner|lunch|\b(hb|fb|ai)\b/i.test(sv)) return 'Meals'; return 'Hotel'; }
+const mkCat = x => { const sv = String(x.service || '') + ' ' + String(x.suppKind || ''); if (x.type === 'Hotel') { if (/seaplane|speed ?boat|transfer|domestic flight/i.test(sv)) return 'Transfer'; if (/green tax|tax|levy|gala|festive|compulsory|upgrade/i.test(sv)) return 'Other'; if (/child|infant|kid/i.test(sv) && (x.supplement || SUPP.test(sv))) return 'Child'; if (/extra (adult|person|bed|mattress)|third (adult|person)/i.test(sv)) return 'Extra'; if ((x.supplement || /supplement/i.test(sv)) && /half board|full board|all inclusive|meal|dinner|lunch|\b(hb|fb|ai)\b/i.test(sv)) return 'Meals'; return 'Hotel'; }
   const k = mkKey(x.type); return k === 'Visa' || k === 'Guide' ? 'Other' : k === 'Package' ? 'Package' : k; };
 const destOf = d => { const v = String(d || ''); return v === 'Indonesia' ? 'Indonesia' : v; };
 const destRule = (t, dest, cat) => { const r = ((t.mkDest || {})[destOf(dest)] || {})[cat]; return r && r.v !== '' && r.v != null ? r : null; };
-const nightsIn = x => { const m = String((x.unit || '') + ' ' + (x.service || '')).match(/(\d+)\s*(n\b|nights?)/i); return m ? num(m[1]) : 1; };
+const nightsIn = x => { const m = String((x.unit || '') + ' ' + (x.service || '')).match(/(\d+)\s*-?\s*(n\b|nights?)/i); return m ? num(m[1]) : 1; };
 const withRule = (r, net, x, pc) => { if (r.m !== 'fixed') return net * (1 + num(r.v) / 100); const perNight = mkCat(x) === 'Hotel' || /night/i.test(x.unit || ''); return net + num(r.v) * (perNight ? nightsIn(x) : 1); };
 export function buildPortal(kitT) {
   const pc = portal().currency || 'USD', fx = cfg().fx || {};
