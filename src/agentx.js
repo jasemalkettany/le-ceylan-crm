@@ -9,6 +9,7 @@ import { showDoc, arOf, arPrepList, buildDoc } from './docs.js';
 import { mapDiv, routeSvg } from './geo.js';
 import { parseDays, RTL } from './studio.js';
 import { priceTable } from './pkgprice.js';
+import { regionOf, mergedRegion } from './regions.js';
 const pTbl = o => priceTable(o, v => v, v => UI.amkShow ? fmt(Math.ceil(withMk(conv(v, o.currency))), agentCur()) : money(v, o.currency));
 // the chosen language of an itinerary: returns the translated copy, or the original
 export function inLang(i, L = UI.itLang) { const t = L && (i.tr || {})[L]; if (!t || !t.title) return i; const tdays = parseDays(t.days); return { ...i, title: t.title, summary: t.summary || i.summary, program: tdays.length ? tdays.map((d, n) => ({ ...(i.program || [])[n], ...d })) : i.program, _rtl: RTL.includes(L) }; }
@@ -209,7 +210,7 @@ export const wayStopsOf = (k, a, b) => (k.wayStops || []).filter(x => x.key === 
 export const wayChosen = (k, s, a, b) => { const key = kmKey(a, b), all = wayStopsOf(k, a, b); const pick = (s.ways || {})[key]; const ch = pick ? all.filter(w => pick.includes(w.stop)) : all.slice(0, 1); return [...ch, ...((s.wayOther || {})[key] || []).map(stop => ({ key, stop, extraKm: 0, fee: 0, text: '', other: true }))]; };
 /* day trips from a base: out in the morning, back to the same hotel in the evening; each uses one full day of the stay */
 export const tripsOf = (s, area, nights) => ((s.trips || {})[area] || []).slice(0, Math.max(0, nights - 1));
-const slHotels = (area) => (S.portal || []).filter(d => d.kind === 'hotel' && inKC(d) && (d.city || '').toLowerCase() === area.toLowerCase());
+const slHotels = (area) => { const mr = KC === 'Sri Lanka' ? mergedRegion(area) : ''; return (S.portal || []).filter(d => d.kind === 'hotel' && inKC(d) && ((d.city || '').toLowerCase() === area.toLowerCase() || (mr && regionOf(d.city) === mr))); };
 const slActs = (area) => (S.portal || []).filter(d => d.kind === 'tour' && inKC(d)).flatMap(d => (d.items || []).map((x, i) => ({ ...x, key: d.id + ':' + i, currency: d.currency }))).filter(x => (x.city || '').toLowerCase() === area.toLowerCase() && x.type !== 'Transfer');
 export function stopsOf(nights) { const s = []; nights.forEach((a, i) => { if (s.length && s[s.length - 1].area === a) s[s.length - 1].nights++; else s.push({ area: a, nights: 1, first: i }); }); return s; }
 const addDays = (d, n) => { if (!d) return ''; const x = new Date(d + 'T12:00:00'); x.setDate(x.getDate() + n); return x.toISOString().slice(0, 10); };

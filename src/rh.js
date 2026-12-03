@@ -6,7 +6,7 @@ import { withMedia } from './media.js';
 import { coordOf } from './geo.js';
 import { redraw, reqModal } from './more.js';
 import { money, agentCur, conv, AREAS, liveOffers, liveItins } from './agentx.js';
-import { regionsOf, regionOf, isRegion } from './regions.js';
+import { regionsOf, regionOf, isRegion, mergedRegion } from './regions.js';
 /* area filter: a plain area, or a whole region written as R:South coast */
 const cityOk = (h, c) => !c || (String(c).startsWith('R:') ? regionOf(h.city, h.destination) === c.slice(2) : h.city === c);
 
@@ -101,6 +101,7 @@ function whereList(cs) { const hl = hotels(); return [...new Set([...cs, ...cs.f
 function whereOf(v, cs) { const q = String(v || '').trim().toLowerCase(); if (!q) return { c: cs[0], ar: '' };
   const c = cs.find(x => x.toLowerCase() === q) || (q === 'bali' ? 'Indonesia' : ''); if (c) return { c, ar: q === 'bali' ? 'Bali' : '' };
   for (const x of cs) { const rg = regionsOf(x).find(([r]) => r.toLowerCase() === q); if (rg) return { c: x, ar: 'R:' + rg[0] }; }
+  { const mr = mergedRegion(q); if (mr) return { c: 'Sri Lanka', ar: 'R:' + mr }; }
   for (const x of cs) { const ar = (AREAS[x] || []).find(a => a.toLowerCase() === q); if (ar) return { c: x, ar }; }
   const h = hotels().find(y => (y.city || '').toLowerCase() === q); if (h) return { c: ctyOf(h.destination), ar: h.city };
   const p = cs.find(x => x.toLowerCase().startsWith(q)); return { c: p || cs[0], ar: '' }; }
@@ -376,6 +377,7 @@ export const RH_A = {
     const hl = hotels(); const hit = hl.find(h => (h.name || '').toLowerCase() === lq);
     if (hit) { s.dest = hit.destination; s.city = ''; s.q = ''; s.rpEdit = false; location.hash = '#/hotel/' + hit.id; redraw(); return; }
     const rg = ['Sri Lanka'].flatMap(d => regionsOf(d).map(([r]) => [d, r])).find(([, r]) => r.toLowerCase() === lq); if (rg) { s.dest = rg[0]; s.city = 'R:' + rg[1]; s.name = ''; s.q = qv; location.hash = '#/hotels'; redraw(); return; }
+    { const mr = mergedRegion(lq); if (mr && hl.some(h => h.destination === 'Sri Lanka' && regionOf(h.city) === mr)) { s.dest = 'Sri Lanka'; s.city = 'R:' + mr; s.name = ''; s.q = qv; location.hash = '#/hotels'; redraw(); return; } }
     const city = hl.find(h => (h.city || '').toLowerCase() === lq); const dest = hl.find(h => (h.destination || '').toLowerCase() === lq || (lq === 'indonesia' && h.destination === 'Bali'));
     if (city) { s.dest = city.destination; s.city = city.city; s.name = ''; }
     else if (dest) { s.dest = dest.destination; s.city = ''; s.name = ''; }
