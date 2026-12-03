@@ -167,12 +167,16 @@ function routing(q) {
 /* ---------- step 3: hotels ---------- */
 const OCC = [['SGL', 'Single'], ['DBL', 'Double'], ['TPL', 'Triple'], ['QUAD', 'Quad'], ['EXB', 'Extra bed'], ['CWB', 'Child with bed'], ['CNB', 'Child no bed'], ['GUIDE', 'Guide / chauffeur room']];
 function hotelsOf(area, dest) { const cl = clusterOf(area).map(x => x.toLowerCase()); return (S.suppliers || []).filter(s => s.type === 'Hotel' && (!dest || s.destination === dest || (dest === 'Bali' && s.destination === 'Indonesia')) && cl.some(c => String(s.city || '').toLowerCase().includes(c) || c.includes(String(s.city || '').toLowerCase()) && s.city)).sort((a, b) => a.name.localeCompare(b.name)); }
-const catsOf = sid => [...new Set((S.rates || []).filter(r => r.supplierId === sid && !r.supplement && !/extra|supplement|surcharge|child/i.test(r.service || '')).map(r => String(r.service || '').replace(/ \((Q4 campaign|Low|High|Peak|Season \d)[^)]*\)$/i, '')))].sort();
+/* a room name without its occupancy: "Superior (double)", "Superior (DBL)" and "Superior (SGL)" are all "Superior" */
+const OCC_RX = /\s*\((SGL|SINGLE|DBL|DOUBLE|TWN|TWIN|TPL|TRIPLE)\)\s*$/i;
+const roomBase = v => String(v || '').replace(/ \((Q4 campaign|Low|High|Peak|Season \d)[^)]*\)$/i, '').replace(OCC_RX, '').trim();
+const catsOf = sid => [...new Set((S.rates || []).filter(r => r.supplierId === sid && !r.supplement && !/extra|supplement|surcharge|child/i.test(r.service || '')).map(r => roomBase(r.service)))].sort();
 function hotels(q) {
   if (Array.isArray(q.route) && hotelsFollow(q) && UI.edit) UI.edit.dirty = true;
   if (!(q.hotels || []).length) return `<div class="card empty"><b>No nights yet</b><br>Add the route first; the hotel nights follow the route.</div>`;
   const nw = nightsWarn(q);
   return nw + `<datalist id="viewDL">${VIEWS.map(v => `<option value="${v}">`).join('')}</datalist><datalist id="staffDL">${(S.users || []).map(u => u.name).filter(Boolean).map(n => `<option value="${esc(n)}">`).join('')}</datalist><datalist id="catDL">${['Standard', 'Superior', 'Deluxe', 'Super Deluxe', 'Premium', 'Executive', 'Junior Suite', 'Suite', 'Villa', 'Pool Villa'].map(v => `<option value="${v}">`).join('')}</datalist><div class="row" style="margin-bottom:8px"><p class="note" style="margin:0">One block per area, from the route. Nearby areas (Sigiriya, Dambulla, Habarana) share one block.</p><span class="sp"></span><button class="btn s" data-act="htRebuild">Rebuild from route</button></div>` + q.hotels.map((h, i) => {
+    if (h.catSel && OCC_RX.test(h.catSel)) h.catSel = roomBase(h.catSel);
     if (!h.category && h.catSel && h.catSel !== '_other') h.category = h.catSel;
     const dst = h.dest || (q.destinations || [])[0] || 'Sri Lanka'; const near = hotelsOf(h.area, dst); const rg = regionOf(h.area, dst);
     const wide = rg && (h.scope === 'region' || isRegionPlace(h.area)); const more = wide ? (S.suppliers || []).filter(x => x.type === 'Hotel' && x.destination === dst && regionOf(x.city, dst) === rg && !near.includes(x)).sort((a, b) => String(a.city).localeCompare(String(b.city)) || a.name.localeCompare(b.name)) : [];
@@ -214,7 +218,11 @@ export function autoRate(q, i) {
   const cat = h.catSel && h.catSel !== '_other' ? h.catSel : ''; if (cat) h.category = cat;
   const on = r => (!r.validFrom || r.validFrom <= h.checkIn) && (!r.validTo || r.validTo >= h.checkIn);
   const rs = (S.rates || []).filter(r => r.supplierId === h.supplierId && on(r));
-  const mine = rs.filter(r => cat && String(r.service || '').startsWith(cat) && !r.supplement);
+  // the chosen room type, the chosen meal plan, and when a tactical offer and the contract both cover the date, the lower price
+  const cb = roomBase(cat); let mine = rs.filter(r => cat && !r.supplement && roomBase(r.service) === cb);
+  if (!mine.length && cat) mine = rs.filter(r => !r.supplement && String(r.service || '').startsWith(cat));
+  const meals = [...new Set(mine.map(r => r.meal).filter(Boolean))]; const ml = h.meal && meals.includes(h.meal) ? h.meal : meals.includes('BB') ? 'BB' : meals[0];
+  if (ml) mine = mine.filter(r => !r.meal || r.meal === ml); mine = mine.slice().sort((a, b) => num(a.cost) - num(b.cost));
   const tag = r => { const m = String(r.service || '').match(/\((SGL|SINGLE|DBL|DOUBLE|TWN|TWIN|TPL|TRIPLE)\)/i); return !m ? '' : /^S/i.test(m[1]) ? 'SGL' : /^(TPL|TRIPLE)/i.test(m[1]) ? 'TPL' : 'DBL'; };
   const room = mine.find(r => tag(r) === 'DBL') || mine.find(r => !tag(r)) || mine[0] || null;
   if (room) { h.currency = room.currency || h.currency; if (room.meal) h.meal = room.meal; h.rooms = h.rooms || {};
@@ -443,7 +451,7 @@ export function costHook(q, path) {
   m = path.match(/^route\.(\d+)\.(cars|svcPrice)$/); if (m) return true;
   if (path === 'veh.type') { const v = VEH().find(x => x.name === q.veh.type); if (v) { q.veh.perKm = v.perKm; q.veh.cur = 'USD'; } return true; }
   if (path === 'veh.guide') { q.veh.guide = !!q.veh.guide; return true; }
-  m = path.match(/^hotels\.(\d+)\.(supplierId|catSel)$/); if (m) { autoRate(q, +m[1]); return true; }
+  m = path.match(/^hotels\.(\d+)\.(supplierId|catSel|meal|checkIn)$/); if (m) { autoRate(q, +m[1]); return true; }
   // changing single / triple rooms by hand moves the remaining adults into doubles, so a single is not counted twice
   m = path.match(/^hotels\.(\d+)\.rooms\.(SGL|TPL)\.n$/); if (m) { const h = q.hotels[+m[1]]; if (h?.rooms) { const A = Math.max(1, num(q.adults) || 1); const left = A - num(h.rooms.SGL?.n) - 3 * num(h.rooms.TPL?.n); h.rooms.DBL = h.rooms.DBL || {}; h.rooms.DBL.n = left > 0 ? Math.ceil(left / 2) : ''; } return true; }
   m = path.match(/^hotels\.(\d+)\.rooms\.\w+\.n$/); if (m) return true;
