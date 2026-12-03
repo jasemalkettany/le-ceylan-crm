@@ -267,7 +267,19 @@ function render() {
     setCrumbs(v.title); m.innerHTML = (name && name !== 'home' ? agentCrumb(name, id) : '') + wrap(v.title, v.render(arg));
     if (name === 'statement') { const bx = $('#stmtBox'); if (bx) bx.innerHTML = statement(S.me.agentId).html; }
   }
-  bindPage(); hydratePhotos(m); if (isStaff()) applyPerms(m, ROUTE_MOD(navKey).k);
+  bindPage(); hydratePhotos(m); if (isStaff()) applyPerms(m, ROUTE_MOD(navKey).k); tableSearch(m, name);
+}
+/* a search box on every list: filters the rows of each table as you type (name, number, email, anything in the row) */
+function tableSearch(m, name) {
+  UI.tq = UI.tq || {};
+  [...m.querySelectorAll('table')].forEach((t, n) => {
+    const rows = [...t.querySelectorAll(':scope > tbody > tr')].filter(r => !r.classList.contains('subrow')); if (rows.length < 6 || t.closest('.lines') || t.classList.contains('lines')) return;
+    const box = t.closest('.card') || t.parentElement; if (!box || box.querySelector('input[data-filter], input.tsearch, input[placeholder^="Search"]')) return;
+    const key = name + ':' + n; const inp = document.createElement('input'); inp.type = 'search'; inp.className = 'tsearch'; inp.placeholder = 'Search ' + rows.length + ' rows: name, number, email…'; inp.setAttribute('aria-label', 'Search this list'); inp.value = UI.tq[key] || '';
+    const go = () => { const q = inp.value.trim().toLowerCase(); UI.tq[key] = inp.value; let shown = 0; rows.forEach(r => { const hit = !q || q.split(/\s+/).every(w => r.textContent.toLowerCase().includes(w)); r.style.display = hit ? '' : 'none'; let s = r.nextElementSibling; while (s && s.classList.contains('subrow')) { s.style.display = hit ? '' : 'none'; s = s.nextElementSibling; } if (hit) shown++; }); inp.dataset.n = q ? shown + ' found' : ''; cnt.textContent = inp.dataset.n; };
+    const wrapEl = document.createElement('div'); wrapEl.className = 'tsearch-row'; const cnt = document.createElement('span'); cnt.className = 'note';
+    wrapEl.append(inp, cnt); const anchor = t.closest('.scroll') || t; anchor.parentElement.insertBefore(wrapEl, anchor); inp.addEventListener('input', go); if (inp.value) go();
+  });
 }
 
 /* ---------- editing ---------- */

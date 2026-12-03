@@ -758,3 +758,5 @@ html:not(.cv) body.staff .sltour.on{border-color:#3C79A9;box-shadow:0 0 0 2px #D
 .fchip .link{max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .fup{cursor:pointer}
 .suppay{background:#F8FAFC;border:1px solid var(--line);border-radius:10px;padding:10px 12px}
+.tsearch-row{display:flex;align-items:center;gap:10px;margin:0 0 10px}
+.tsearch{max-width:340px;width:100%;padding:8px 12px 8px 34px;border:1px solid var(--line);border-radius:8px;background:#fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='none' stroke='%236E7372' stroke-width='2' viewBox='0 0 24 24'%3E%3Ccircle cx='11' cy='11' r='7'/%3E%3Cpath d='M20 20l-3.5-3.5'/%3E%3C/svg%3E") no-repeat 11px center}
