@@ -14,6 +14,7 @@ import { VISA_A } from './visa.js';
 import { BOOKS_A } from './books.js';
 import { TEAMS_A, applyPerms } from './teams.js';
 import { WL_A, wlStart, wlSignOut, drawBar } from './worklog.js';
+import { geoInit } from './where.js';
 import { CO_A } from './company.js';
 import { AGT_A, agentCan, isAgencyAdmin } from './agentteam.js';
 import { securityGate, finishEmailLink, savePassword } from './security.js';
@@ -156,13 +157,16 @@ finishEmailLink().catch(() => {}).finally(() => onAuthStateChanged(auth, async u
   if (CRM_LIVE && ON_OWN && isStaff() && ON_AGENTS) { await signOut(auth); loginView('This is a Le Ceylan team login. Please use crm.leceylan.ae.'); return; }
   if (CRM_LIVE && ON_OWN && isStaff() && !ON_CRM) { location.href = CRM_URL; return; }
   if (ON_OWN && !isStaff() && (ON_CRM || (AGENTS_LIVE && !ON_AGENTS))) { await signOut(auth); location.href = AGENT_URL; return; }
-  const open = () => { shell(); startData(onData); try { wlStart(); } catch (e) { } if (isStaff()) startChat(onChat);
+  const open = () => { shell(); startData(onData); try { wlStart(); } catch (e) { } vpnGuard(); if (isStaff()) startChat(onChat);
     if (!location.hash || location.hash === '#/') location.hash = isStaff() ? '#/dashboard' : '#/home'; else route(); };
   if (!S.me._preview && !(await securityGate(user, S.me, root, open))) return;
   open();
 }));
 
 /* ---------- shell and routing ---------- */
+/* staff may not use the CRM through a VPN (the admin can) */
+function vpnGuard(tries = 0) { if (!S.me) { if (tries < 40) setTimeout(() => vpnGuard(tries + 1), 500); return; } if (!isStaff() || S.me.role === 'admin' || cfg().blockVpn === false) return;
+  geoInit().then(g => { if (!g?.vpn) return; const d = document.createElement('div'); d.className = 'vpnwall'; d.innerHTML = `<div><h2>Please turn off your VPN</h2><p>The CRM can't be used through a VPN or proxy. Your connection shows <b>${esc(g.country || 'another country')}</b> (${esc(g.tz || '')}) but your computer is set to <b>${esc(g.deviceTz || '')}</b>.</p><p>Turn the VPN off, then press Try again.</p><button class="btn p" onclick="sessionStorage.removeItem('lc_geo');location.reload()">Try again</button></div>`; document.body.appendChild(d); }); }
 function shell() { setTimeout(() => drawBar(), 0); document.body.classList.toggle('staff', isStaff()); document.body.classList.toggle('agent', !isStaff()); document.documentElement.classList.toggle('staffx', isStaff());
   const initials = (S.me.name || S.me.email || '?').split(/\s+/).map(w => w[0]).slice(0, 2).join('').toUpperCase();
   root.innerHTML = `<header class="hdr"><button class="btn s menu-btn" data-act="menu" aria-label="Menu">☰</button><button class="btn s" data-act="goBack" aria-label="Back" title="Back" style="margin-left:4px">←</button><div class="brand"><img src="${document.documentElement.classList.contains('cv') && isStaff() ? 'brand/cv-logo.png' : 'logo.png'}" alt="Le Ceylan Destinations" class="lclogo"><div class="brand-sub"><b id="brandName">${isStaff() ? 'CRM' : 'Agents'}</b><span>${isStaff() ? '' : esc(S.myAgent?.name || '')}</span></div></div><span class="sp"></span>

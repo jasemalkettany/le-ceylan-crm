@@ -210,6 +210,22 @@ export function startData(onData) {
 }
 
 export const nextAgentCode = () => 'AG-' + (Math.max(2300, ...(S.agents || []).map(a => +(String(a.code || '').match(/^AGT?-0*(\d+)$/i) || [])[1] || 0).filter(n => n < 100000)) + 1);
+/* who did what: name of the person logged in, kept on quotations, bookings, invoices and agents */
+const AUDIT_COLS = ['quotes', 'bookings', 'invoices', 'agents', 'payments', 'bills'];
+function audit(col, id, data, now) {
+  const who = S.me?.name || S.user?.email || 'Someone', uid = S.user?.uid || ''; const prev = id ? (S[col] || []).find(x => x.id === id) : null;
+  const log = Array.isArray(data.log) ? data.log.slice(-79) : [];
+  const add = act => { const l = log[log.length - 1]; if (l && l.act === act && l.uid === uid && act === 'Edited' && Date.parse(now) - Date.parse(l.at) < 30 * 60000) { l.at = now; return; } log.push({ at: now, uid, who, act }); };
+  if (!id) { add('Created'); data.createdByName = who; }
+  else if (prev && (prev.status || '') !== (data.status || '')) { add('Status: ' + (data.status || 'Draft')); const st = String(data.status || '');
+    if (/confirm/i.test(st)) { data.confirmedBy = uid; data.confirmedByName = who; data.confirmedAt = now; }
+    if (/cancel/i.test(st)) { data.cancelledBy = uid; data.cancelledByName = who; data.cancelledAt = now; } }
+  else add('Edited');
+  if (!data.createdByName && data.createdBy) data.createdByName = (S.users || []).find(u => u.id === data.createdBy)?.name || '';
+  data.updatedBy = uid; data.updatedByName = who; data.log = log;
+}
+export const auditLine = r => { const p = [['Created by', r.createdByName || (S.users || []).find(u => u.id === r.createdBy)?.name, r.createdAt], ['Confirmed by', r.confirmedByName, r.confirmedAt], ['Cancelled by', r.cancelledByName, r.cancelledAt], ['Last change by', r.updatedByName, r.updatedAt]].filter(x => x[1]);
+  return p.length ? `<div class="auditline">${p.map(([k, n, t]) => `<span>${k} <b>${esc(n)}</b>${t ? ' · ' + esc(String(t).slice(0, 16).replace('T', ' ')) : ''}</span>`).join('')}${(r.log || []).length ? `<details class="auditlog"><summary>History (${r.log.length})</summary>${r.log.slice().reverse().map(l => `<div class="kvrow"><span>${esc(String(l.at || '').slice(0, 16).replace('T', ' '))} · <b>${esc(l.who || '')}</b></span><span>${esc(l.act || '')}</span></div>`).join('')}</details>` : ''}</div>` : ''; };
 export async function save(col, rec, { silent } = {}) {
   if (col === 'agents' && !rec.id && (rec._autoCode || !String(rec.code || '').trim())) rec.code = nextAgentCode();
   if (col === 'agents') delete rec._autoCode;
@@ -218,6 +234,7 @@ export async function save(col, rec, { silent } = {}) {
   if (S.me?.role === 'dataentry' && APPROVAL_COLS.includes(col)) { data.approved = false; data.published = false; }
   { const L = k => (globalThis.__lvl ? globalThis.__lvl(k) : 2); const need = { agents: 'sales', rates: 'rates', suppliers: 'rates' }[col]; if (!id && need && S.me?.role !== 'admin' && L(need) < 2) { data.review = true; data.reviewBy = S.me?.name || S.user?.email || ''; } }
   data.updatedAt = now; if (!data.createdAt) data.createdAt = now; if (!data.createdBy) data.createdBy = S.user?.uid || '';
+  if (AUDIT_COLS.includes(col)) audit(col, id, data, now);
   const ref = id ? doc(db, col, id) : doc(collection(db, col));
   try { await setDoc(ref, clone(data)); if (!silent) toast('Saved'); return ref.id; }
   catch (e) { console.error(e); toast('Could not save: ' + (e.code || e.message)); return null; }

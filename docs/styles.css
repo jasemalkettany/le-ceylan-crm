@@ -777,3 +777,8 @@ html:not(.cv) body.staff .sltour.on{border-color:#3C79A9;box-shadow:0 0 0 2px #D
 .rp-ri summary{cursor:pointer;color:#3C79A9;font-size:12.5px;margin-top:4px}
 .rp-ri-ph{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:6px;margin-top:6px}.rp-ri-ph>*{height:90px;border-radius:6px;overflow:hidden}
 .rinfo{border:1px solid var(--line);border-radius:8px;padding:8px 12px;margin-bottom:8px}.rinfo summary{cursor:pointer}
+.auditline{display:flex;flex-wrap:wrap;gap:6px 16px;align-items:center;font-size:12.5px;color:var(--mute);background:#F5F8FB;border:1px solid var(--line);border-radius:8px;padding:7px 12px;margin-bottom:12px}
+.auditline b{color:var(--ink)}
+.auditlog{flex-basis:100%}.auditlog summary{cursor:pointer;color:#3C79A9}.auditlog .kvrow{font-size:12.5px}
+.vpnwall{position:fixed;inset:0;z-index:9999;background:rgba(20,33,61,.92);display:flex;align-items:center;justify-content:center;padding:20px}
+.vpnwall>div{background:#fff;border-radius:14px;padding:28px;max-width:460px;text-align:center}
