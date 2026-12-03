@@ -805,3 +805,7 @@ html:not(.cv) body.staff .sltour.on{border-color:#3C79A9;box-shadow:0 0 0 2px #D
 .sltrip:last-of-type{border-bottom:0}
 .sltrip select{width:auto;min-width:240px;display:inline-block}
 .sltrip .chip .link{margin-left:4px;padding:0;font-size:12px}
+.rt-kind{display:flex;flex-wrap:wrap;gap:4px 18px;margin:4px 0 10px;padding:8px 12px;background:#F4F8FB;border-radius:8px}
+.rt-via{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:8px 0}
+.rt-vstop{display:inline-flex;align-items:center;gap:2px}
+.rt-vstop select{width:auto;min-width:150px}
