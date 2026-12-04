@@ -22,7 +22,7 @@ export function finalPP(q, t, v) { if (isNaN(v)) return v; if (num(q.manualTotal
 const rnd = q => { const m = String(q.roundUp || '').match(/^([dn]?)(\d+)$/); return m ? { mode: m[1] || 'u', r: +m[2] } : { r: 0 }; };
 export function roundBy(q, v) { const { mode, r } = rnd(q); if (!r) return v; const f = mode === 'd' ? Math.floor : mode === 'n' ? Math.round : Math.ceil; return f(v / r + (mode === 'u' ? -1e-9 : mode === 'd' ? 1e-9 : 0)) * r; }
 export const fmt = (v, c) => { const n = num(v); const d = c ? curDec(c) : 2; return (c ? curLabel(c) + ' ' : '') + n.toLocaleString('en-US', { minimumFractionDigits: d, maximumFractionDigits: d }); };
-export const today = () => new Date().toISOString().slice(0, 10);
+export const today = () => { const d = new Date(); return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10); };
 export const addDays = (d, n) => { if (!d) return ''; const t = new Date(d + 'T00:00:00Z'); t.setUTCDate(t.getUTCDate() + num(n)); return t.toISOString().slice(0, 10); };
 export const toast = m => { const t = $('#toast'); t.textContent = m; t.style.display = 'block'; clearTimeout(t._h); t._h = setTimeout(() => t.style.display = 'none', 2800); };
 export const clone = o => JSON.parse(JSON.stringify(o ?? null));
