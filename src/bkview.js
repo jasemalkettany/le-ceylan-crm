@@ -6,7 +6,7 @@
 import { S, UI, esc, num, fmt, fx, coById, curCo, totals, flatLines, openModal, closeModal, save, toast, CURS, cfg } from './core.js';
 import { EDIT, isOldImport } from './staff.js';
 import { asHandler, receiptDoc, showDoc } from './docs.js';
-import { savePortalCopy, today } from './core.js';
+import { savePortalCopy, today, PAY_METHODS } from './core.js';
 import { COUNTRIES } from './countries.js';
 const NATS = String(COUNTRIES).split('|').map(x => x.split(':')[1]).filter(Boolean);
 
@@ -78,7 +78,7 @@ export const BV_A = {
       <div style="display:grid;gap:10px"><label style="display:flex;align-items:center;gap:8px;font-weight:600"><input type="radio" style="width:auto;margin:0" name="pdk" value="full" checked onchange="document.getElementById('pdAmtW').style.display='none'"> Fully paid (${esc(fmt(bal, b.currency))})</label>
       <label style="display:flex;align-items:center;gap:8px;font-weight:600"><input type="radio" style="width:auto;margin:0" name="pdk" value="part" onchange="document.getElementById('pdAmtW').style.display='block'"> Partially paid</label>
       <label id="pdAmtW" style="display:none">Amount received (${esc(b.currency)})<input id="pdAmt" type="number" step="any" max="${bal}"></label>
-      <div class="grid"><label>Date<input id="pdDate" type="date" value="${today()}"></label><label>Method<select id="pdMethod">${['Bank transfer', 'Cash', 'Card', 'Cheque', 'Payment link'].map(m => `<option>${m}</option>`).join('')}</select></label></div>
+      <div class="grid"><label>Date<input id="pdDate" type="date" value="${today()}"></label><label>Method<select id="pdMethod">${PAY_METHODS(coById(b.company)).map(m => `<option>${m}</option>`).join('')}</select></label></div>
       <label>Reference<input id="pdRef" placeholder="Bank ref, cheque no., link ID…"></label></div>`, `<button class="btn p" data-act="bkPaidGo">Save and issue receipt</button>`); },
   async bkPaidGo() { const b = UI.edit?.rec; if (!b) return; const bal = Math.round((totals(b).sell - (b.payments || []).reduce((x, p) => x + num(p.amount), 0) - (b.credits || []).reduce((x, c) => x + num(c.amount), 0)) * 100) / 100;
     const full = document.querySelector('input[name="pdk"]:checked')?.value !== 'part'; const amt = full ? bal : num(document.getElementById('pdAmt').value);
@@ -87,7 +87,7 @@ export const BV_A = {
     const i = b.payments.length - 1; const d = receiptDoc(b, i); if (d) b.payments[i].receiptNo = d.fn;
     if (bal - amt <= 0.005) b.paidAt = b.payments[i].date;
     const id = await save('bookings', b); if (!id) return; await savePortalCopy(b).catch(() => { }); if (UI.edit) UI.edit.dirty = false;
-    closeModal(); toast(bal - amt <= 0.005 ? 'Invoice closed – fully paid' : 'Part payment saved'); window.LC?.render(); if (d) showDoc(receiptDoc(b, i)); },
+    closeModal(); toast(bal - amt <= 0.005 ? 'Invoice closed – fully paid' : 'Part payment saved'); window.LC?.render(); if (d) setTimeout(() => document.querySelector(`[data-act="emailReceipt"][data-id="${i}"]`)?.click(), 400); },
   qAgentNew(name) { const cos = (cfg().companies || []).filter(c => !/sri lanka|bali/i.test(c.name || '') || /curative/i.test(c.name || '')); const f = (k, l, t = 'text', v = '', ex = '') => `<label>${l}<input id="na_${k}" type="${t}" value="${esc(v)}" ${ex}></label>`;
     openModal('New agent', `<div class="grid">${f('name', 'Agency name', 'text', name)}${f('contact', 'Contact person')}${f('email', 'Email', 'email')}${f('phone', 'Phone / WhatsApp', 'tel')}${f('country', 'Country', 'text', '', 'data-country')}<label>Billing currency<select id="na_currency">${CURS.map(c => `<option ${c === 'AED' ? 'selected' : ''}>${c}</option>`).join('')}</select></label><label>Billed by<select id="na_company">${cos.map(c => `<option value="${esc(c.id)}" ${c.id === (UI.edit?.rec?.company || curCo()) ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}</select></label></div><p class="note">Saved to Travel Agents & Customers. Add the rest of the details there later.</p>`, `<button class="btn" data-act="closeModal">Cancel</button><button class="btn p" data-act="qAgentSave">Save & use</button>`); },
   async qAgentSave() { const g = k => (document.getElementById('na_' + k)?.value || '').trim(); if (!g('name')) { toast('Add the agency name'); return; }
