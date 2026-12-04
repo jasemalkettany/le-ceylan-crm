@@ -52,7 +52,7 @@ async function publicOrLogin(msg) {
   if (ON_AGENTS && AGENTS_LIVE) { location.replace(WWW + (msg ? '?lm=' + encodeURIComponent(msg) : '') + '#s-login'); return; }
   if (ON_CRM) { loginView(msg); return; } if (msg) { loginView(msg); return; } root.innerHTML = '<div class="boot">Loading…</div>'; try { root.innerHTML = await publicHome(); const lm = new URLSearchParams(location.search).get('lm'); if (lm) { const e = document.getElementById('loginErr'); if (e) e.textContent = lm; document.getElementById('s-login')?.scrollIntoView(); history.replaceState(null, '', location.pathname); } } catch (e) { loginView(); } }
 const DEMO_AGENT = { id: '_demo', name: 'Demo agency (sample)', country: 'United Arab Emirates', currency: 'AED', tier: 'A', creditLimit: 50000, wallet: 5000 };
-Object.assign(MORE_A, PAY_A, QCHAT_A, HR_A, RUP_A, AGENT_A, STUDIO_A, RH_A, CT_A, VISA_A, BOOKS_A, COST_A, RS_A, TEAMS_A, CO_A, AGT_A, {
+Object.assign(MORE_A, HA_A, PAY_A, QCHAT_A, HR_A, RUP_A, AGENT_A, STUDIO_A, RH_A, CT_A, VISA_A, BOOKS_A, COST_A, RS_A, TEAMS_A, CO_A, AGT_A, {
   previewAgent() { if (S.me?.role !== 'admin') return; const list = [...S.agents.filter(a => a.type !== 'Direct customer'), DEMO_AGENT];
     openModal('View the agent portal', `<p class="note">See the portal exactly as one of your agents sees it: their offers and prices in their currency, with the profit set on their page.</p><label>Agent<select id="pvAgent">${list.map(a => `<option value="${esc(a.id)}">${esc(a.name)}${a.country ? ' · ' + esc(a.country) : ''}${a.currency ? ' · ' + esc(a.currency) : ''}</option>`).join('')}</select></label><div class="row" style="margin-top:12px"><button class="btn p" data-act="startPreview">Open portal</button></div>`); },
   startPreview() { if (S.me?.role !== 'admin') return; const aid = $('#pvAgent').value; const a = aid === DEMO_AGENT.id ? DEMO_AGENT : S.agents.find(x => x.id === aid); if (!a) return; closeModal(); stopChat(); S.realMe = S.me; S.me = { ...S.me, role: 'agent', agentId: aid, tier: a.tier || 'A', _preview: true }; S.myAgent = { ...a }; uiSwitch(); shell(); startData(onData); location.hash = '#/home'; route(); },
@@ -78,6 +78,7 @@ import { HRPT_A } from './hotelreport.js';
 import { SIG_A, sigEditor, sigText as sigText0, sigsToSave, mySig as mySig0, signsAsTeam, teamSig } from './sig.js';
 const mySig = co => signsAsTeam() ? null : mySig0(co);
 const sigText = co => signsAsTeam() ? teamSig(co) : sigText0(co);
+import { HA_A, setAmendHost, bookingHotelHook, beforeBookingSave, syncTwinHotels } from './hotelamend.js';
 import { COST_A, costHook, pickAgentFromText, newCostingDefaults, syncCost, syncHotels, daysFromRoute, learnRates } from './costing.js';
 
 const root = $('#root');
@@ -349,6 +350,7 @@ document.addEventListener('change', e => {
   if (UI.edit?.kind === 'quote' && el.id === 'agentPick') { if (/^\+ New agent/.test(el.value)) { A.qAgentNew(''); return; } if (pickAgentFromText(UI.edit.rec, el.value)) { markDirty(); render(); } else if (String(el.value || '').trim().length > 1) A.qAgentNew(el.value.trim()); else toast('Pick the agent from the list'); return; }
   if (!UI.edit || !el.closest('#main')) return;
   store(el); markDirty();
+  if (UI.edit.kind === 'booking' && bookingHotelHook(UI.edit.rec, el.dataset.path || '')) { render(); return; }
   if (UI.edit.kind === 'quote' && Array.isArray(UI.edit.rec.route)) { const pth = el.dataset.path || ''; if (pth === 'veh.guide') UI.edit.rec.veh.guide = el.value === '1'; if (costHook(UI.edit.rec, pth)) { render(); return; } }
   // suppliers and rates: the currency follows the destination (and type) until someone picks one by hand
   const fk = el.dataset.f || el.dataset.path || '';
@@ -498,7 +500,7 @@ function readAccess(box, role) {
 }
 
 /* ---------- actions ---------- */
-const A = MORE_A; UI.saveQuote = () => A.saveQuote(); UI.toBooking = () => A.toBooking();
+const A = MORE_A; setAmendHost(A); UI.saveQuote = () => A.saveQuote(); UI.toBooking = () => A.toBooking();
 Object.assign(A, WL_A, IB_A, PKG_A, PEOPLE_A, SIG_A, FU_A, ML_A, BV_A, HRPT_A, AGENTBK_A, CHAT_A, QM_A);
 for (const k of ['saveQuote', 'saveBooking', 'saveSimple']) { const f = A[k]; if (f) A[k] = async function (...a) { for (let w = 0; UI.autoSaving && w < 50; w++) await new Promise(res => setTimeout(res, 100)); clearTimeout(UI.qAutoT); const e = UI.edit; const before = e?.rec ? JSON.stringify(e.rec).length : 0; const r = await f.apply(this, a); if (e && (e.rec?.id || !before)) e.dirty = false; return r; }; }
 Object.assign(A, {
@@ -646,7 +648,7 @@ Object.assign(A, {
   bkCancelOutcome() { const o = document.querySelector('input[name="cxo"]:checked')?.value; if (!o) { toast('Choose how it is cancelled'); return; } const amt = num($('#cxAmt')?.value); if (o !== 'nocharge' && !(amt > 0)) { toast('Add the amount'); return; }
     UI.cxOutcome = { outcome: o, amount: o === 'nocharge' ? 0 : amt }; closeModal(); A.bkCancelDecide('yes'); },
   async bkHideDash(v) { const r = UI.edit?.rec; if (!r?.id) return; r.hideDash = v !== '0'; const id = await save('bookings', r, { silent: true }); if (id) { toast(r.hideDash ? 'Removed from the dashboard (still in bookings)' : 'Back on the dashboard'); render(); } },
-  async saveBooking() { const now = new Date().toISOString(), by = S.me?.name || S.user?.email || ''; (UI.edit.rec.payments || []).forEach(p => { if (!p.at && num(p.amount)) { p.at = now; p.by = by; } }); ['hotels', 'transport', 'activities', 'tours', 'others', 'guides'].forEach(k => (UI.edit.rec[k] || []).forEach(it => (it.pays || []).forEach(p => { if (!p.at && num(p.amount)) { p.at = now; p.by = by; } }))); if ((UI.edit.rec.program || []).length) UI.edit.rec.itinerary = programText(UI.edit.rec); const id = await save('bookings', UI.edit.rec); if (id) { await savePortalCopy(UI.edit.rec); render(); } },
+  async saveBooking() { const now = new Date().toISOString(), by = S.me?.name || S.user?.email || ''; (UI.edit.rec.payments || []).forEach(p => { if (!p.at && num(p.amount)) { p.at = now; p.by = by; } }); ['hotels', 'transport', 'activities', 'tours', 'others', 'guides'].forEach(k => (UI.edit.rec[k] || []).forEach(it => (it.pays || []).forEach(p => { if (!p.at && num(p.amount)) { p.at = now; p.by = by; } }))); if ((UI.edit.rec.program || []).length) UI.edit.rec.itinerary = programText(UI.edit.rec); const sync = !!UI.edit.rec.hotelSync; delete UI.edit.rec.hotelSync; const pm = beforeBookingSave(UI.edit.rec); const id = await save('bookings', UI.edit.rec); if (id) { await savePortalCopy(UI.edit.rec); if (sync) await syncTwinHotels(UI.edit.rec); render(); if (pm) setTimeout(() => toast(pm), 400); } },
   goBack() { if (history.length > 1) history.back(); else location.hash = '#/dashboard'; },
   leaveStay() { closeModal(); },
   leaveDiscard(to) { closeModal(); if (UI.edit) UI.edit.dirty = false; UI.leaving = true; location.hash = to; },

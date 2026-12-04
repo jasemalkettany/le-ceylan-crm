@@ -178,7 +178,7 @@ function hotelsOf(area, dest) { const cl = clusterOf(area).map(x => x.toLowerCas
 /* a room name without its occupancy: "Superior (double)", "Superior (DBL)" and "Superior (SGL)" are all "Superior" */
 const OCC_RX = /\s*\((SGL|SINGLE|DBL|DOUBLE|TWN|TWIN|TPL|TRIPLE)\)\s*$/i;
 const roomBase = v => String(v || '').replace(/ \((Q4 campaign|Low|High|Peak|Season \d)[^)]*\)$/i, '').replace(OCC_RX, '').trim();
-const catsOf = sid => [...new Set((S.rates || []).filter(r => r.supplierId === sid && !r.supplement && !/extra|supplement|surcharge|child/i.test(r.service || '')).map(r => roomBase(r.service)))].sort();
+export const catsOf = sid => [...new Set((S.rates || []).filter(r => r.supplierId === sid && !r.supplement && !/extra|supplement|surcharge|child/i.test(r.service || '')).map(r => roomBase(r.service)))].sort();
 function hotels(q) {
   if (Array.isArray(q.route) && hotelsFollow(q) && UI.edit) UI.edit.dirty = true;
   if (!(q.hotels || []).length) return `<div class="card empty"><b>No nights yet</b><br>Add the route first; the hotel nights follow the route.</div>`;
