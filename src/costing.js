@@ -322,7 +322,7 @@ function quote(q) {
   <div class="card"><h2>Send</h2><div class="grid">${field('Valid until', P('validUntil', q.validUntil || addDays(today(), 7), 'date'))}${field('Status', PS('status', ['Draft', 'Sent', 'Lost'], ['Draft', 'Sent', 'Lost'].includes(q.status) ? q.status : 'Draft'))}</div>
   <div class="row" style="margin-top:10px;flex-wrap:wrap"><button class="btn" data-act="doc" data-id="itinPrice">PDF with price & logo</button><button class="btn" data-act="doc" data-id="itinPlain">PDF without price & logo</button><button class="btn p" data-act="qEmail">✉ Email quotation with PDF</button></div>
   <div class="row" style="margin-top:8px"><button class="btn p" data-act="qtToPortal">Show in agent portal</button>${help('The agent sees this quotation, with price and itinerary, under My quotations in the agent portal. It always shows Le Ceylan Destinations, never the Sri Lanka company.')}</div>
-  <div class="row" style="margin-top:8px"><button class="btn a" data-act="qtBook">Agent confirmed → Book</button>${help('Choose the company that books it locally (Le Ceylan Sri Lanka or Curative). Hotel vouchers go out under that company. The confirmation and invoice to the agent come from Le Ceylan LLC (UAE).')}</div></div></div></div>`;
+  <div class="row" style="margin-top:8px"><button class="btn a" data-act="qtBook">${(S.bookings || []).some(b => b.quote === q.id && q.id) ? 'Update the booking with these changes' : 'Agent confirmed → Book'}</button>${help('Choose the company that books it locally (Le Ceylan Sri Lanka or Curative). Hotel vouchers go out under that company. The confirmation and invoice to the agent come from Le Ceylan LLC (UAE).')}</div></div></div></div>`;
 }
 
 /* ---------- itinerary days from the route ---------- */

@@ -140,7 +140,11 @@ function hotelVoucher(r) {
       + (r.notes || ho.notes ? subBar(b, 'Notes & special requests') + `<div style="padding:8px;white-space:pre-line">${esc([ho.notes, r.notes].filter(Boolean).join('\n'))}</div>` : '')
       + subBar(b, 'Bill to') + `<div style="padding:8px;font-size:12px;line-height:1.6"><b>${esc(co.legalName || co.name || '')}</b>${lines(co.address).length ? '<br>' + lines(co.address).map(esc).join(', ') : ''}${co.trn ? `<br>${esc(co.taxLabel || 'TRN')} ${esc(co.trn)}` : ''}${co.regNo ? `<br>Reg. no. ${esc(co.regNo)}` : ''}<br>${[co.phone, co.email].filter(Boolean).map(esc).join(' · ')}</div>`
       + subBar(b, 'Important notes') + `<ul style="margin:6px 0 0 18px;padding:0;font-size:11px">${[`All charges as per contract are billed to ${co.name}. Extras are paid directly by the guest.`, `In case of any issues during check-in or check-out, please contact ${co.name}.`].map(x => `<li style="margin:2px 0">${esc(x)}</li>`).join('')}</ul>`;
-    return `<div style="${i ? 'page-break-before:always;' : ''}">${voucherShell(co, b.cv ? 'Hotel booking voucher' : 'Hotel confirmation voucher', body)}</div>`; }).join('');
+    const ai = globalThis.__hvAmend ? globalThis.__hvAmend(r, (r._hOff || 0) + i) : { n: 0, changes: [] }; const kind = r._vKind || (r.status === 'Cancelled' ? 'cancel' : ai.changes.length ? 'amend' : '');
+    const an = kind === 'amend' ? Math.max(1, ai.n) : 0; const ttl = kind === 'cancel' ? 'Hotel cancellation voucher' : (b.cv ? 'Hotel booking voucher' : 'Hotel confirmation voucher') + (an ? ` – Amendment ${an}` : '');
+    const ban = kind === 'cancel' ? `<div style="margin:0 0 12px;padding:10px 12px;border:2px solid #B42318;background:#FEF3F2;color:#B42318;font-weight:700;font-size:13px">CANCELLATION – please cancel this reservation and send us the cancellation number. Issued ${esc(dmy(today()))}.</div>`
+      : an ? `<div style="margin:0 0 12px;padding:10px 12px;border:2px solid #B54708;background:#FFFAEB;color:#93370D;font-size:12px"><b style="font-size:13px">AMENDMENT ${an} – this voucher replaces all earlier vouchers. Issued ${esc(dmy(today()))}.</b>${ai.changes.length ? `<ul style="margin:6px 0 0 18px;padding:0">${ai.changes.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}</div>` : '';
+    return `<div style="${i ? 'page-break-before:always;' : ''}">${voucherShell(co, ttl, ban + body)}</div>`; }).join('');
 }
 function confirmVoucher(r) {
   const co = coById(r.company), b = brand(co), a = agentOf(r);

@@ -9,7 +9,7 @@ import { S, UI, $, esc, num, fmt, today, addDays, toast, clone, cfg, coById, age
 import { V, EDIT, ratePicker, calcText, crumbs, DEFAULT_TERMS, DEFAULT_INC, DEFAULT_EXC } from './staff.js';
 import { RATE_COLS, RATE_PAGES, accessFields, ROLE_PRESETS, SHEET_COLS, dayPicker } from './admin.js';
 import { P } from './portal.js';
-import { MORE_A, setRender, syncTiers, pendingCount, portalFooter } from './more.js';
+import { amendBookingFromQuote, MORE_A, setRender, syncTiers, pendingCount, portalFooter } from './more.js';
 import { AGENT_A, loadProfile, agentUnread, agentCur, agentMain, VIEW_CURS } from './agentx.js';
 import { RH_A } from './rh.js';
 import './idbuild.js';
@@ -586,7 +586,7 @@ Object.assign(A, {
   async toBooking() {
     const q = UI.edit.rec; if (!q.agent && !q.direct) { toast('Select the agent or Direct client first'); UI.step = 0; render(); return; }
     if (!q.id) { await A.saveQuote(); if (!q.id) return; }
-    const ex = S.bookings.find(b => b.quote === q.id); if (ex) { location.hash = '#/booking/' + ex.id; return; }
+    const ex = S.bookings.find(b => b.quote === q.id); if (ex) { try { const r = await amendBookingFromQuote(q, ex); if (r.changed) { await savePortalCopy({ ...ex }); await save('quotes', { ...q, status: 'Booked' }, { silent: true }); toast(`Booking ${ex.no} amended: ${r.changes.length} change${r.changes.length > 1 ? 's' : ''}. Send the amendment to the hotel – the new voucher shows it.`); } else toast('The booking already has these details'); } catch (e) { toast('Could not update the booking: ' + (e.code || e.message)); } location.hash = '#/booking/' + ex.id; return; }
     const { id, no, status, option, validUntil, createdAt, updatedAt, createdBy, ...rest } = q;
     const ag = S.agents.find(a => a.id === q.agent);
     const b = { ...clone(rest), quote: q.id, quoteNo: no, status: 'Under process', payments: [], no: '', invoiceNo: '', invoiceDate: today(), dueDate: addDays(today(), num(ag?.creditDays)) };
