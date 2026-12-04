@@ -390,6 +390,7 @@ export const MORE_A = {
     el.disabled = false; el.textContent = '👁 View the PDF'; },
   async mailSend(_, btn) {
     const m = UI.mail, b = UI.edit?.rec; if (!m || !b) return;
+    if (UI.edit?.dirty || UI.edit?.unsaved) { try { await save('bookings', b, { silent: true }); UI.edit.dirty = false; UI.edit.unsaved = false; } catch (e) { } }
     const to = $('#mTo').value.trim(), cc = $('#mCc').value.trim(), subject = $('#mSubj').value.trim(), text = $('#mBody').value;
     if (!/.+@.+\..+/.test(to)) { toast('Add the supplier email'); return; }
     let pdf = null; if ($('#mAtt')?.checked) { btn.disabled = true; btn.textContent = 'Making the PDF…'; try { const blob = await docPdf(buildDoc('hotelv', { ...b, hotels: [b.hotels[+m.idx]], _hOff: +m.idx, _vKind: m.kind || '' })); pdf = new File([blob], hvName(b, m.idx) + '.pdf', { type: 'application/pdf' }); } catch (e) { btn.disabled = false; btn.textContent = mailVia() === 'gmail' ? 'Send email' : 'Open in my email app'; toast('Could not make the PDF: ' + (e.message || e)); return; } btn.disabled = false; }
