@@ -49,8 +49,11 @@ function bridgeLogin(email, password) {
 const WWW = 'https://www.leceylan.ae/';
 async function publicOrLogin(msg) {
   // signed out on the agent portal: agents log in on the front page
-  if (ON_AGENTS && AGENTS_LIVE) { location.replace(WWW + (msg ? '?lm=' + encodeURIComponent(msg) : '') + '#s-login'); return; }
-  if (ON_CRM) { loginView(msg); return; } if (msg) { loginView(msg); return; } root.innerHTML = '<div class="boot">Loading…</div>'; try { root.innerHTML = await publicHome(); const lm = new URLSearchParams(location.search).get('lm'); if (lm) { const e = document.getElementById('loginErr'); if (e) e.textContent = lm; document.getElementById('s-login')?.scrollIntoView(); history.replaceState(null, '', location.pathname); } } catch (e) { loginView(); } }
+  // agents sign in on agents.leceylan.ae itself (a sign-in inside a frame on www is not kept by browsers any more)
+  if (ON_CRM) { loginView(msg); return; } if (msg) { loginView(msg); return; } root.innerHTML = '<div class="boot">Loading…</div>'; try { root.innerHTML = await publicHome(); const qp = new URLSearchParams(location.search), lm = qp.get('lm'), em = qp.get('em'); if (lm) { const e = document.getElementById('loginErr'); if (e) e.textContent = lm; document.getElementById('s-login')?.scrollIntoView(); history.replaceState(null, '', location.pathname); }
+    if (em) { const i = document.querySelector('#loginForm [name=email]'); if (i) i.value = em; document.getElementById('s-login')?.scrollIntoView(); setTimeout(() => document.querySelector('#loginForm [name=password]')?.focus(), 300); history.replaceState(null, '', location.pathname); }
+    else if (location.hash === '#s-login') setTimeout(() => document.getElementById('s-login')?.scrollIntoView(), 200);
+    if (VIA_BRIDGE) document.querySelectorAll('a[href="#s-login"]').forEach(x => { x.href = AGENT_URL + '#s-login'; }); } catch (e) { loginView(); } }
 const DEMO_AGENT = { id: '_demo', name: 'Demo agency (sample)', country: 'United Arab Emirates', currency: 'AED', tier: 'A', creditLimit: 50000, wallet: 5000 };
 Object.assign(MORE_A, HA_A, PAY_A, QCHAT_A, HR_A, RUP_A, AGENT_A, STUDIO_A, RH_A, CT_A, VISA_A, BOOKS_A, COST_A, RS_A, TEAMS_A, CO_A, AGT_A, {
   previewAgent() { if (S.me?.role !== 'admin') return; const list = [...S.agents.filter(a => a.type !== 'Direct customer'), DEMO_AGENT];
@@ -710,7 +713,7 @@ document.addEventListener('keydown', e => { if (e.key === 'Escape') closeModal()
 document.addEventListener('submit', async e => {
   e.preventDefault(); const f = e.target; const fd = Object.fromEntries(new FormData(f));
   if (f.id === 'enqForm') { STUDIO_A.siteEnq(f); return; }
-  if (f.id === 'loginForm' && VIA_BRIDGE) { $('#loginErr').textContent = 'Signing in…'; try { const role = await bridgeLogin(fd.email.trim(), fd.password);
+  if (f.id === 'loginForm' && VIA_BRIDGE) { $('#loginErr').textContent = 'Opening the agent portal…'; location.href = AGENT_URL + '?em=' + encodeURIComponent(fd.email.trim()) + '&lm=' + encodeURIComponent('Please enter your password to sign in.') + '#s-login'; return; } if (false) { try { const role = await bridgeLogin(fd.email.trim(), fd.password);
       if (role === 'none') { $('#loginErr').textContent = 'This login is not set up yet. Please contact Le Ceylan.'; return; }
       if (role && role !== 'agent') { $('#loginErr').innerHTML = 'This is a Le Ceylan team login. Please sign in at <a href="' + CRM_URL + '">crm.leceylan.ae</a>.'; return; }
       savePassword(fd.email.trim(), fd.password); location.href = AGENT_URL; } catch (x) { $('#loginErr').textContent = /invalid|wrong|not-found/.test(x.code || '') ? 'Email or password is not right.' : 'Could not sign in: ' + (x.code || x.message); } return; }
