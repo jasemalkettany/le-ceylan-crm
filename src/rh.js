@@ -208,7 +208,7 @@ P.hotels = { title: 'Hotels', render() {
 const dAdd = (d, n) => { const t = new Date(d + 'T12:00:00Z'); t.setUTCDate(t.getUTCDate() + n); return t.toISOString().slice(0, 10); };
 const covers = (r, d) => (!r.validFrom || r.validFrom <= d) && (!r.validTo || r.validTo >= d);
 const catOf = sv => String(sv || '').replace(/\s*\((q4 campaign|campaign[^)]*|low[^)]*|high[^)]*|peak[^)]*|season[^)]*|shoulder[^)]*|regular[^)]*|green[^)]*|w2\d|s2\d|winter[^)]*|summer[^)]*)\)/ig, '').trim();
-const MEALN = { RO: 'Room only', BB: 'Bed & breakfast', HB: 'Half board', FB: 'Full board', AI: 'All inclusive' };
+const MEALN = { RO: 'Room only – No meals', BB: 'Bed & breakfast', HB: 'Half board', FB: 'Full board', AI: 'All inclusive' };
 function suppKind(r) { if (r.kind) return r.kind; const t = r.service || ''; const ch = /child/i.test(t) ? 'mealChild:' : 'meal:';
   if (/surcharge/i.test(t)) return 'surcharge'; if (/seaplane|speedboat|transfer/i.test(t)) return /child/i.test(t) ? 'transferChild' : 'transfer';
   if (/half board|\bHB\b/i.test(t)) return ch + 'HB'; if (/full board|\bFB\b/i.test(t)) return ch + 'FB'; if (/all inclusive|\bAI\b/i.test(t)) return ch + 'AI';

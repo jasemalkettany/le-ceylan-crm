@@ -14,7 +14,7 @@ const me = () => S.myAgent || {};
 const nightsOf = (a, b) => (a && b ? Math.max(0, Math.round((new Date(b) - new Date(a)) / 864e5)) : 0);
 const addDays = (d, n) => { if (!d) return ''; const x = new Date(d + 'T12:00:00'); x.setDate(x.getDate() + n); return x.toISOString().slice(0, 10); };
 const niceD = d => d ? new Date(d + 'T12:00:00').toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }) : '';
-const MEALN = { RO: 'Room only', BB: 'Breakfast', HB: 'Half board', FB: 'Full board', AI: 'All inclusive' };
+const MEALN = { RO: 'Room only – No meals', BB: 'Breakfast', HB: 'Half board', FB: 'Full board', AI: 'All inclusive' };
 
 /* ---------- Build your package: choose the destination ---------- */
 P.build = { title: 'Build your package', render() {
