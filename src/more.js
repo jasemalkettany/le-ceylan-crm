@@ -226,7 +226,7 @@ function noteSeen(b) { const op = b.opCompany; if (!b.id || !op || !S.me || S.me
   const list = [...(b.seen || []), e]; updateDoc(doc(db, 'bookings', b.id), { seen: list }).then(() => { b.seen = list; }).catch(() => { }); }
 /* amendments: what the supplier was sent each time, so a resend shows only what changed (no PDFs kept) */
 const lineSnap = (b, k, idx) => { const l = (b[k] || [])[+idx] || {}; const g = String(b.rooming || b.lead || '').split(/\n+/).filter(Boolean).join(', ');
-  if (k === 'hotels') return { Hotel: l.name || '', 'Check-in': l.checkIn || '', 'Check-out': l.checkOut || '', 'Room type': [l.category || (l.catSel && l.catSel !== '_other' ? l.catSel : ''), l.view].filter(Boolean).join(' · '), Rooms: Object.entries(l.rooms || {}).filter(([, v]) => +v?.n).map(([t, v]) => v.n + ' ' + t).join(', '), Meal: l.meal || '', Guests: g, Notes: l.notes || '', Amenities: l.amenities || '' };
+  if (k === 'hotels') return { Hotel: l.name || '', 'Check-in': l.checkIn || '', 'Check-out': l.checkOut || '', 'Room type': [l.category || (l.catSel && l.catSel !== '_other' ? l.catSel : ''), l.view].filter(Boolean).join(' · '), Rooms: Object.entries(l.rooms || {}).filter(([, v]) => +v?.n).map(([t, v]) => v.n + ' ' + t).join(', '), Meal: l.meal || '', Rate: Object.entries(l.rooms || {}).filter(([, v]) => +v?.n && +v?.rate).map(([t, v]) => `${t} ${fmt(+v.rate, l.currency || b.currency)}`).join(', '), Guests: g, Notes: l.notes || '', Amenities: l.amenities || '' };
   return { Service: l.name || l.desc || l.service || '', Date: l.date || '', Details: [l.vehicle, l.pax].filter(Boolean).join(' · '), Guests: g, Notes: l.notes || '' }; };
 /* amended quotation → its booking (and Curative's copy): services, dates and guests change; numbers, payments, invoices, emails and confirmation numbers stay */
 const SVC = ['hotels', 'transport', 'activities', 'misc', 'tours', 'others', 'guides'];
@@ -244,7 +244,7 @@ export async function amendBookingFromQuote(q, ex) { const by = S.me?.name || S.
   return { changed: true, changes: ch, booking: nb }; }
 /* voucher: amendment no. and what changed since the last email to that supplier */
 globalThis.__hvAmend = (r, idx) => { const prev = (r.emails || []).filter(e => e.sec === 'hotels' && +e.idx === +idx); const last = [...prev].reverse().find(e => e.snap); const ch = last ? snapDiff(last.snap, lineSnap(r, 'hotels', idx)).filter(x => !/^(Notes|Amenities):/.test(x)) : []; return { n: prev.filter(e => e.amend).length + (ch.length ? 1 : 0), changes: ch, cancelled: prev.some(e => e.cancel) && !prev.slice(prev.map(e => e.cancel).lastIndexOf(true) + 1).length }; };
-const snapDiff = (a, c) => Object.keys({ ...a, ...c }).filter(x => String(a?.[x] ?? '') !== String(c?.[x] ?? '')).map(x => `${x}: ${a?.[x] || '–'} → ${c?.[x] || '–'}`);
+const snapDiff = (a, c) => Object.keys({ ...a, ...c }).filter(x => !(a && !(x in a) && x === 'Rate')).filter(x => String(a?.[x] ?? '') !== String(c?.[x] ?? '')).map(x => `${x}: ${a?.[x] || '–'} → ${c?.[x] || '–'}`);
 const amendInfo = (b, k, idx) => { const prev = [...(b.emails || [])].reverse().find(e => e.sec === k && +e.idx === +idx && e.snap); const snap = lineSnap(b, k, idx); return { snap, amend: !!prev, changes: prev ? snapDiff(prev.snap, snap) : [] }; };
 function historyCard(b) { const ev = []; const t = x => (x || '').slice(0, 16).replace('T', ' ');
   if (b.createdAt) ev.push([b.createdAt, `Booking created${b.opCompany ? ' and sent to ' + coById(b.opCompany).name : ''}`, userName(b.createdBy) || '']);

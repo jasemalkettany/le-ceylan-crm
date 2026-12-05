@@ -45,7 +45,7 @@ export function bookingHotelHook(b, path) {
   const m = String(path || '').match(/^hotels\.(\d+)\.(supplierId|catSel|meal|checkIn|checkOut|category|name|rooms\.\w+\.(n|rate))$/); if (!m) return false;
   const h = b.hotels[+m[1]]; if (!h) return false; keepBase(b);
   if (h.swapOf != null && /^(supplierId|catSel|meal|checkIn)$/.test(m[2])) { if (m[2] === 'supplierId') { h.catSel = ''; h.category = h.supplierId === '_other' ? h.category : ''; if (h.supplierId !== '_other') h.name = ''; } autoRate(b, +m[1]); }
-  return /^(supplierId|catSel|meal|checkIn|checkOut)$/.test(m[2]);
+  return /^(supplierId|catSel|meal|checkIn|checkOut|rooms\.\w+\.(n|rate))$/.test(m[2]);
 }
 
 /* Save: apply the new price and say what to send; afterwards bring the linked company's copy (Curative) in line */
