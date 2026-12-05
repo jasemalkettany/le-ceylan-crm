@@ -17,6 +17,7 @@ import { VISA_A } from './visa.js';
 import { BOOKS_A } from './books.js';
 import { TEAMS_A, applyPerms } from './teams.js';
 import { WL_A, wlStart, wlSignOut, drawBar } from './worklog.js';
+import { alog, alogPage, AA_ACTS } from './agentlog.js';
 import { geoInit } from './where.js';
 import { CO_A } from './company.js';
 import { AGT_A, agentCan, isAgencyAdmin } from './agentteam.js';
@@ -95,7 +96,7 @@ const ico = k => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" str
 // modules across the top; each has its own side menu (RezLive-style layout, VoyEngine features)
 const MODS_STAFF = [
   { k: 'dashboard', label: 'Dashboard', icon: 'dashboard', items: [['dashboard', 'Dashboard'], ['requests', 'Portal requests']] },
-  { k: 'sales', label: 'Sales', icon: 'quotes', items: [['agents', 'Travel Agents & Customers'], ['requests', 'Portal requests'], ['aquotes', 'Agent quotations'], ['visareq', 'Visa requests'], ['enquiries', 'Website enquiries'], ['maillog', 'Sent emails'], ['registrations', 'Agent sign-ups']] },
+  { k: 'sales', label: 'Sales', icon: 'quotes', items: [['agents', 'Travel Agents & Customers'], ['requests', 'Portal requests'], ['aquotes', 'Agent quotations'], ['visareq', 'Visa requests'], ['enquiries', 'Website enquiries'], ['maillog', 'Sent emails'], ['registrations', 'Agent sign-ups'], ['agentActivity', 'Agent activity']] },
   { k: 'operations', label: 'Operations', icon: 'bookings', items: [['quotes', 'Quotations'], ['quote/new', 'New quotation'], ['bookings', 'Bookings'], ['pastbookings', 'Past bookings'], ['arrivals', 'Arrivals & departures'], ['passengers', 'Passengers'], ['drivers', 'Chauffeurs']] },
   { k: 'rates', label: 'Rates & supply', icon: 'hotelRates', items: [['rateSheet', 'Rate sheet'], ['rateUpload', 'Upload rates'], ['slkit', 'Package builder: areas & route order'], ['hotelRates', 'Hotels & Rates'], ['hotelReport', 'Hotels report'], ['transportRates', 'Transport & Tours'], ['sldist', 'Sri Lanka distances'], ['activityRates', 'Activities'], ['guideRates', 'Guides'], ['hotels', 'Hotels'], ['suppliers', 'Suppliers'], ['dayplans', 'Day plans'], ['itineraries', 'Itineraries'], ['offers', 'Portal Offers'], ['approvals', 'Waiting approval']] },
   { k: 'finance', label: 'Finance', icon: 'finance', items: [['finance/sales', 'Sales'], ['finance/recv', 'Invoices'], ['finance/remind', 'Payment reminders'], ['pastbookings', 'Past bookings'], ['finance/customers', 'Customers'], ['finance/pay', 'Bills & expenses'], ['finance/aging', 'Reports'], ['books/home', 'Books (accounting)'], ['finance/qb', 'QuickBooks']] },
@@ -166,7 +167,7 @@ finishEmailLink().catch(() => {}).finally(() => onAuthStateChanged(auth, async u
   if (CRM_LIVE && ON_OWN && isStaff() && ON_AGENTS) { await signOut(auth); loginView('This is a Le Ceylan team login. Please use crm.leceylan.ae.'); return; }
   if (CRM_LIVE && ON_OWN && isStaff() && !ON_CRM) { location.href = CRM_URL; return; }
   if (ON_OWN && !isStaff() && (ON_CRM || (AGENTS_LIVE && !ON_AGENTS))) { await signOut(auth); location.href = AGENT_URL; return; }
-  const open = () => { uiLoad(); shell(); startData(onData); try { wlStart(); } catch (e) { } vpnGuard(); if (isStaff()) startChat(onChat);
+  const open = () => { uiLoad(); shell(); startData(onData); try { wlStart(); } catch (e) { } try { if (!isStaff() && !sessionStorage.getItem('lcAlog_' + user.uid)) { sessionStorage.setItem('lcAlog_' + user.uid, '1'); alog('login', (navigator.userAgent.match(/iPhone|iPad|Android|Mac|Windows/) || ['web'])[0]); } } catch (e) { } vpnGuard(); if (isStaff()) startChat(onChat);
     if (!location.hash || location.hash === '#/') location.hash = isStaff() ? '#/dashboard' : '#/home'; else route(); };
   if (!S.me._preview && !(await securityGate(user, S.me, root, open))) return;
   open();
@@ -218,6 +219,7 @@ function route() {
   if (!S.me) return; current = parseHash(); UI.edit = null; UI.multiDest = false; UI.step = 0; UI.agentQ = ''; closeModal(); if (current.name !== 'chat') closeThread();
   $('#sub')?.classList.remove('open');
   if (isStaff() && EDIT_COL[current.name]) startEdit();
+  if (!isStaff()) try { alogPage(location.hash); } catch (e) { }
   render(); const back = NAVSTACK.length > 1 && NAVSTACK[NAVSTACK.length - 2] === location.hash;
   if (back) { NAVSTACK.pop(); const y = SCROLLS[location.hash] || 0; requestAnimationFrame(() => scrollTo(0, y)); setTimeout(() => scrollTo(0, y), 250); } else { if (NAVSTACK[NAVSTACK.length - 1] !== location.hash) NAVSTACK.push(location.hash); scrollTo(0, 0); }
 }
@@ -337,7 +339,7 @@ document.addEventListener('change', e => {
   const el = e.target;
   if (/\.pays\.\d+\.amount$/.test(el.dataset?.path || '') && UI.edit) { store(el); markDirty(); render(); return; }
   if (el.id === 'contactsIn' && el.files?.[0]) { importContacts(el.files[0]).catch(x => toast('Could not read the file: ' + x.message)); el.value = ''; return; }
-  if (el.dataset.actChange && (AGENT_A[el.dataset.actChange] || STUDIO_A[el.dataset.actChange] || RH_A[el.dataset.actChange] || CT_A[el.dataset.actChange] || BOOKS_A[el.dataset.actChange])) { A[el.dataset.actChange](el.dataset.id, el); return; }
+  if (el.dataset.actChange && (AGENT_A[el.dataset.actChange] || STUDIO_A[el.dataset.actChange] || RH_A[el.dataset.actChange] || CT_A[el.dataset.actChange] || BOOKS_A[el.dataset.actChange] || AA_ACTS[el.dataset.actChange])) { A[el.dataset.actChange](el.dataset.id, el); return; }
   if (el.dataset.filter) { UI.filter[el.dataset.filter] = el.value; render(); return; }
   if (el.dataset.actChange === 'useItin') { const it = S.itineraries.find(x => x.id === el.value); if (it && UI.edit?.rec) { Object.assign(UI.edit.rec, { itinerary: it.days || '', inclusions: it.inclusions || UI.edit.rec.inclusions || '', exclusions: it.exclusions || UI.edit.rec.exclusions || '' }); render(); toast('Itinerary copied'); } return; }
   if (el.id === 'roleSel' || el.id === 'roleEdit') { const box = el.id === 'roleSel' ? $('#accessBox') : $('#accessEdit'); if (box) box.innerHTML = accessFields({ role: el.value }); return; }
@@ -504,7 +506,7 @@ function readAccess(box, role) {
 
 /* ---------- actions ---------- */
 const A = MORE_A; setAmendHost(A); UI.saveQuote = () => A.saveQuote(); UI.toBooking = () => A.toBooking();
-Object.assign(A, WL_A, IB_A, PKG_A, PEOPLE_A, SIG_A, FU_A, ML_A, BV_A, HRPT_A, AGENTBK_A, CHAT_A, QM_A);
+Object.assign(A, AA_ACTS, WL_A, IB_A, PKG_A, PEOPLE_A, SIG_A, FU_A, ML_A, BV_A, HRPT_A, AGENTBK_A, CHAT_A, QM_A);
 for (const k of ['saveQuote', 'saveBooking', 'saveSimple']) { const f = A[k]; if (f) A[k] = async function (...a) { for (let w = 0; UI.autoSaving && w < 50; w++) await new Promise(res => setTimeout(res, 100)); clearTimeout(UI.qAutoT); const e = UI.edit; const before = e?.rec ? JSON.stringify(e.rec).length : 0; const r = await f.apply(this, a); if (e && (e.rec?.id || !before)) e.dirty = false; return r; }; }
 Object.assign(A, {
   menu() { $('#sub').classList.toggle('open'); },
@@ -710,7 +712,8 @@ function collectSettings() {
 }
 document.addEventListener('click', e => {
   if (e.target.id === 'modal') { closeModal(); return; }
-  const t = e.target.closest('[data-act]'); if (t) { if (t.tagName === 'A') e.preventDefault(); if (S.me?._preview && ['slSave', 'saveBrand', 'visaSend', 'hsSend', 'newReqSubmit'].includes(t.dataset.act)) { toast('Preview only: this works for the agent'); return; } A[t.dataset.act]?.(t.dataset.id, t, e); return; }
+  const t = e.target.closest('[data-act]'); if (t && t.dataset.act === 'rhSearch' && !isStaff()) try { const v = k => document.getElementById(k)?.value || ''; alog('search', [(UI.rhTab || 'hotels'), v('rb_where'), v('rb_cin') && (v('rb_cin') + (v('rb_cout') ? ' → ' + v('rb_cout') : '')), v('rb_ad') && v('rb_ad') + ' adults', +v('rb_ch') ? v('rb_ch') + ' children' : ''].filter(Boolean).join(' · ')); } catch (x) { }
+  if (t) { if (t.tagName === 'A') e.preventDefault(); if (S.me?._preview && ['slSave', 'saveBrand', 'visaSend', 'hsSend', 'newReqSubmit'].includes(t.dataset.act)) { toast('Preview only: this works for the agent'); return; } A[t.dataset.act]?.(t.dataset.id, t, e); return; }
   const g = e.target.closest('[data-go]'); if (g && !e.target.closest('button,a,input,select')) location.hash = '#/' + g.dataset.go;
 });
 document.addEventListener('keydown', e => { if (e.key === 'Escape') closeModal(); if (e.key === 'Enter' && !e.shiftKey && e.target.closest?.('#chatForm')) { e.preventDefault(); $('#chatForm').requestSubmit(); } });
