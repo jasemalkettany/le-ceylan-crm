@@ -460,7 +460,7 @@ export const STUDIO_A = {
       ${f('license', 'Trade licence / registration no.')}${f('trn', 'Tax no. (TRN / VAT)')}${f('website', 'Website')}${f('creditDays', 'Credit days', 'number', 'min="0"')}
       <label>Billed by<select id="rv_company">${cos.map(c => `<option value="${esc(c.id)}" ${c.id === r.company ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}</select></label>
 </div>
-      <div id="rvMk" style="margin-top:12px"><b>Profit for this agent</b> <span class="note">each box: %, per person or per service · empty = net price</span>${globalThis.__mkDestTable ? globalThis.__mkDestTable({}, 'aDst', 'aDM', r.currency || 'USD') : ''}</div>
+      <div id="rvMk" style="margin-top:12px"><b>Profit for this agent</b> <span class="note">hotels: % or an amount per room per night · other services: %, per person or per service · empty = net price</span>${globalThis.__mkDestTable ? globalThis.__mkDestTable({}, 'aDst', 'aDM', r.currency || 'USD') : ''}</div>
       <label style="margin-top:10px">Notes<textarea id="rv_notes" rows="2">${esc(r.notes || '')}</textarea></label>`,
       `<button class="btn" data-act="closeModal">Close</button><button class="btn" data-act="regSave" data-id="${esc(id)}">Save details</button>${r.status === 'Approved' ? '' : `<button class="btn p" data-act="regSaveApprove" data-id="${esc(id)}">Save & create login</button>`}`); },
   regRead() { const o = {}; ['agency', 'tradeName', 'name', 'email', 'accountsEmail', 'phone', 'phone2', 'country', 'city', 'address', 'currency', 'license', 'trn', 'website', 'creditDays', 'company', 'tier', 'notes'].forEach(k => { const el = $('#rv_' + k); if (el) o[k] = String(el.value || '').trim(); }); o.email = (o.email || '').toLowerCase(); return o; },
