@@ -20,7 +20,7 @@ const PRESET = {
   'Rates & contracting': { a: { rates: 'edit', contracts: 'view', sales: 'view' }, c: ['cost', 'export'], role: 'dataentry' },
 };
 const RANK = { none: 0, view: 1, edit: 2, approve: 3 };
-const dbSecs = access => { const s = AREAS.map(a => a[0]).filter(k => RANK[access[k]] >= (k === 'rates' ? 2 : 1)); // view-only rates: the database keeps them read-only too if (RANK[access.operations] >= 2 && !s.includes('sales')) s.push('sales'); return s; };
+const dbSecs = access => { const s = AREAS.map(a => a[0]).filter(k => RANK[access[k]] >= (k === 'rates' ? 2 : 1)); /* view-only rates: the database keeps them read-only too */ if (RANK[access.operations] >= 2 && !s.includes('sales')) s.push('sales'); return s; };
 globalThis.__lvl = k => RANK[level(k)] || 0;
 const staff = () => (S.users || []).filter(u => u.role !== 'agent');
 const teams = () => cfg().teams || [];
