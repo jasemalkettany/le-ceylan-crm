@@ -1,6 +1,7 @@
 import { publicPay } from './company.js';
 // Staff side of the agent portal: Sri Lanka builder settings, offer audiences, sign-ups, visa requests,
 // agent quotations follow-up, contacts and email campaigns, public register/unsubscribe pages.
+import { pwMail, regAck } from './setpw.js';
 import { db, auth, doc, collection, setDoc, updateDoc, getDoc, deleteDoc, createLogin, sendPasswordResetEmail, getDocs, query, orderBy, limit, sysSend } from './fb.js';
 import { inCo, S, UI, $, esc, num, fmt, today, cfg, toast, openModal, closeModal, save, table, field, inp, sel, area, tagFor, isAdmin, confirmBtn, userName, CURS } from './core.js';
 import { V, EDIT } from './staff.js';
@@ -448,8 +449,8 @@ export const STUDIO_A = {
     const f = $('#regForm'); const d = Object.fromEntries(new FormData(f)); const err = $('#regErr');
     for (const k of ['agency', 'name', 'email', 'phone', 'country']) if (!String(d[k] || '').trim()) { err.textContent = 'Please fill in all fields.'; return; }
     if (!/.+@.+\..+/.test(d.email)) { err.textContent = 'Check the email address.'; return; }
-    btn.disabled = true; try { await setDoc(doc(collection(db, 'registrations')), { agency: d.agency.trim(), name: d.name.trim(), email: d.email.trim().toLowerCase(), phone: d.phone.trim(), country: d.country.trim(), currency: d.currency, license: (d.license || '').trim(), status: 'New request', createdAt: new Date().toISOString() });
-      f.innerHTML = '<h1>Thank you!</h1><p class="lead">We received your registration and will email your login shortly.</p>'; } catch (e) { err.textContent = 'Could not send. Please try again.'; btn.disabled = false; } },
+    btn.disabled = true; try { const rref = doc(collection(db, 'registrations')); await setDoc(rref, { agency: d.agency.trim(), name: d.name.trim(), email: d.email.trim().toLowerCase(), phone: d.phone.trim(), country: d.country.trim(), currency: d.currency, license: (d.license || '').trim(), status: 'New request', createdAt: new Date().toISOString() });
+      regAck(rref.id); f.innerHTML = '<h1>Thank you!</h1><p class="lead">We received your registration. Our team will review it and get back to you within 48 hours. A confirmation email is on its way.</p><p class="lead" dir="rtl" style="text-align:right">شكراً لكم. استلمنا طلب التسجيل وسنعود إليكم خلال 48 ساعة.</p>'; } catch (e) { err.textContent = 'Could not send. Please try again.'; btn.disabled = false; } },
   async doUnsub(e, btn) { btn.disabled = true; try { await setDoc(doc(db, 'unsubs', e.toLowerCase().replace(/[^a-z0-9@._-]/g, '_')), { email: e.toLowerCase(), at: new Date().toISOString() }); $('#unsubMsg').textContent = 'Done. You will not receive campaign emails anymore.'; } catch (x) { $('#unsubMsg').textContent = 'Could not save. Please reply to our email instead.'; btn.disabled = false; } },
   regReview(id) { const r = (S.registrations || []).find(x => x.id === id); if (!r) return; const f = (k, l, t = 'text', ex = '') => `<label>${l}<input id="rv_${k}" type="${t}" value="${esc(r[k] ?? '')}" ${ex}></label>`;
     const cos = (S.settings?.companies || []).filter(c => !/sri lanka|bali/i.test(c.name || '') || /curative/i.test(c.name || ''));
@@ -477,10 +478,10 @@ export const STUDIO_A = {
       const pw = Array.from(crypto.getRandomValues(new Uint8Array(18)), b => 'abcdefghjkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789!#%'[b % 57]).join('');
       let uid = null; try { uid = await createLogin(r.email, pw); } catch (x) { if (x.code !== 'auth/email-already-in-use') throw x; }
       if (uid) await setDoc(doc(db, 'users', uid), { email: r.email, name: r.name, role: 'agent', agentId: aid, tier, active: true, createdAt: new Date().toISOString(), createdBy: S.user.uid });
-      await sendPasswordResetEmail(auth, r.email);
+      await pwMail(r.email, 'welcome', { name: r.name || '', agency: r.agency || '' });
       if (globalThis.__saveAgentProfit) await globalThis.__saveAgentProfit(aid, UI.regMk || {}); UI.regMk = null;
       await updateDoc(doc(db, 'registrations', id), { status: 'Approved', agentId: aid, approvedBy: S.user.uid, approvedAt: new Date().toISOString() });
-      toast(uid ? 'Approved. Login created and set-password email sent.' : 'Approved. This email already had a login; a reset email was sent.');
+      toast(uid ? 'Approved. Login created and the welcome email sent.' : 'Approved. This email already had a login; a reset email was sent.');
     } catch (e) { toast('Could not approve: ' + (e.code || e.message)); btn.disabled = false; }
   },
   rejectReg(id) { STUDIO_A.regAsk(id, 'reject'); },

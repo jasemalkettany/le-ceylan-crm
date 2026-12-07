@@ -136,3 +136,80 @@ ff.http('inboxCheck', async (req, res) => {
     res.json({ ok: true, boxes: out });
   } catch (e) { res.status(401).json({ error: 'Sign in first' }); }
 });
+
+/* ---------- Agent sign-up and password emails (our own design, links valid 24 hours) ----------
+   One public endpoint, called by the website and the CRM:
+   regAck  {id}                 thank-you email right after a sign-up (once per sign-up)
+   invite  {idToken,email,kind} team (or an agency's main login) sends the welcome / set-password email
+   forgot  {email}              "Forgot password?" on the login page
+   check   {token}              is this link still valid?
+   setpw   {token,password}     sets the new password, the link then stops working */
+const crypto = require('crypto');
+const MAIL = require('./emails.js');
+const DAY = 24 * 3600 * 1000;
+const sha = t => crypto.createHash('sha256').update(String(t)).digest('hex');
+async function lcSend(db, to, m) {
+  const cos = ((await db.doc('settings/main').get()).data() || {}).companies || [];
+  const co = cos.find(c => !/curative/i.test(c.name || '') && !/sri lanka|bali/i.test(c.name || '')) || cos.find(c => !/curative/i.test(c.name || '')) || {};
+  const host = co.smtpHost || 'mail.leceylan.me', port = +(co.smtpPort || 465), user = co.smtpUser || co.emailFrom || 'reservation@leceylan.me';
+  const t = nodemailer.createTransport({ host, port, secure: port === 465, auth: { user, pass: process.env.LC_SMTP_PASS || '' }, connectionTimeout: 20000 });
+  const from = `"Le Ceylan Destinations" <${co.emailFrom || user}>`;
+  const info = await t.sendMail({ from, to, subject: m.subject, html: m.html, bcc: co.emailBcc || undefined });
+  await db.collection('mailQueue').add({ by: 'system', co: co.id || '', to: [to], subject: m.subject, html: '', status: 'sent', system: true, from, createdAt: new Date().toISOString(), sentAt: new Date().toISOString(), messageId: info.messageId || '' });
+}
+async function makeLink(db, u, kind) {
+  const token = crypto.randomBytes(24).toString('base64url');
+  const prof = (await db.doc('users/' + u.uid).get()).data() || {};
+  const staff = STAFF.includes(prof.role);
+  await db.doc('pwTokens/' + sha(token)).set({ uid: u.uid, email: u.email, kind, staff, createdAt: new Date().toISOString(), expiresAt: Date.now() + DAY });
+  return { link: (staff ? 'https://crm.leceylan.ae/' : 'https://www.leceylan.ae/') + '?setpw=' + token, prof };
+}
+ff.http('agentAuth', async (req, res) => {
+  res.set('Access-Control-Allow-Origin', '*'); res.set('Access-Control-Allow-Headers', 'Content-Type');
+  if (req.method === 'OPTIONS') return res.status(204).send('');
+  if (req.method !== 'POST') return res.status(405).json({ error: 'POST only' });
+  const db = admin.firestore(); const b = req.body || {}; const out = (c, o) => res.status(c).json(o);
+  try {
+    if (b.a === 'regAck') {
+      const ref = db.doc('registrations/' + String(b.id || '').replace(/\//g, '')); const r = (await ref.get()).data();
+      if (!r || r.ackSentAt || Date.now() - Date.parse(r.createdAt || 0) > 3600e3 || !/.+@.+\..+/.test(r.email || '')) return out(200, { ok: true });
+      await ref.update({ ackSentAt: new Date().toISOString() });
+      await lcSend(db, r.email, MAIL.regAck(r)); return out(200, { ok: true });
+    }
+    if (b.a === 'invite') {
+      const caller = await admin.auth().verifyIdToken(String(b.idToken || '')).catch(() => null); if (!caller) return out(401, { error: 'Sign in again' });
+      const me = (await db.doc('users/' + caller.uid).get()).data() || {}; if (me.active === false) return out(403, { error: 'Not allowed' });
+      const u = await admin.auth().getUserByEmail(String(b.email || '').trim().toLowerCase()).catch(() => null); if (!u) return out(404, { error: 'No login for this email' });
+      const p0 = (await db.doc('users/' + u.uid).get()).data() || {};
+      const ok = STAFF.includes(me.role) || caller.uid === u.uid || (me.role === 'agent' && me.agentAdmin && p0.agentId && p0.agentId === me.agentId);
+      if (!ok) return out(403, { error: 'Not allowed' });
+      const { link, prof } = await makeLink(db, u, b.kind === 'welcome' ? 'welcome' : 'reset');
+      let agency = b.agency || '';
+      if (!agency && prof.agentId) agency = ((await db.doc('agents/' + prof.agentId).get()).data() || {}).name || '';
+      const d = { name: b.name || prof.name || '', agency, link, login: u.email };
+      await lcSend(db, u.email, b.kind === 'welcome' ? MAIL.welcome(d) : MAIL.reset(d)); return out(200, { ok: true });
+    }
+    if (b.a === 'forgot') {
+      const email = String(b.email || '').trim().toLowerCase(); const u = await admin.auth().getUserByEmail(email).catch(() => null);
+      if (u && !u.disabled) {
+        const recent = await db.collection('pwTokens').where('email', '==', u.email).get();
+        if (!recent.docs.some(x => Date.parse(x.data().createdAt || 0) > Date.now() - 120e3)) {
+          const { link, prof } = await makeLink(db, u, 'reset');
+          if (prof.active !== false) await lcSend(db, u.email, MAIL.reset({ name: prof.name || '', link, login: u.email }));
+        }
+      }
+      return out(200, { ok: true }); // same answer whether or not the email has a login
+    }
+    if (b.a === 'check' || b.a === 'setpw') {
+      const ref = db.doc('pwTokens/' + sha(b.token || '')); const t = (await ref.get()).data();
+      if (!t || t.usedAt || t.expiresAt < Date.now()) return out(410, { error: 'expired' });
+      if (b.a === 'check') return out(200, { ok: true, email: t.email, staff: !!t.staff });
+      const pw = String(b.password || ''); if (pw.length < 8) return out(400, { error: 'Use at least 8 characters' });
+      await admin.auth().updateUser(t.uid, { password: pw, emailVerified: true });
+      await ref.update({ usedAt: new Date().toISOString() });
+      await db.doc('users/' + t.uid).set({ pwChangedAt: new Date().toISOString() }, { merge: true }).catch(() => { });
+      return out(200, { ok: true, email: t.email, staff: !!t.staff });
+    }
+    return out(400, { error: 'Unknown action' });
+  } catch (e) { console.error('agentAuth', e); return out(500, { error: 'Something went wrong. Please try again.' }); }
+});

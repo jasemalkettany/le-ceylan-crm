@@ -1,5 +1,6 @@
 import { QCHAT_A, staffBar, markRead, visaWatch } from './qchat.js';
 import { payWatch, PAY_A } from './paywatch.js';
+import { setPwPage, setPwToken, pwMail, forgotMail } from './setpw.js';
 import { auth, db, doc, getDoc, setDoc, writeBatch, collection, onAuthStateChanged, signInWithEmailAndPassword, signOut, sendPasswordResetEmail, createLogin, sysSend } from './fb.js';
 import { IB_A, inboxNew } from './inbox.js';
 import { PKG_A, pkgFrom } from './pkgprice.js';
@@ -153,7 +154,7 @@ function loginView(msg = '') {
   <div class="dests">${DEST.slice(0, 8).map(d => `<span>${esc(d)}</span>`).join('')}</div></div></div>`;
 }
 initPickers();
-finishEmailLink().catch(() => {}).finally(() => onAuthStateChanged(auth, async user => {
+if (setPwToken()) setPwPage(root); else finishEmailLink().catch(() => {}).finally(() => onAuthStateChanged(auth, async user => {
   stopAll(); stopChat(); S.user = user; S.me = null; UI.edit = null;
   if (user) startIdle(async () => { try { await wlSignOut('timeout'); } catch (e) { } signOut(auth); location.hash = ''; }); else stopIdle();
   if (!user) { if (/^#\/(register|unsub)/.test(location.hash)) root.innerHTML = publicView(location.hash); else publicOrLogin(); return; }
@@ -513,8 +514,8 @@ Object.assign(A, {
   async logout() { try { await wlSignOut('signout'); } catch (e) { } signOut(auth); location.hash = ''; },
   addSupContact() { const r = UI.edit.rec; r.contacts = r.contacts || []; r.contacts.push({ role: r.contacts.length ? 'Reservations' : 'Sales', name: '', email: '', phone: '', whatsapp: '' }); markDirty(); render(); },
   delSupContact(k) { const r = UI.edit.rec; (r.contacts || []).splice(+k, 1); markDirty(); render(); },
-  async forgot() { const em = document.querySelector('#loginForm [name=email]').value.trim(); if (!em) { $('#loginErr').textContent = 'Type your email first.'; return; } try { await sendPasswordResetEmail(auth, em); } catch (e) { } $('#loginErr').textContent = 'If that email has a login, a reset link is on its way.'; },
-  async myReset() { try { await sendPasswordResetEmail(auth, S.me.email); toast('Reset link sent to ' + S.me.email); } catch (e) { toast('Could not send the email'); } },
+  async forgot() { const em = document.querySelector('#loginForm [name=email]').value.trim(); if (!em) { $('#loginErr').textContent = 'Type your email first.'; return; } await forgotMail(em); $('#loginErr').textContent = 'If that email has a login, a reset link is on its way.'; },
+  async myReset() { try { await pwMail(S.me.email, 'reset'); toast('Reset link sent to ' + S.me.email); } catch (e) { toast('Could not send the email'); } },
   closeModal, docLang,
   // saving the priced itinerary of a quotation counts as sending it: it starts the 24-hour follow-up clock
   pdfDoc() { pdfDoc(); },
@@ -698,7 +699,7 @@ Object.assign(A, {
     if (await save('users', { ...u, role, ...acc }, { silent: true })) { closeModal(); toast('Access updated'); } },
   agLoginNew(id) { const a = S.agents.find(x => x.id === id); if (!a) return;
     openModal('Create portal login · ' + (a.name || ''), `<form id="newLogin" style="display:grid;gap:12px"><input type="hidden" data-f="agentId" value="${esc(a.id)}"><label>Full name<input data-f="name" required value="${esc(a.contact || a.name || '')}"></label><label>Login email<input data-f="email" type="email" required value="${esc(a.email || a.resEmail || '')}"></label><p class="note" style="margin:0">They get an email to set their own password. They can add their own staff from their portal (My account → My team).</p><div><button class="btn p" type="submit">Create login</button></div></form>`); },
-  async resetPw(id) { const u = S.users.find(x => x.id === id); if (!u) return; try { await sendPasswordResetEmail(auth, u.email); toast('Password email sent to ' + u.email); } catch (e) { toast('Could not send: ' + (e.code || '')); } },
+  async resetPw(id) { const u = S.users.find(x => x.id === id); if (!u) return; try { await pwMail(u.email, 'reset'); toast('Password email sent to ' + u.email); } catch (e) { toast('Could not send: ' + (e.code || '')); } },
   async toggleUser(id, btn) { const u = S.users.find(x => x.id === id); if (!u) return; if (u.active !== false && !confirmBtn(btn, 'Click again to suspend')) return; await save('users', { ...u, active: u.active === false }, { silent: true }); toast(u.active === false ? 'Reactivated' : 'Suspended'); },
   addCo() { collectSettings(); S.settings.companies.push({ id: 'co' + Date.now().toString(36), name: '', currency: 'AED' }); render(); },
   rmCo(i, btn) { if (!confirmBtn(btn, 'Click again to remove')) return; collectSettings(); S.settings.companies.splice(+i, 1); render(); },
@@ -736,7 +737,7 @@ document.addEventListener('submit', async e => {
       const uid = await createLogin(data.email, pw);
       const access = isAgent ? {} : readAccess(f, data.role);
       await setDoc(doc(db, 'users', uid), { email: data.email.toLowerCase(), name: data.name, role: isAgent ? 'agent' : data.role, agentId: isAgent ? data.agentId : '', ...(isAgent ? { agentAdmin: true } : {}), active: true, ...access, createdAt: new Date().toISOString(), createdBy: S.user.uid });
-      await sendPasswordResetEmail(auth, data.email);
+      await pwMail(data.email, isAgent ? 'welcome' : 'reset', { name: data.name });
       toast('Login created. A set-password email went to ' + data.email); f.reset(); if (f.closest('#modal')) closeModal();
     } catch (x) { toast(x.code === 'auth/email-already-in-use' ? 'That email already has a login' : 'Could not create: ' + (x.code || x.message)); }
     btn.disabled = false; btn.textContent = 'Create login'; return;
