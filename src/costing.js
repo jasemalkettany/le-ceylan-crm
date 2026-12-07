@@ -34,7 +34,7 @@ const VEH = () => { const k = kit().vehicles || []; const base = k.length ? k.ma
   return base; };
 
 /* areas next to each other share one hotel block */
-const CLUSTERS = [['Sigiriya', 'Dambulla', 'Habarana', 'Kandalama', 'Minneriya', 'Giritale'], ['Polonnaruwa'], ['Kandy', 'Knuckles', 'Matale'], ['Nuwara Eliya', 'Hatton', 'Dickoya / Hatton', 'Hatton / Dickoya'], ['Ella', 'Ella / Demodara', 'Bandarawela'], ['Yala', 'Tissamaharama', 'Kataragama'], ['Udawalawe'], ['Galle', 'Galle Fort', 'Unawatuna', 'Koggala', 'Galle (Koggala)', 'Galle (Habaraduwa)', 'Habaraduwa', 'Hikkaduwa', 'Ahangama'], ['Mirissa', 'Weligama', 'Tangalle', 'Dickwella'], ['Bentota', 'Balapitiya', 'Kalutara', 'Ahungalla', 'Induruwa', 'Beruwala'], ['Colombo', 'Colombo Airport / Kotugoda'], ['Negombo', 'Airport'], ['Trincomalee', 'Nilaveli'], ['Pasikudah', 'Kalkudah'], ['Kithulgala'], ['Anuradhapura'], ['Jaffna'], ['Wilpattu']];
+const CLUSTERS = [['Sigiriya', 'Dambulla', 'Habarana', 'Kandalama', 'Minneriya', 'Giritale'], ['Polonnaruwa'], ['Kandy', 'Knuckles', 'Matale'], ['Nuwara Eliya', 'Hatton', 'Dickoya / Hatton', 'Hatton / Dickoya'], ['Ella', 'Ella / Demodara', 'Bandarawela'], ['Yala', 'Tissamaharama', 'Kataragama'], ['Udawalawe'], ['Galle', 'Galle Fort', 'Unawatuna', 'Koggala', 'Galle (Koggala)', 'Galle (Habaraduwa)', 'Habaraduwa', 'Hikkaduwa', 'Ahangama'], ['Mirissa', 'Weligama'], ['Tangalle', 'Tangalla', 'Dickwella', 'Rekawa'], ['Bentota', 'Balapitiya', 'Kalutara', 'Ahungalla', 'Induruwa', 'Beruwala'], ['Colombo', 'Colombo Airport / Kotugoda'], ['Negombo', 'Airport'], ['Trincomalee', 'Nilaveli'], ['Pasikudah', 'Kalkudah'], ['Kithulgala'], ['Anuradhapura'], ['Jaffna'], ['Wilpattu']];
 const clusterOf = p => { const c = CLUSTERS.find(c => c.some(x => x.toLowerCase() === String(p || '').toLowerCase())); return c ? c : [p]; };
 const sameArea = (a, b) => clusterOf(a).includes(b) || clusterOf(b).includes(a);
 
@@ -174,7 +174,7 @@ function routing(q) {
 
 /* ---------- step 3: hotels ---------- */
 const OCC = [['SGL', 'Single'], ['DBL', 'Double'], ['TPL', 'Triple'], ['QUAD', 'Quad'], ['EXB', 'Extra bed'], ['CWB', 'Child with bed'], ['CNB', 'Child no bed'], ['GUIDE', 'Guide / chauffeur room']];
-function hotelsOf(area, dest) { const cl = clusterOf(area).map(x => x.toLowerCase()); return (S.suppliers || []).filter(s => s.type === 'Hotel' && (!dest || s.destination === dest || (dest === 'Bali' && s.destination === 'Indonesia')) && cl.some(c => String(s.city || '').toLowerCase().includes(c) || c.includes(String(s.city || '').toLowerCase()) && s.city)).sort((a, b) => a.name.localeCompare(b.name)); }
+function hotelsOf(area, dest) { const cl = clusterOf(area).map(x => x.toLowerCase()); return (S.suppliers || []).filter(s => s.type === 'Hotel' && (!dest || s.destination === dest || (dest === 'Bali' && s.destination === 'Indonesia')) && cl.some(c => String(s.city || '').toLowerCase().includes(c) || c.includes(String(s.city || '').toLowerCase()) && s.city)).sort((a, b) => { const ex = x => String(x.city || '').toLowerCase() === String(area || '').toLowerCase() ? 0 : 1; return ex(a) - ex(b) || a.name.localeCompare(b.name); }); }
 /* a room name without its occupancy: "Superior (double)", "Superior (DBL)" and "Superior (SGL)" are all "Superior" */
 const OCC_RX = /\s*\((SGL|SINGLE|DBL|DOUBLE|TWN|TWIN|TPL|TRIPLE)\)\s*$/i;
 const roomBase = v => String(v || '').replace(/ \((Q4 campaign|Low|High|Peak|Season \d)[^)]*\)$/i, '').replace(OCC_RX, '').trim();
