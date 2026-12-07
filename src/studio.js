@@ -333,6 +333,7 @@ V.sldist = { title: 'Sri Lanka distances', render() {
   ${table(['To', 'Distance', 'Road', 'Drive time', 'Stop on the way'], rows, 'No distances from here yet.')}</div>
   <div class="card"><h2>Chart</h2><div class="scroll"><table class="tbl dchart"><tr><th></th>${main.map(p => `<th>${esc(p)}</th>`).join('')}</tr>${main.map(a => `<tr><th>${esc(a)}</th>${main.map(b => `<td class="num">${a === b ? '–' : km(a, b) || ''}</td>`).join('')}</tr>`).join('')}</table></div></div>`; } };
 V.slkit = { title: 'Package builder', render() {
+  if (!isAdmin()) return `<div class="pagehead"><div><h1>No access</h1><p class="lead">The package builder sets the automatic profit. Only the management can open it.</p></div></div>`;
   const kc = UI.kitCountry || 'Sri Lanka'; if (!UI.kit || UI.kitFor !== kc) { loadKit(kc).then(() => redraw()); return '<div class="empty">Loading…</div>'; }
   const t = UI.kit, k = parseKit(t);
   const f = (id, l, v, ty = 'number') => `<label>${l}<input id="${id}" type="${ty}" step="any" value="${esc(v ?? '')}"></label>`;
