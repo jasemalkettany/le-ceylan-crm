@@ -477,8 +477,8 @@ export const STUDIO_A = {
       const aid = ag?.id || await save('agents', { name: r.agency, tradeName: r.tradeName || '', contact: r.name, email: r.email, accountsEmail: r.accountsEmail || '', phone: r.phone, phone2: r.phone2 || '', country: r.country, city: r.city || '', address: r.address || '', currency: r.currency || 'USD', type: 'Travel Agent', tier, license: r.license || '', trn: r.trn || '', website: r.website || '', creditDays: num(r.creditDays) || 0, notes: r.notes || '', company: r.company || S.settings?.companies?.[0]?.id || '' }, { silent: true });
       const pw = Array.from(crypto.getRandomValues(new Uint8Array(18)), b => 'abcdefghjkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789!#%'[b % 57]).join('');
       let uid = null; try { uid = await createLogin(r.email, pw); } catch (x) { if (x.code !== 'auth/email-already-in-use') throw x; }
-      if (uid) await setDoc(doc(db, 'users', uid), { email: r.email, name: r.name, role: 'agent', agentId: aid, tier, active: true, createdAt: new Date().toISOString(), createdBy: S.user.uid });
-      await pwMail(r.email, 'welcome', { name: r.name || '', agency: r.agency || '' });
+      if (uid) await setDoc(doc(db, 'users', uid), { email: r.email, name: r.name, role: 'agent', agentId: aid, tier, active: true, firstLogin: true, createdAt: new Date().toISOString(), createdBy: S.user.uid });
+      if (uid && globalThis.__sendWelcome) await globalThis.__sendWelcome({ email: r.email, name: r.name || '', pw, isAgent: true, agentId: aid }); else await pwMail(r.email, 'welcome', { name: r.name || '', agency: r.agency || '' });
       if (globalThis.__saveAgentProfit) await globalThis.__saveAgentProfit(aid, UI.regMk || {}); UI.regMk = null;
       await updateDoc(doc(db, 'registrations', id), { status: 'Approved', agentId: aid, approvedBy: S.user.uid, approvedAt: new Date().toISOString() });
       toast(uid ? 'Approved. Login created and the welcome email sent.' : 'Approved. This email already had a login; a reset email was sent.');

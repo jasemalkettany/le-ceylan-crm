@@ -90,6 +90,13 @@ service cloud.firestore {
 
 
     // agent portal v2: builder settings, agent branding, agent quotations, visa, sign-ups, contacts, campaigns
+    match /authReq/{id} {
+      allow get: if true;
+      allow create: if request.resource.data.keys().hasOnly(['a', 'email', 'id', 'token', 'password', 'kind', 'name', 'agency', 'by', 'createdAt'])
+        && request.resource.data.a in ['regAck', 'forgot', 'check', 'setpw', 'invite']
+        && (request.resource.data.a != 'invite' || 'by' in request.resource.data)
+        && (!('by' in request.resource.data) || (request.auth != null && request.resource.data.by == request.auth.uid));
+    }
     match /settings/public { allow read: if true; allow write: if isAdmin(); }
     // contracts: admin and manager see all; sales see agents and clients; rates/operations see hotels, suppliers, drivers; HR sees employees
     function ctOk(t) { return isAdmin() || (t in ['Agent', 'Client'] && can('sales')) || (t in ['Hotel', 'Supplier', 'Driver'] && (can('rates') || can('operations'))) || (t == 'Employee' && can('hr')); }

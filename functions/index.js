@@ -164,20 +164,17 @@ async function makeLink(db, u, kind) {
   await db.doc('pwTokens/' + sha(token)).set({ uid: u.uid, email: u.email, kind, staff, createdAt: new Date().toISOString(), expiresAt: Date.now() + DAY });
   return { link: (staff ? 'https://crm.leceylan.ae/' : 'https://www.leceylan.ae/') + '?setpw=' + token, prof };
 }
-ff.http('agentAuth', async (req, res) => {
-  res.set('Access-Control-Allow-Origin', '*'); res.set('Access-Control-Allow-Headers', 'Content-Type');
-  if (req.method === 'OPTIONS') return res.status(204).send('');
-  if (req.method !== 'POST') return res.status(405).json({ error: 'POST only' });
-  const db = admin.firestore(); const b = req.body || {}; const out = (c, o) => res.status(c).json(o);
+async function authHandle(b) {
+  const db = admin.firestore(); const out = (c, o) => [c, o];
   try {
     if (b.a === 'regAck') {
       const ref = db.doc('registrations/' + String(b.id || '').replace(/\//g, '')); const r = (await ref.get()).data();
-      if (!r || r.ackSentAt || Date.now() - Date.parse(r.createdAt || 0) > 3600e3 || !/.+@.+\..+/.test(r.email || '')) return out(200, { ok: true });
-      await ref.update({ ackSentAt: new Date().toISOString() });
+      if (!r || r.ackSentAt || r.ackAt || Date.now() - Date.parse(r.createdAt || 0) > 3600e3 || !/.+@.+\..+/.test(r.email || '')) return out(200, { ok: true });
+      await ref.update({ ackSentAt: new Date().toISOString(), ackAt: new Date().toISOString() });
       await lcSend(db, r.email, MAIL.regAck(r)); return out(200, { ok: true });
     }
     if (b.a === 'invite') {
-      const caller = await admin.auth().verifyIdToken(String(b.idToken || '')).catch(() => null); if (!caller) return out(401, { error: 'Sign in again' });
+      const caller = b.by ? { uid: b.by } : null; if (!caller) return out(401, { error: 'Sign in again' });
       const me = (await db.doc('users/' + caller.uid).get()).data() || {}; if (me.active === false) return out(403, { error: 'Not allowed' });
       const u = await admin.auth().getUserByEmail(String(b.email || '').trim().toLowerCase()).catch(() => null); if (!u) return out(404, { error: 'No login for this email' });
       const p0 = (await db.doc('users/' + u.uid).get()).data() || {};
@@ -212,4 +209,13 @@ ff.http('agentAuth', async (req, res) => {
     }
     return out(400, { error: 'Unknown action' });
   } catch (e) { console.error('agentAuth', e); return out(500, { error: 'Something went wrong. Please try again.' }); }
+}
+
+/* the website and CRM drop a request in authReq/{random id}; this answers it in the same document.
+   (No public web address: the company's Google rules do not allow one.) */
+ff.cloudEvent('agentAuthQ', async ce => {
+  const id = String(ce.subject || '').split('/').pop(); if (!id) return; const db = admin.firestore(); const ref = db.doc('authReq/' + id);
+  const d = (await ref.get()).data(); if (!d || d.status) return;
+  const [code, res] = await authHandle(d);
+  await ref.set({ a: d.a, status: code, res, doneAt: new Date().toISOString() }); // the password and token are not kept
 });

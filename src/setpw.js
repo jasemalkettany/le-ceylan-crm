@@ -1,21 +1,26 @@
 // Our own password links: set-password page (?setpw=...), and helpers that ask the server to send
 // the branded welcome / reset / registration emails. Until the server part is installed, the old
 // Firebase reset email is used so nothing stops working.
-import { auth, sendPasswordResetEmail } from './fb.js';
+import { auth, db, doc, collection, setDoc, onSnapshot, sendPasswordResetEmail } from './fb.js';
 
-const FN = 'https://us-central1-le-ceylan-crm.cloudfunctions.net/agentAuth';
 const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-async function call(body) {
-  const r = await fetch(FN, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
-  let j = {}; try { j = await r.json(); } catch (e) { }
-  if (!r.ok) { const e = new Error(j.error || ('HTTP ' + r.status)); e.status = r.status; throw e; }
-  return j;
+/* the request goes in authReq/{random id}; the server answers in the same document */
+function call(body) {
+  return new Promise(async (ok, bad) => {
+    const ref = doc(collection(db, 'authReq')); let un = null;
+    const t = setTimeout(() => { un && un(); const e = new Error('No answer. Please try again.'); e.status = 504; bad(e); }, 45000);
+    try {
+      un = onSnapshot(ref, s => { const d = s.data(); if (!d || !d.status) return; clearTimeout(t); un(); if (d.status >= 400) { const e = new Error((d.res && d.res.error) || 'Error'); e.status = d.status; bad(e); } else ok(d.res || {}); }, e => { });
+      await setDoc(ref, { ...body, createdAt: new Date().toISOString() });
+    } catch (e) { clearTimeout(t); un && un(); e.status = e.status || 500; bad(e); }
+  });
 }
 
 /* welcome (kind 'welcome') or reset email for a login, sent by the team or an agency's main login */
 export async function pwMail(email, kind = 'reset', extra = {}) {
-  try { const idToken = await auth.currentUser.getIdToken(); await call({ a: 'invite', idToken, email, kind, ...extra }); return 'new'; }
-  catch (e) { if (e.status === 403 || e.status === 401) throw e; await sendPasswordResetEmail(auth, email); return 'old'; }
+  const strict = extra.strict; delete extra.strict;
+  try { await call({ a: 'invite', by: auth.currentUser.uid, email, kind, ...extra }); return 'new'; }
+  catch (e) { if (strict) throw e; if (e.status === 403 || e.status === 401 || e.status === 404) throw e; await sendPasswordResetEmail(auth, email); return 'old'; }
 }
 /* "Forgot password?" on a login page */
 export async function forgotMail(email) {

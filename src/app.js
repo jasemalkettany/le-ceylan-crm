@@ -85,6 +85,8 @@ const firstLink = (base, email, pw) => base + '?first=' + btoa(unescape(encodeUR
 const llcCo = () => ((cfg().companies || []).find(c => /uae|emirates/i.test(c.country || '') && !/curative/i.test((c.group || '') + c.name)) || {}).id || '';
 export async function sendWelcome({ email, name, pw, isAgent, agentId, copyTo = S.me?.email || '' }) {
   const agency = isAgent ? (S.agents.find(a => a.id === agentId)?.name || '') : '';
+  // first choice: the server's own link (valid 24 hours, used once); the older one-time link if the server is not answering
+  try { await pwMail(email, isAgent ? 'welcome' : 'reset', { name, agency, strict: true }); return; } catch (e) { if (e.status && e.status < 500 && e.status !== 504) throw e; }
   const link = firstLink(isAgent ? AGENT_URL : CRM_URL, email, pw);
   const m = isAgent ? welcomeMail({ name, agency, link, login: email }) : resetMail({ name, link, login: email });
   await sysSend({ co: llcCo(), to: email, subject: m.subject, html: m.html, text: 'Welcome to Le Ceylan Destinations. Set your password here: ' + link });
