@@ -145,7 +145,7 @@ const MODS_AGENT = [
 ];
 export const SECTIONS_LIST = [['sales', 'Sales'], ['operations', 'Operations'], ['rates', 'Rates & supply'], ['finance', 'Finance'], ['admin', 'Admin']];
 const canSee = k => !isStaff() ? (k !== 'accounts' || agentCan('accounts')) && (k !== 'requests' || agentCan('book') || agentCan('quotes')) && (k !== 'bookings' || agentCan('book')) : k === 'dashboard' || (k === 'contracts' && ctAllowed().length > 0) || k === 'chat' || k === 'hr' || S.me.role === 'admin' || (S.me.access ? !!S.me.access[k] && S.me.access[k] !== 'none' : (S.me.sections || ROLE_PRESETS[S.me.role] || ['sales']).includes(k));
-const ADMIN_ONLY = ['registrations', 'agentActivity', 'slkit', 'approvals'];
+const ADMIN_ONLY = ['registrations', 'agentActivity', 'slkit', 'approvals', 'rateUpload'];
 /* once a booking is paid its tax invoice is issued: the team (no finance edit) cannot change it; the change goes to the management for approval */
 const TAX_FIELDS = ['invoiceNo', 'invoiceDate', 'invTerms', 'dueDate', 'invoiceItems', 'invoiceLines', 'invoiceNote', 'credits', 'currency', 'payLink'];
 async function taxGuard(rec, by) {
