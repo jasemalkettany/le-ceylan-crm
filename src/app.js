@@ -79,7 +79,7 @@ import { BV_A } from './bkview.js';
 import { AGENTBK_A } from './agentbk.js';
 import { QM_A } from './quotemail.js';
 import { brandedMail } from './mailtpl.js';
-import { welcomeMail, resetMail } from './agentmail.js';
+import { welcomeMail, resetMail, brandShell } from "./agentmail.js";
 /* first-login link: the new login's one-time password travels only inside the welcome email; the page makes them choose their own */
 const firstLink = (base, email, pw) => base + '?first=' + btoa(unescape(encodeURIComponent(JSON.stringify({ e: email.toLowerCase(), k: pw })))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 const llcCo = () => ((cfg().companies || []).find(c => /uae|emirates/i.test(c.country || '') && !/curative/i.test((c.group || '') + c.name)) || {}).id || '';
@@ -94,6 +94,8 @@ export async function sendWelcome({ email, name, pw, isAgent, agentId, copyTo = 
     await sysSend({ co: llcCo(), to: copyTo, subject: 'Copy: ' + m.subject + (agency ? ' – ' + agency : ''), html: c.html.replace(/(<body[^>]*>)/, '$1<div style="background:#FFF7E0;padding:10px 16px;font-family:Arial;font-size:13px;color:#7A5B00">Copy for Le Ceylan – sent to ' + esc(email) + '. The button in this copy only opens the portal.</div>'), text: 'Copy of the welcome email sent to ' + email }).catch(() => { }); }
 }
 globalThis.__sendWelcome = sendWelcome;
+globalThis.__sysMail = (p) => sysSend({ co: llcCo(), ...p });
+globalThis.__brandShell = brandShell;
 import { HRPT_A } from './hotelreport.js';
 import { SIG_A, sigEditor, sigText as sigText0, sigsToSave, mySig as mySig0, signsAsTeam, teamSig } from './sig.js';
 const mySig = co => signsAsTeam() ? null : mySig0(co);
