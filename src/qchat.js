@@ -1,3 +1,4 @@
+import { regAckMail } from './agentmail.js';
 // Changes and messages on a quotation, between the agent and our team.
 // Each message is a small record in "requests" (kind qMsg), which both sides are already allowed to write.
 // The agent asks for changes or confirms; our team sees it everywhere (bar at the top, the quotation turns orange, the dashboard counts it) and answers.
@@ -56,7 +57,7 @@ const rgSent = new Set();
 const __llc = () => ((cfg().companies || []).find(c => /uae|emirates/i.test(c.country || '') && !/curative/i.test((c.group || '') + c.name)) || {}).id || '';
 function signupWatch() { for (const g of (S.registrations || []).filter(g => (g.status || 'New request') === 'New request' && !g.notifiedAt)) { if (rgSent.has(g.id)) continue; rgSent.add(g.id); const to = (cfg().portal || {}).email || 'reservation@leceylan.me';
     updateDoc(doc(db, 'registrations', g.id), { notifiedAt: new Date().toISOString() }).then(() => { const text = `New agent sign-up from the website:\n\nAgency: ${g.agency || ''}\nName: ${g.name || ''}\nEmail: ${g.email || ''}\nPhone: ${g.phone || ''}\nCountry: ${g.country || ''}\nCurrency: ${g.currency || ''}\nLicence / IATA: ${g.license || ''}\n\nReview it in the CRM: https://crm.leceylan.ae/#/registrations`;
-      toast('🆕 New agent sign-up: ' + (g.agency || '')); return sysSend({ co: __llc(), to, subject: `New agent sign-up – ${g.agency || ''}`, text, html: text.replace(/\n/g, '<br>') }); }).catch(e => console.warn('signup notify', e)); } }
+      toast('🆕 New agent sign-up: ' + (g.agency || '')); const ack = regAckMail({ name: g.name, agency: g.agency }); if (g.email && !g.ackAt) sysSend({ co: __llc(), to: g.email, subject: ack.subject, html: ack.html, text: 'Thank you for registering with Le Ceylan Destinations. Our team is reviewing your details and will get back to you within 48 hours.' }).then(() => updateDoc(doc(db, 'registrations', g.id), { ackAt: new Date().toISOString() })).catch(() => { }); return sysSend({ co: __llc(), to, subject: `New agent sign-up – ${g.agency || ''}`, text, html: text.replace(/\n/g, '<br>') }); }).catch(e => console.warn('signup notify', e)); } }
 export function visaWatch() { signupWatch(); const nw = (S.visaRequests || []).filter(v => (v.status || 'New request') === 'New request'); let bar = document.getElementById('vzBar');
   bar?.remove();
   for (const v of nw) { if (v.notifiedAt || vzSent.has(v.id)) continue; vzSent.add(v.id);

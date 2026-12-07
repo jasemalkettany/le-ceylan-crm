@@ -79,6 +79,19 @@ import { BV_A } from './bkview.js';
 import { AGENTBK_A } from './agentbk.js';
 import { QM_A } from './quotemail.js';
 import { brandedMail } from './mailtpl.js';
+import { welcomeMail, resetMail } from './agentmail.js';
+/* first-login link: the new login's one-time password travels only inside the welcome email; the page makes them choose their own */
+const firstLink = (base, email, pw) => base + '?first=' + btoa(unescape(encodeURIComponent(JSON.stringify({ e: email.toLowerCase(), k: pw })))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+const llcCo = () => ((cfg().companies || []).find(c => /uae|emirates/i.test(c.country || '') && !/curative/i.test((c.group || '') + c.name)) || {}).id || '';
+export async function sendWelcome({ email, name, pw, isAgent, agentId, copyTo = S.me?.email || '' }) {
+  const agency = isAgent ? (S.agents.find(a => a.id === agentId)?.name || '') : '';
+  const link = firstLink(isAgent ? AGENT_URL : CRM_URL, email, pw);
+  const m = isAgent ? welcomeMail({ name, agency, link, login: email }) : resetMail({ name, link, login: email });
+  await sysSend({ co: llcCo(), to: email, subject: m.subject, html: m.html, text: 'Welcome to Le Ceylan Destinations. Set your password here: ' + link });
+  if (copyTo) { const c = isAgent ? welcomeMail({ name, agency, link: AGENT_URL, login: email }) : resetMail({ name, link: CRM_URL, login: email });
+    await sysSend({ co: llcCo(), to: copyTo, subject: 'Copy: ' + m.subject + (agency ? ' – ' + agency : ''), html: c.html.replace(/(<body[^>]*>)/, '$1<div style="background:#FFF7E0;padding:10px 16px;font-family:Arial;font-size:13px;color:#7A5B00">Copy for Le Ceylan – sent to ' + esc(email) + '. The button in this copy only opens the portal.</div>'), text: 'Copy of the welcome email sent to ' + email }).catch(() => { }); }
+}
+globalThis.__sendWelcome = sendWelcome;
 import { HRPT_A } from './hotelreport.js';
 import { SIG_A, sigEditor, sigText as sigText0, sigsToSave, mySig as mySig0, signsAsTeam, teamSig } from './sig.js';
 const mySig = co => signsAsTeam() ? null : mySig0(co);
@@ -154,7 +167,8 @@ function loginView(msg = '') {
   <div class="dests">${DEST.slice(0, 8).map(d => `<span>${esc(d)}</span>`).join('')}</div></div></div>`;
 }
 initPickers();
-if (setPwToken()) setPwPage(root); else finishEmailLink().catch(() => {}).finally(() => onAuthStateChanged(auth, async user => {
+const FIRST = new URLSearchParams(location.search).get('first');
+if (FIRST) firstLoginPage(root, FIRST); else if (setPwToken()) setPwPage(root); else finishEmailLink().catch(() => {}).finally(() => onAuthStateChanged(auth, async user => {
   stopAll(); stopChat(); S.user = user; S.me = null; UI.edit = null;
   if (user) startIdle(async () => { try { await wlSignOut('timeout'); } catch (e) { } signOut(auth); location.hash = ''; }); else stopIdle();
   if (!user) { if (/^#\/(register|unsub)/.test(location.hash)) root.innerHTML = publicView(location.hash); else publicOrLogin(); return; }
@@ -743,9 +757,9 @@ document.addEventListener('submit', async e => {
       const pw = Array.from(crypto.getRandomValues(new Uint8Array(18)), b => 'abcdefghjkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789!#%'[b % 57]).join('');
       const uid = await createLogin(data.email, pw);
       const access = isAgent ? {} : readAccess(f, data.role);
-      await setDoc(doc(db, 'users', uid), { email: data.email.toLowerCase(), name: data.name, role: isAgent ? 'agent' : data.role, agentId: isAgent ? data.agentId : '', ...(isAgent ? { agentAdmin: true } : {}), active: true, ...access, createdAt: new Date().toISOString(), createdBy: S.user.uid });
-      await pwMail(data.email, isAgent ? 'welcome' : 'reset', { name: data.name });
-      toast('Login created. A set-password email went to ' + data.email); f.reset(); if (f.closest('#modal')) closeModal();
+      await setDoc(doc(db, 'users', uid), { email: data.email.toLowerCase(), name: data.name, role: isAgent ? 'agent' : data.role, agentId: isAgent ? data.agentId : '', ...(isAgent ? { agentAdmin: true } : {}), active: true, ...access, firstLogin: true, createdAt: new Date().toISOString(), createdBy: S.user.uid });
+      await sendWelcome({ email: data.email, name: data.name, pw, isAgent, agentId: data.agentId });
+      toast('Login created. The welcome email went to ' + data.email + ' from reservation@leceylan.me'); f.reset(); if (f.closest('#modal')) closeModal();
     } catch (x) { toast(x.code === 'auth/email-already-in-use' ? 'That email already has a login' : 'Could not create: ' + (x.code || x.message)); }
     btn.disabled = false; btn.textContent = 'Create login'; return;
   }
@@ -765,3 +779,23 @@ document.addEventListener('submit', async e => {
     if (id) { toast('Request sent. We will reply here soon.'); location.hash = '#/requests'; } else btn.disabled = false;
   }
 });
+
+/* the welcome email's link: sign in with the one-time password, then choose your own */
+async function firstLoginPage(root, tok) {
+  let e = '', k = ''; try { const j = JSON.parse(decodeURIComponent(escape(atob(tok.replace(/-/g, '+').replace(/_/g, '/'))))); e = j.e; k = j.k; } catch (x) { }
+  const box = inner => { root.innerHTML = `<div class="login"><div class="login-l"><div class="brand"><img src="logo.png" alt="Le Ceylan Destinations" class="lclogo"></div><div style="display:grid;gap:12px">${inner}</div></div><div class="login-r"><h2>Your Le Ceylan<br><span>account.</span></h2><p>Choose a password you do not use anywhere else.</p><p dir="rtl" style="text-align:right">اختاروا كلمة مرور لا تستخدمونها في أي مكان آخر.</p></div></div>`; };
+  const done = () => { history.replaceState(null, '', location.pathname); location.reload(); };
+  box('<p class="lead">Checking your link…</p>');
+  try { await signOut(auth).catch(() => { }); await signInWithEmailAndPassword(auth, e, k); }
+  catch (x) { box(`<h1>This link was already used</h1><p class="lead">Your password is already set. Sign in with your email and password.</p><p class="lead" dir="rtl" style="text-align:right">تم استخدام هذا الرابط من قبل. يرجى تسجيل الدخول بالبريد الإلكتروني وكلمة المرور.</p><button class="btn p big" id="flGo">Go to sign in</button>`); document.getElementById('flGo').onclick = () => { history.replaceState(null, '', location.pathname + '#s-login'); location.reload(); }; return; }
+  box(`<h1>Set your password</h1><p class="lead">For <b>${esc(e)}</b></p>
+    <form id="flForm" style="display:grid;gap:12px"><input type="email" autocomplete="username" value="${esc(e)}" hidden>
+    <label>New password<input id="fl1" type="password" autocomplete="new-password" minlength="8" required></label>
+    <label>Type it again<input id="fl2" type="password" autocomplete="new-password" minlength="8" required></label>
+    <p class="note" style="margin:0">At least 8 characters. Mix letters and numbers. · ٨ أحرف على الأقل</p>
+    <div class="err" id="flErr"></div><button class="btn p big" type="submit">Save password →</button></form>`);
+  document.getElementById('flForm').onsubmit = async ev => { ev.preventDefault(); const a = document.getElementById('fl1').value, b = document.getElementById('fl2').value, err = document.getElementById('flErr');
+    if (a.length < 8) { err.textContent = 'Use at least 8 characters.'; return; } if (a !== b) { err.textContent = 'The two passwords are not the same.'; return; }
+    try { const { updatePassword, updateDoc } = await import('./fb.js'); await updatePassword(auth.currentUser, a); await updateDoc(doc(db, 'users', auth.currentUser.uid), { pwChangedAt: new Date().toISOString(), emailVerifiedAt: new Date().toISOString() }).catch(() => { }); try { savePassword(e, a); } catch (x) { } done(); }
+    catch (x) { err.textContent = 'Could not save: ' + (x.code || x.message); } };
+}
