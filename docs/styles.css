@@ -904,3 +904,10 @@ select{padding-right:30px!important;text-overflow:ellipsis}
 .attn-row.wip{box-shadow:inset 3px 0 0 #2F6FD6;background:#F5F9FF}.attn-r{display:flex;flex-direction:column;align-items:flex-end;gap:2px}.attn-st{font-size:10.5px;font-weight:700;color:#1D4E9E;background:#E3EEFC;border-radius:6px;padding:1px 6px;white-space:nowrap}
 .attn.wipbox{border-left:5px solid #2F6FD6;background:#F3F8FF}.attn.wipbox h2{color:#1D4E9E}.attn.wipbox .attn-row{background:#fff}
 .vzapp{display:flex;gap:6px;margin-top:6px}.vzapp input{width:130px;padding:5px 7px;font-size:12px}
+.av{width:32px;height:32px;flex:0 0 32px;border-radius:50%;background:var(--indigo2);color:var(--indigo);display:inline-grid;place-items:center;font-style:normal;font-weight:600;font-size:12px;overflow:hidden}
+.av.big{width:72px;height:72px;flex-basis:72px;font-size:24px}
+.av.hasimg img,.hdr .me i.hasimg img{width:100%;height:100%;object-fit:cover;display:block}
+.hdr .me i.hasimg{overflow:hidden;padding:0}
+.meface{cursor:pointer;display:inline-flex}
+.facerow{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.facerow .facebtn{padding:3px 8px;font-size:11px}
+.facehead{display:flex;align-items:center;gap:16px}.facehead .facebtn{margin-top:6px}

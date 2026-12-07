@@ -163,6 +163,9 @@ export async function uploadPhotos(files) {
   return ids;
 }
 // a photo is either an uploaded id or a web address (from Excel)
+export const faceOf = u => u?.photo || (u?.id && (S.employees || []).find(e => e.userId === u.id)?.photo) || '';
+export const faceTag = (u, cls = 'av') => { const ph = faceOf(u), ini = String(u?.name || u?.email || '?').split(/\s+/).map(w => w[0]).slice(0, 2).join('').toUpperCase(); return ph ? `<i class="${cls} hasimg">${photoTag(ph)}</i>` : `<i class="${cls}">${esc(ini)}</i>`; };
+export const facePick = (uid, empId, label = 'Photo') => `<label class="btn s facebtn" title="Upload a photo">${label}<input type="file" accept="image/*" class="facePick" data-uid="${esc(uid || '')}" data-emp="${esc(empId || '')}" hidden></label>`;
 export const photoTag = (p, style = '') => !p ? '' : /^https:\/\//.test(p) ? `<img src="${esc(p)}" alt="" style="${style}" loading="lazy">` : `<img data-photo="${esc(p)}" alt="" style="${style}">`;
 export async function hydratePhotos(root = document) {
   for (const img of root.querySelectorAll('img[data-photo]')) {
