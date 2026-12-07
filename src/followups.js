@@ -11,7 +11,7 @@ export function dueFollowups(uid, now = Date.now()) {
 }
 const age = q => { const h = Math.floor((Date.now() - Date.parse(sentAt(q))) / H); return h < 48 ? h + ' hours' : Math.floor(h / 24) + ' days'; };
 function card() {
-  const mine = dueFollowups(S.user?.uid); const boss = ['admin', 'manager'].includes(S.me?.role);
+  const mine = dueFollowups(S.user?.uid); const boss = !!S.me && S.me.role !== 'agent';
   const team = boss ? dueFollowups(null).filter(q => q.createdBy !== S.user?.uid && Date.now() - Date.parse(sentAt(q)) > 72 * H) : [];
   if (!mine.length && !team.length) return '';
   const row = (q, who) => { const t = totals(q); return `<tr><td><a href="#/quote/${esc(q.id)}"><b>${esc(q.no || '')}</b></a></td><td>${esc(agentName(q.agent) || q.clientName || 'Direct client')}</td><td>${esc((q.destinations || []).join(', '))}</td><td class="num">${esc(fmt(t.sell, q.currency || 'AED'))}</td><td style="color:${Date.now() - Date.parse(sentAt(q)) > 72 * H ? '#B42318' : '#B54708'};font-weight:600">${age(q)}</td>${who ? `<td>${esc((S.users || []).find(u => u.id === q.createdBy)?.name || '')}</td>` : `<td style="white-space:nowrap"><button class="btn s p" data-act="fuDone" data-id="${esc(q.id)}">Followed up</button> <button class="btn s" data-act="fuSnooze" data-id="${esc(q.id)}">Tomorrow</button> <button class="btn s" data-act="fuLost" data-id="${esc(q.id)}">Lost</button></td>`}</tr>`; };

@@ -41,6 +41,7 @@ const hmOf = iso => new Date(iso).toLocaleTimeString('en-GB', { timeZone: 'Asia/
 const hrOf = iso => new Date(iso).toLocaleTimeString('en-GB', { timeZone: 'Asia/Dubai', hour: '2-digit' });
 
 V.agentActivity = { title: 'Agent activity', render() {
+  if (!['admin', 'manager'].includes(S.me?.role)) return `<div class="pagehead"><div><h1>No access</h1></div></div>`;
   if (S.me?.role === 'agent') return '<div class="pagehead"><div><h1>No access</h1></div></div>';
   const d = UI.aaDate || today();
   if (!UI.aaBusy && (!UI.aaAt || Date.now() - UI.aaAt > 60000)) { UI.aaBusy = true; UI.aaAt = Date.now();

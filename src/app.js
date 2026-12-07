@@ -145,7 +145,8 @@ const MODS_AGENT = [
 ];
 export const SECTIONS_LIST = [['sales', 'Sales'], ['operations', 'Operations'], ['rates', 'Rates & supply'], ['finance', 'Finance'], ['admin', 'Admin']];
 const canSee = k => !isStaff() ? (k !== 'accounts' || agentCan('accounts')) && (k !== 'requests' || agentCan('book') || agentCan('quotes')) && (k !== 'bookings' || agentCan('book')) : k === 'dashboard' || (k === 'contracts' && ctAllowed().length > 0) || k === 'chat' || k === 'hr' || S.me.role === 'admin' || (S.me.access ? !!S.me.access[k] && S.me.access[k] !== 'none' : (S.me.sections || ROLE_PRESETS[S.me.role] || ['sales']).includes(k));
-const mods = () => (isStaff() ? MODS_STAFF : MODS_AGENT).filter(m => canSee(m.k)).map(m => m.k === 'hr' && !UI.canHR ? { ...m, label: 'My workspace' } : m);
+const ADMIN_ONLY = ['registrations', 'agentActivity'];
+const mods = () => (isStaff() ? MODS_STAFF : MODS_AGENT).filter(m => canSee(m.k)).map(m => m.k === 'hr' && !UI.canHR ? { ...m, label: 'My workspace' } : m).map(m => isStaff() && !isAdmin() ? { ...m, items: m.items.filter(([h]) => !ADMIN_ONLY.includes(h)) } : m);
 const ROUTE_MOD = (r) => { r = r || ''; if (!r) return (isStaff() ? MODS_STAFF : MODS_AGENT)[0]; const all = isStaff() ? MODS_STAFF : MODS_AGENT; return (all.find(m => m.k !== 'dashboard' && m.items.some(([h]) => h === r || h.split('/')[0] === r.split('/')[0])) || all[0]); };
 const EDIT_COL = { contract: 'contracts', employee: 'employees', hrco: 'hrRecs', hrdoc: 'hrRecs', dayplan: 'dayplans', quote: 'quotes', booking: 'bookings', agent: 'agents', supplier: 'suppliers', passenger: 'passengers', rate: 'rates', itinerary: 'itineraries', offer: 'offers', request: 'requests' };
 const EDIT_NAV = { passenger: 'passengers', contract: 'contracts', employee: 'employees', dayplan: 'dayplans', quote: 'quotes', booking: 'bookings', agent: 'agents', supplier: 'suppliers', itinerary: 'itineraries', offer: 'offers', request: 'requests' };

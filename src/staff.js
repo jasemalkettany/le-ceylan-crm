@@ -23,7 +23,7 @@ function attentionBox() { const t = []; const ago = d => { const s = String(d ||
   for (const v of (S.visaRequests || []).filter(inCo).filter(v => open(v.status))) t.push({ c: 'vz', i: '🛂', l: `Visa · ${v.country || ''}`, d: `${v.name || ''} · ${v.agentName || agentName(v.agentId) || ''}`, at: v.createdAt, st: v.status || 'New request', go: 'visareq' });
   for (const r of (S.requests || []).filter(inCo).filter(r => !['qMsg', 'staffQuote'].includes(r.kind) && open(r.status) && r.status !== 'Cancelled')) t.push({ c: 'rq', i: '📨', l: r.kind === 'cancel' ? 'Cancellation request' : 'Agent request', d: `${r.title || ''} · ${agentName(r.agentId) || r.byName || ''}`, at: r.createdAt, st: r.status || 'New request', go: r.kind === 'cancel' ? 'bookings' : 'request/' + r.id });
   for (const m of (S.requests || []).filter(r => r.kind === 'qMsg' && r.from === 'agent' && r.status === 'New request')) t.push({ c: m.action === 'confirm' ? 'ok' : 'am', i: m.action === 'confirm' ? '✅' : '✎', l: m.action === 'confirm' ? 'Agent confirmed' : m.action === 'amend' ? 'Changes requested' : 'Agent message', d: `${m.no || ''} · ${m.byName || agentName(m.agentId) || ''} · ${String(m.text || '').slice(0, 60)}`, at: m.createdAt, st: 'New request', go: 'quote/' + m.quoteId });
-  for (const g of (S.registrations || []).filter(inCo).filter(g => open(g.status))) t.push({ c: 'rq', i: '🆕', l: 'Agent sign-up', d: `${g.agency || ''} · ${g.name || ''}`, at: g.createdAt, st: g.status || 'New request', go: 'registrations' });
+  if (isAdmin()) for (const g of (S.registrations || []).filter(inCo).filter(g => open(g.status))) t.push({ c: 'rq', i: '🆕', l: 'Agent sign-up', d: `${g.agency || ''} · ${g.name || ''}`, at: g.createdAt, st: g.status || 'New request', go: 'registrations' });
   for (const b of (S.bookings || []).filter(b => b.status === 'Cancellation requested')) t.push({ c: 'am', i: '✖', l: 'Cancellation to confirm', d: `${b.no || ''} · ${b.lead || ''}`, at: b.cancel?.at, st: 'New request', go: 'booking/' + b.id });
   for (const m of (UI.inbox || []).filter(m => !m.read).slice(0, 8)) t.push({ c: 'em', i: '📧', l: 'Email received', d: `${m.fromName || m.from || ''} · ${m.subject || ''}`, at: m.date, st: 'New request', go: 'inbox' });
   const nw = t.filter(x => isNew(x.st)).sort((a, b) => String(b.at || '').localeCompare(String(a.at || ''))), wip = t.filter(x => !isNew(x.st)).sort((a, b) => String(b.at || '').localeCompare(String(a.at || '')));
@@ -32,7 +32,8 @@ function attentionBox() { const t = []; const ago = d => { const s = String(d ||
   ${nw.length ? `<div class="attn-list">${nw.slice(0, 20).map(row).join('')}</div>` : '<p class="note">Nothing new.</p>'}
   </div>${wip.length ? `<div class="card attn wipbox"><h2>In progress <span class="sub">${wip.length} · stays here until marked Completed (or Quoted, Confirmed, Declined, Rejected)</span></h2><div class="attn-list">${wip.slice(0, 20).map(row).join('')}</div></div>` : ''}`; }
 V.dashboard = { title: 'Dashboard', render() {
-  const qs = S.quotes.filter(inCo), bk = S.bookings.filter(inCo);
+  const mine = r => { const al = S.me?.companies; return !al?.length || !r.company || al.includes(r.company) || al.includes(r.opCompany); };
+  const qs = S.quotes.filter(mine), bk = S.bookings.filter(mine);
   const t = today();
   const live = bk.filter(b => b.status !== 'Cancelled' && !b.hideDash && (b.status === 'Cancellation requested' || (b.status !== 'Completed' && (b.departure || b.arrival || '9') >= t)));
   const awaiting = live.filter(b => (b.status || 'Under process') === 'Under process');
