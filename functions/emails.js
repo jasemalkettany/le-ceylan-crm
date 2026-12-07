@@ -9,14 +9,13 @@ function shell({ pre, en, ar, button, foot }) {
 <div style="display:none;max-height:0;overflow:hidden">${esc(pre)}</div>
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:${SAND};padding:28px 12px"><tr><td align="center">
 <table role="presentation" width="600" cellpadding="0" cellspacing="0" style="max-width:600px;width:100%;background:#ffffff;border-radius:14px;overflow:hidden;border:1px solid #E6DED0">
-<tr><td style="background:#ffffff;padding:24px 32px 18px" align="center"><img src="${LOGO}" alt="Le Ceylan Destinations" width="170" style="width:170px;max-width:60%;height:auto;display:block"></td></tr>
 <tr><td style="height:4px;background:${NAVY};line-height:4px;font-size:0">&nbsp;</td></tr>
 <tr><td style="height:4px;background:${GOLD};line-height:4px;font-size:0">&nbsp;</td></tr>
 <tr><td style="padding:30px 32px 8px;font-family:Arial,Helvetica,sans-serif;color:${INK};font-size:15px;line-height:1.65">${en}</td></tr>
 ${btn}
 <tr><td style="padding:0 32px"><div style="border-top:1px solid #ECE5D8"></div></td></tr>
 <tr><td dir="rtl" style="padding:24px 32px 10px;font-family:Tahoma,Arial,sans-serif;color:${INK};font-size:15px;line-height:1.85;text-align:right">${ar}</td></tr>
-<tr><td style="padding:18px 32px 26px;font-family:Arial,Helvetica,sans-serif;font-size:13px;color:${MUTE};line-height:1.6;background:#FAF8F4">${foot || ''}<b style="color:${INK}">Le Ceylan Destinations</b> · السيلان للوجهات<br>Sri Lanka · Maldives · Bali · Thailand · Malaysia<br>WhatsApp: +971 58 575 5815 · <a href="https://www.leceylan.ae" style="color:${BLUE}">www.leceylan.ae</a></td></tr>
+<tr><td style="padding:18px 32px 26px;font-family:Arial,Helvetica,sans-serif;font-size:13px;color:${MUTE};line-height:1.6;background:#FAF8F4">${foot || ''}<img src="${LOGO}" alt="Le Ceylan Destinations" width="150" style="width:150px;max-width:50%;height:auto;display:block;margin:4px 0 12px"><b style="color:${INK}">Le Ceylan Destinations</b> · السيلان للوجهات<br>Sri Lanka · Maldives · Bali · Thailand · Malaysia<br>WhatsApp: +971 58 575 5815 · <a href="https://www.leceylan.ae" style="color:${BLUE}">www.leceylan.ae</a></td></tr>
 </table></td></tr></table></body></html>`;
 }
 
