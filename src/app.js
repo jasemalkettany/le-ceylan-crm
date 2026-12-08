@@ -226,6 +226,10 @@ function shell() { if (!isStaff()) setTimeout(() => loadProfile(true).then(p => 
   $('#coSel')?.addEventListener('change', e => { try { localStorage.setItem('lc_co', e.target.value); } catch (x) { } if (/^#\/(booking|quote|supplier|agent|passenger|employee|contract|offer|itinerary|rate)\//.test(location.hash)) { location.hash = '#/dashboard'; return; } render(); });
 }
 if ('serviceWorker' in navigator) navigator.serviceWorker.addEventListener('message', e => { const l = e.data && e.data.open; if (l) { const h = String(l).split('#')[1]; if (h) location.hash = '#' + h; } });
+// phone menu: a tap outside it closes it
+document.addEventListener('click', e => { if (document.body.classList.contains('mdrawer') && !e.target.closest('#sub') && !e.target.closest('[data-act="menu"]')) { document.body.classList.remove('mdrawer'); $('#sub')?.classList.remove('open'); } }, true);
+const CHAT_APP = new URLSearchParams(location.search).get('app') === 'chat';
+if (CHAT_APP) { document.documentElement.classList.add('chatapp'); if (!/^#\/(chat|tasks)/.test(location.hash)) history.replaceState(null, '', location.pathname + location.search + '#/chat'); }
 function drawNav(routeKey) {
   { const cur = (location.hash || '').replace(/^#\/?/, '').split(/[?/]/)[0]; const grp = { quote: 'quotes', booking: 'bookings', request: 'requests', hotel: 'hotels' }; document.querySelectorAll('#tabbar a[data-tab]').forEach(a => a.classList.toggle('on', a.dataset.tab === (grp[cur] || cur))); }
   if (document.body.classList.contains('mdrawer')) { document.body.classList.remove('mdrawer'); $('#sub')?.classList.remove('open'); }
@@ -340,6 +344,7 @@ function renderIn() {
     if (!cfg().companies.length && name !== 'settings') { setCrumbs('Welcome'); m.innerHTML = `<div class="pagehead"><div><h1>Welcome.</h1><p class="lead">Add your companies first, then everything else opens up.</p></div><a class="btn p" href="#/settings">Open Settings</a></div>`; return; }
     if (UI.edit) { setCrumbs(EDIT_TITLE[UI.edit.kind]); m.innerHTML = UI.edit.rec ? wrap(EDIT_TITLE[UI.edit.kind], EDIT[UI.edit.kind](UI.edit.rec)) : '<div class="empty">Opening…</div>'; bindPage(); hydratePhotos(m); applyPerms(m, permArea(navKey, name, id)); return; }
     if (HR_ONLY.includes(name) && !UI.canHR) { m.innerHTML = `<div class="pagehead"><div><h1>No access</h1><p class="lead">Only HR can open employee files.</p></div></div>`; return; }
+    document.body.classList.toggle('chatopen', name === 'chat' && !!id);
     if (name === 'chat') { setCrumbs('Team chat'); const keep = $('#chatForm textarea')?.value; m.innerHTML = chatView(id); if (keep) $('#chatForm textarea').value = keep; if (id) { const seed = id.startsWith('bk_') ? (() => { const b = S.bookings.find(x => x.id === id.slice(3)); return { name: 'Booking ' + (b?.no || ''), dm: false, members: [], kind: 'booking', ref: id.slice(3), refType: 'booking' }; })() : id.startsWith('qt_') ? (() => { const q = S.quotes.find(x => x.id === id.slice(3)); return { name: 'Quotation ' + (q?.no || ''), dm: false, members: [], kind: 'booking', ref: id.slice(3), refType: 'quote' }; })() : null; openThread(id, seed); drawMessages(); } bindPage(); return; }
     const v = V[name] || V.dashboard; setCrumbs(v.title); m.innerHTML = wrap(v.title, v.render(id));
   } else {

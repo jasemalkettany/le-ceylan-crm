@@ -976,3 +976,25 @@ select{padding-right:30px!important;text-overflow:ellipsis}
   .chat{grid-template-columns:1fr!important}.msgs{max-height:none;min-height:50vh}
   .chatin textarea{font-size:16px}
 }
+
+/* ---------- chat on a phone: like a messaging app ---------- */
+.chback{display:none}
+@media(max-width:760px){
+  body.chatopen .chlist,body.chatopen #main .pagehead{display:none}
+  body.chatopen .chat{display:block;min-height:0}
+  body.chatopen .chpane{position:fixed;left:0;right:0;top:0;padding-top:env(safe-area-inset-top);bottom:calc(60px + env(safe-area-inset-bottom));z-index:70;border:0;border-radius:0;max-height:none;min-height:0;background:#fff}
+  body.chatopen .chtitle{display:flex;align-items:center;gap:8px;padding:10px 12px}
+  body.chatopen .chback{display:inline-block;font-size:30px;line-height:1;text-decoration:none;color:var(--indigo);padding:0 10px 2px 2px}
+  body.chatopen .msgs{min-height:0;padding:10px}
+  body.chatopen .chatin{padding:8px 10px}
+  body.chatopen .chatin textarea{min-height:42px;max-height:120px}
+  body.chatopen .chtools .btn{min-height:34px}
+  body:not(.chatopen) .chlist{max-height:none;border:0;padding:0}
+  body:not(.chatopen) .chpane{display:none}
+  .chrow{padding:12px 10px;border-bottom:1px solid var(--line);border-radius:0}.chrow b{font-size:15px}
+  .msg{max-width:86%}
+}
+/* the chat-only app (Le Ceylan Chat icon): no other sections */
+html.chatapp .tabbar,html.chatapp .hdr #coSel,html.chatapp .hdr #q,html.chatapp .hdr .workbar,html.chatapp .hdr [data-act="menu"],html.chatapp .hdr [data-act="goBack"]{display:none!important}
+html.chatapp body{padding-bottom:env(safe-area-inset-bottom)}
+@media(max-width:760px){html.chatapp body.chatopen .chpane{bottom:env(safe-area-inset-bottom)}}

@@ -38,5 +38,26 @@
     }
    ]
   }
- }
+ },
+ "shortcuts": [
+  {
+   "name": "Team chat",
+   "short_name": "Chat",
+   "url": "./?app=chat#/chat",
+   "icons": [
+    {
+     "src": "app-crm-192.png",
+     "sizes": "192x192"
+    }
+   ]
+  },
+  {
+   "name": "Quotations",
+   "url": "./#/quotes"
+  },
+  {
+   "name": "Bookings",
+   "url": "./#/bookings"
+  }
+ ]
 }
