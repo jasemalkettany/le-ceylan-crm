@@ -911,3 +911,10 @@ select{padding-right:30px!important;text-overflow:ellipsis}
 .meface{cursor:pointer;display:inline-flex}
 .facerow{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.facerow .facebtn{padding:3px 8px;font-size:11px}
 .facehead{display:flex;align-items:center;gap:16px}.facehead .facebtn{margin-top:6px}
+
+/* chat: unread numbers, @mentions */
+.chn{font-style:normal;display:inline-block;min-width:18px;padding:0 6px;margin-left:6px;border-radius:9px;background:var(--orange);color:#fff;font-size:11px;font-weight:700;text-align:center;vertical-align:middle;line-height:18px}
+.chn.at{background:#C0392B}.chrow.unread b::after{display:none}
+.ment{color:var(--indigo);font-weight:600;background:#E8F0F8;border-radius:4px;padding:0 3px}.ment.me{background:#FFE7C2;color:#8A4B00}
+.mentbox{display:flex;flex-direction:column;gap:2px;background:#fff;border:1px solid var(--line);border-radius:10px;box-shadow:0 8px 24px rgba(0,0,0,.12);padding:6px;margin:0 0 6px;max-width:320px}
+.mentbox button{all:unset;cursor:pointer;padding:6px 10px;border-radius:6px;font-size:13.5px}.mentbox button:hover,.mentbox button.on{background:var(--lilac)}

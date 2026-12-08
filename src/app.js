@@ -68,7 +68,7 @@ import { withTeamCc } from './core.js';
 import { buildDoc, statement, showDoc, printDoc, pdfDoc, pdfSave, pdfShow, docLang, arEdit, arBack, arSave, receiptDoc, creditNoteDoc, salarySlip } from './docs.js';
 import { myEmployee, leaveDays, HR_A } from './hr.js';
 import { RUP_A } from './rateupload.js';
-import { startChat, stopChat, chatView, openThread, closeThread, send, newChannel, newDM, unreadCount, chatState, drawMessages, uploadFile, downloadFile, CHAT_A } from './chat.js';
+import { startChat, stopChat, chatView, openThread, closeThread, send, newChannel, newDM, unreadCount, chatState, drawMessages, uploadFile, downloadFile, CHAT_A, mentionPick, mentionPut } from './chat.js';
 import { taskForm, myOpenTasks } from './tasks.js';
 import './geo.js';
 import { RS_A } from './ratesheet.js';
@@ -365,6 +365,7 @@ function store(el) { const r = UI.edit?.rec; if (!r || el.type === 'file') retur
     if ((el.dataset.f === 'invTerms' || el.dataset.f === 'invoiceDate') && r.invTerms) { const n = r.invTerms === 'Due on receipt' ? 0 : num(String(r.invTerms).replace(/\D/g, '')); r.dueDate = addDays(r.invoiceDate || today(), n); const d = document.querySelector('[data-f="dueDate"]'); if (d) d.value = r.dueDate; } } }
 function refreshCalcs() { const q = UI.edit?.rec; if (!q) return; if (UI.edit.kind === 'quote' && Array.isArray(q.route)) syncCost(q);
   document.querySelectorAll('[data-calc]').forEach(el => { const k = el.dataset.calc; if (k.startsWith('room:')) { const [, ref, part] = k.split(':'); el.textContent = calcText('room:' + ref, q)[part]; } else el.innerHTML = calcText(k, q); }); }
+document.addEventListener('input', e => { if (e.target.closest?.('#chatForm') && e.target.tagName === 'TEXTAREA') mentionPick(e.target); });
 document.addEventListener('input', e => { if (e.target.id === 'agentQ') { UI.agentQ = e.target.value; const pos = e.target.selectionStart; render(); const n = $('#agentQ'); n.focus(); n.setSelectionRange(pos, pos); return; } if (!UI.edit || !e.target.closest('#main')) return; store(e.target); refreshCalcs(); markDirty(); });
 document.addEventListener('change', e => {
   const el = e.target;
@@ -753,7 +754,7 @@ document.addEventListener('click', e => {
   if (t) { if (t.tagName === 'A') e.preventDefault(); if (S.me?._preview && ['slSave', 'saveBrand', 'visaSend', 'hsSend', 'newReqSubmit'].includes(t.dataset.act)) { toast('Preview only: this works for the agent'); return; } A[t.dataset.act]?.(t.dataset.id, t, e); return; }
   const g = e.target.closest('[data-go]'); if (g && !e.target.closest('button,a,input,select')) location.hash = '#/' + g.dataset.go;
 });
-document.addEventListener('keydown', e => { if (e.key === 'Escape') closeModal(); if (e.key === 'Enter' && !e.shiftKey && e.target.closest?.('#chatForm')) { e.preventDefault(); $('#chatForm').requestSubmit(); } });
+document.addEventListener('keydown', e => { if (e.key === 'Escape') closeModal(); if (e.key === 'Enter' && !e.shiftKey && e.target.closest?.('#chatForm')) { e.preventDefault(); const mb = $('#mentBox'); if (mb && !mb.hidden && mb.querySelector('button')) { mentionPut(mb.querySelector('button').dataset.id); return; } $('#chatForm').requestSubmit(); } });
 
 /* ---------- forms ---------- */
 document.addEventListener('submit', async e => {

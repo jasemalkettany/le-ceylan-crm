@@ -1,4 +1,5 @@
 import { db, doc, getDoc, setDoc, collection, onSnapshot, query, where, orderBy, limit } from './fb.js';
+import { increment } from 'firebase/firestore';
 import { S, UI, $, esc, userName, toast, uploadPhotos, photoTag, hydratePhotos, openModal, closeModal } from './core.js';
 
 // Team chat on the free database: channels, direct messages and one thread per booking.
@@ -8,14 +9,32 @@ let onChange = () => { };
 
 export function startChat(cb) {
   stopChat(); onChange = cb; const uid = S.user.uid;
-  const put = s => { s.docs.forEach(d => C.channels.set(d.id, { id: d.id, ...d.data() })); s.docChanges().forEach(ch => { if (ch.type === 'removed') C.channels.delete(ch.doc.id); }); onChange(); };
+  const put = s => { s.docChanges().forEach(ch => { if (ch.type === 'modified') ping({ id: ch.doc.id, ...ch.doc.data() }); }); s.docs.forEach(d => C.channels.set(d.id, { id: d.id, ...d.data() })); s.docChanges().forEach(ch => { if (ch.type === 'removed') C.channels.delete(ch.doc.id); }); onChange(); tabTitle(); };
+  C.since = new Date().toISOString();
   C.unsubs.push(onSnapshot(query(collection(db, 'channels'), where('dm', '==', false)), put, e => console.error('channels', e)));
   C.unsubs.push(onSnapshot(query(collection(db, 'channels'), where('members', 'array-contains', uid)), put, e => console.error('dms', e)));
   C.unsubs.push(onSnapshot(doc(db, 'chatReads', uid), s => { C.reads = s.exists() ? s.data() : {}; onChange(); }, () => { }));
 }
 export function stopChat() { C.unsubs.forEach(u => { try { u(); } catch (e) { } }); C.unsubs = []; closeThread(); C.channels.clear(); }
-export const unreadCount = () => [...C.channels.values()].filter(c => c.lastAt && c.lastBy !== S.user?.uid && (!C.reads[c.id] || C.reads[c.id] < c.lastAt) && c.kind !== 'booking').length;
-const isUnread = c => c.lastAt && c.lastBy !== S.user?.uid && (!C.reads[c.id] || C.reads[c.id] < c.lastAt);
+/* ---------- notifications: a sound and a desktop / phone notification while the CRM is open (in any tab) ---------- */
+const mentionsMe = c => (c.lastMentions || []).includes(S.user?.uid) || (c.lastMentions || []).includes('all');
+const pinged = {};
+function ping(c) { const me = S.user?.uid; if (!me || !c.lastAt || c.lastBy === me || c.lastAt <= C.since || pinged[c.id] >= c.lastAt) return; pinged[c.id] = c.lastAt;
+  const watching = C.open === c.id && !document.hidden; if (watching) return;
+  if (c.kind === 'booking' && !mentionsMe(c)) return; // booking threads only alert the people tagged
+  const prefs = (() => { try { return JSON.parse(localStorage.getItem('lcChatPrefs') || '{}'); } catch (e) { return {}; } })();
+  if (prefs.muted?.[c.id] && !mentionsMe(c)) return;
+  if (prefs.sound !== false) beep(mentionsMe(c));
+  if ('Notification' in window && Notification.permission === 'granted') { try {
+    const n = new Notification(mentionsMe(c) ? `${userName(c.lastBy) || 'Someone'} mentioned you` : `${userName(c.lastBy) || 'New message'}${c.dm && c.kind !== 'group' ? '' : ' · ' + chName(c)}`, { body: c.lastText || '', tag: c.id, icon: 'logo.png', renotify: true });
+    n.onclick = () => { window.focus(); location.hash = '#/chat/' + c.id; n.close(); }; } catch (e) { } } }
+let ac = null;
+function beep(strong) { try { ac = ac || new (window.AudioContext || window.webkitAudioContext)(); const t = ac.currentTime; [0, strong ? 0.16 : null].filter(x => x != null).forEach((d, i) => { const o = ac.createOscillator(), g = ac.createGain(); o.type = 'sine'; o.frequency.value = i ? 1046 : 784; g.gain.setValueAtTime(0.0001, t + d); g.gain.exponentialRampToValueAtTime(0.25, t + d + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t + d + 0.25); o.connect(g).connect(ac.destination); o.start(t + d); o.stop(t + d + 0.3); }); } catch (e) { } }
+const unreadN = c => !isUnread(c) ? 0 : c.n != null && C.reads['n_' + c.id] != null ? Math.max(1, c.n - C.reads['n_' + c.id]) : 1;
+function tabTitle() { const n = [...C.channels.values()].filter(c => c.kind !== 'booking' || mentionsMe(c)).reduce((s, c) => s + unreadN(c), 0); const base = document.title.replace(/^\(\d+\) /, ''); document.title = n ? `(${n}) ${base}` : base; }
+export const notifyState = () => !('Notification' in window) ? 'none' : Notification.permission;
+export const unreadCount = () => [...C.channels.values()].filter(c => c.kind !== 'booking' || mentionsMe(c)).reduce((n, c) => n + unreadN(c), 0);
+const isUnread = c => c &&  c.lastAt && c.lastBy !== S.user?.uid && (!C.reads[c.id] || C.reads[c.id] < c.lastAt);
 export const chName = c => c.kind === 'group' ? '🔒 ' + (c.name || 'Private group') : c.dm ? (userName((c.members || []).find(m => m !== S.user.uid)) || 'Direct message') : (c.kind === 'booking' ? c.name : '# ' + (c.name || 'channel'));
 
 export function closeThread() { if (C.msgUnsub) { C.msgUnsub(); C.msgUnsub = null; } C.open = ''; C.msgs = []; }
@@ -24,7 +43,7 @@ export async function openThread(cid, seed) {
   if (seed && !C.channels.has(cid)) { try { const s = await getDoc(doc(db, 'channels', cid)); if (!s.exists()) await setDoc(doc(db, 'channels', cid), { ...seed, createdAt: new Date().toISOString(), createdBy: S.user.uid }); } catch (e) { console.error(e); } }
   C.msgUnsub = onSnapshot(query(collection(db, 'channels', cid, 'messages'), orderBy('at'), limit(400)), s => { C.msgs = s.docs.map(d => ({ id: d.id, ...d.data() })); drawMessages(); markRead(cid); }, e => { console.error('messages', e); });
 }
-async function markRead(cid) { const now = new Date().toISOString(); if ((C.reads[cid] || '') >= (C.channels.get(cid)?.lastAt || '')) return; try { await setDoc(doc(db, 'chatReads', S.user.uid), { [cid]: now }, { merge: true }); } catch (e) { } }
+async function markRead(cid) { const now = new Date().toISOString(); if ((C.reads[cid] || '') >= (C.channels.get(cid)?.lastAt || '')) return; const c = C.channels.get(cid); try { await setDoc(doc(db, 'chatReads', S.user.uid), { [cid]: now, ...(c?.n != null ? { ['n_' + cid]: c.n } : {}) }, { merge: true }); } catch (e) { } }
 /* files: photos are compressed; other files are split into parts so they fit the free database (8 MB each) */
 const PART = 900000;
 export async function uploadFile(file) {
@@ -47,11 +66,23 @@ const attHTML = a => a.kind === 'photo' ? `<a href="#" data-act="viewPhoto" data
 export async function send(text, atts = []) {
   const cid = C.open; text = (text || '').trim(); if (!cid || (!text && !atts.length)) return;
   const at = new Date().toISOString();
-  try { await setDoc(doc(collection(db, 'channels', cid, 'messages')), { text, by: S.user.uid, at, atts });
-    await setDoc(doc(db, 'channels', cid), { lastAt: at, lastText: (text || (atts.length ? 'Shared ' + atts.map(a => a.name).join(', ') : '')).slice(0, 80), lastBy: S.user.uid }, { merge: true });
-    await setDoc(doc(db, 'chatReads', S.user.uid), { [cid]: at }, { merge: true }); }
+  const mentions = mentionIds(text);
+  try { await setDoc(doc(collection(db, 'channels', cid, 'messages')), { text, by: S.user.uid, at, atts, mentions });
+    await setDoc(doc(db, 'channels', cid), { lastAt: at, lastText: (text || (atts.length ? 'Shared ' + atts.map(a => a.name).join(', ') : '')).slice(0, 80), lastBy: S.user.uid, lastMentions: mentions, n: increment(1) }, { merge: true });
+    const n = (C.channels.get(cid)?.n || 0) + 1; await setDoc(doc(db, 'chatReads', S.user.uid), { [cid]: at, ['n_' + cid]: n }, { merge: true }); }
   catch (e) { console.error(e); toast('Message not sent: ' + (e.code || '')); }
 }
+/* ---------- @mentions ---------- */
+const team = () => (S.users || []).filter(u => u.role !== 'agent' && u.active !== false && (u.name || u.email));
+export function mentionIds(text) { const t = String(text || ''); const ids = team().filter(u => u.id !== S.user?.uid && t.includes('@' + (u.name || u.email))).map(u => u.id); if (/@(all|everyone)\b/i.test(t)) ids.push('all'); return [...new Set(ids)]; }
+const withMentions = txt => { let h = esc(txt); const names = team().map(u => u.name || u.email).sort((a, b) => b.length - a.length);
+  for (const n of names) h = h.split('@' + esc(n)).join(`<span class="ment ${n === (S.me?.name || '') ? 'me' : ''}">@${esc(n)}</span>`); return h.replace(/@(all|everyone)\b/gi, '<span class="ment me">@$1</span>'); };
+/* the picker that opens when you type @ in the message box */
+export function mentionPick(ta) { const box = $('#mentBox'); if (!box) return; const pre = ta.value.slice(0, ta.selectionStart); const m = pre.match(/(^|\s)@([^@\n]{0,30})$/);
+  if (!m) { box.hidden = true; return; } const q = m[2].toLowerCase(); const opts = [{ id: 'all', name: 'all', note: 'everyone in this chat' }, ...team().filter(u => u.id !== S.user.uid).map(u => ({ id: u.id, name: u.name || u.email }))].filter(o => o.name.toLowerCase().includes(q)).slice(0, 8);
+  if (!opts.length) { box.hidden = true; return; } box.hidden = false; box.innerHTML = opts.map((o, i) => `<button type="button" class="${i ? '' : 'on'}" data-act="mentPut" data-id="${esc(o.name)}">@${esc(o.name)}${o.note ? ` <span class="note">${o.note}</span>` : ''}</button>`).join(''); }
+export function mentionPut(name) { const ta = $('#chatForm textarea'); if (!ta) return; const pos = ta.selectionStart; const pre = ta.value.slice(0, pos).replace(/@([^@\n]{0,30})$/, '@' + name + ' '); ta.value = pre + ta.value.slice(pos); ta.focus(); ta.selectionStart = ta.selectionEnd = pre.length; const b = $('#mentBox'); if (b) b.hidden = true; }
+
 export async function newChannel(name) { name = name.trim(); if (!name) return null; const id = 'ch_' + name.toLowerCase().replace(/[^a-z0-9]+/g, '-').slice(0, 40) + '-' + Date.now().toString(36).slice(-4); await setDoc(doc(db, 'channels', id), { name, dm: false, members: [], kind: 'channel', createdAt: new Date().toISOString(), createdBy: S.user.uid }); return id; }
 export async function newDM(other) { const m = [S.user.uid, other].sort(); const id = 'dm_' + m.join('_'); if (!C.channels.has(id)) await setDoc(doc(db, 'channels', id), { dm: true, members: m, kind: 'dm', createdAt: new Date().toISOString(), createdBy: S.user.uid }, { merge: true }); return id; }
 
@@ -59,7 +90,7 @@ function drawMessages() {
   const box = $('#msgs'); if (!box) return; const atBottom = box.scrollHeight - box.scrollTop - box.clientHeight < 80;
   let last = '';
   box.innerHTML = C.msgs.map(m => { const day = (m.at || '').slice(0, 10); const sep = day !== last ? `<div class="msgday">${esc(new Date(m.at).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' }))}</div>` : ''; last = day; const mine = m.by === S.user.uid;
-    return sep + `<div class="msg ${mine ? 'me' : ''}"><div class="who">${mine ? 'You' : esc(userName(m.by) || 'Someone')} · ${esc(new Date(m.at).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }))}<button class="mtask" data-act="taskFromMsg" data-id="${esc(m.id)}" title="Make this a task">+ Task</button></div>${m.text ? `<div class="txt">${esc(m.text)}</div>` : ''}${(m.atts || []).length ? `<div class="atts">${m.atts.map(attHTML).join('')}</div>` : ''}</div>`; }).join('') || '<div class="empty">No messages yet. Say hello.</div>';
+    return sep + `<div class="msg ${mine ? 'me' : ''}"><div class="who">${mine ? 'You' : esc(userName(m.by) || 'Someone')} · ${esc(new Date(m.at).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }))}<button class="mtask" data-act="taskFromMsg" data-id="${esc(m.id)}" title="Make this a task">+ Task</button></div>${m.text ? `<div class="txt">${withMentions(m.text)}</div>` : ''}${(m.atts || []).length ? `<div class="atts">${m.atts.map(attHTML).join('')}</div>` : ''}</div>`; }).join('') || '<div class="empty">No messages yet. Say hello.</div>';
   hydratePhotos(box);
   if (atBottom || box.dataset.first !== '1') { box.scrollTop = box.scrollHeight; box.dataset.first = '1'; }
 }
@@ -67,8 +98,8 @@ function drawMessages() {
 export function chatView(id) {
   const list = [...C.channels.values()].sort((a, b) => __cs(b.lastAt || b.createdAt).localeCompare(__cs(a.lastAt || a.createdAt)));
   const chans = list.filter(c => (!c.dm || c.kind === 'group') && c.kind !== 'booking'), dms = list.filter(c => c.dm && c.kind !== 'group'), files = list.filter(c => c.kind === 'booking').slice(0, 15);
-  const cur = C.channels.get(id); const row = c => `<a href="#/chat/${esc(c.id)}" class="chrow ${c.id === id ? 'on' : ''} ${isUnread(c) && c.id !== id ? 'unread' : ''}"><b>${esc(chName(c))}</b><span>${esc(c.lastText || '')}</span></a>`;
-  return `<div class="pagehead"><div><h1>Team chat</h1><p class="lead">Channels, direct messages and a thread on every booking — free, inside your CRM.</p></div><a class="btn" href="https://chat.google.com" target="_blank" rel="noopener">Open Google Chat ↗</a></div>
+  const cur = C.channels.get(id); const row = c => { const n = c.id !== id ? unreadN(c) : 0; return `<a href="#/chat/${esc(c.id)}" class="chrow ${c.id === id ? 'on' : ''} ${n ? 'unread' : ''}"><b>${esc(chName(c))}${n ? `<em class="chn ${mentionsMe(c) ? 'at' : ''}">${mentionsMe(c) ? '@ ' : ''}${n}</em>` : ''}</b><span>${esc(c.lastText || '')}</span></a>`; };
+  return `<div class="pagehead"><div><h1>Team chat</h1><p class="lead">Channels, direct messages and a thread on every booking — free, inside your CRM.</p></div><div class="row">${notifyState() === 'default' ? '<button class="btn p" data-act="chNotify">🔔 Turn on notifications</button>' : notifyState() === 'denied' ? '<span class="note">🔕 Notifications are blocked in this browser: allow them in the site settings (padlock in the address bar).</span>' : ''}<button class="btn" data-act="chSound">${(() => { try { return JSON.parse(localStorage.getItem('lcChatPrefs') || '{}').sound === false ? '🔇 Sound off' : '🔊 Sound on'; } catch (e) { return '🔊 Sound on'; } })()}</button></div></div>
   <div class="chat"><div class="chlist">
     <div class="chhead">Channels</div>${chans.map(row).join('') || '<p class="note">No channels yet.</p>'}
     <form id="newChannel" class="row" style="margin:6px 0 14px"><input name="name" placeholder="New channel, e.g. Sri Lanka ops" style="flex:1"><button class="btn s">Add</button></form>
@@ -78,13 +109,16 @@ export function chatView(id) {
   </div><div class="chpane">${id ? `<div class="chtitle">${esc(cur ? chName(cur) : 'Loading…')}${cur && (cur.kind === 'channel' || cur.kind === 'group') ? ` <button class="btn s" style="margin-left:8px" data-act="chMembers" data-id="${esc(cur.id)}">👥 Members${cur.kind === 'group' ? ' (' + (cur.members || []).length + ')' : ' · everyone'}</button>` : ''}${cur?.ref ? ` <a class="link" style="font-size:13px;margin-left:8px" href="#/${cur.kind === 'booking' ? (cur.refType || 'booking') : 'booking'}/${esc(cur.ref)}">Open file</a>` : ''}</div>
     <div id="msgs" class="msgs"><div class="empty">Loading…</div></div>
     <div id="pendAtts" class="pend">${(UI.atts || []).map((a, i) => `<span class="chip">${esc(a.name)} <button type="button" data-act="rmAtt" data-id="${i}" aria-label="Remove">✕</button></span>`).join('')}</div>
-    <form id="chatForm" class="chatin"><textarea name="text" placeholder="Write a message… (Enter to send, Shift+Enter for a new line)" rows="2"></textarea>
+    <div id="mentBox" class="mentbox" hidden></div><form id="chatForm" class="chatin"><textarea name="text" placeholder="Write a message… type @ to tag someone (Enter to send, Shift+Enter for a new line)" rows="2"></textarea>
       <div class="chtools"><label class="btn s" title="Share photos or files">Attach<input type="file" id="chatFile" multiple hidden></label><button type="button" class="btn s" data-act="addLink">Drive link</button><button type="button" class="btn s" data-act="newTask">New task</button><span class="sp"></span><button class="btn p">Send</button></div></form>` : '<div class="empty" style="margin:auto"><b>Pick a channel or person</b><br>Or open the chat from any booking.</div>'}</div></div>`;
 }
 export { drawMessages };
 
 /* Members of a channel: everyone on the team, or only the people picked (a private group, hidden from the rest). */
 export const CHAT_A = {
+  async chNotify() { if (!('Notification' in window)) return toast('This browser has no notifications.'); const r = await Notification.requestPermission(); toast(r === 'granted' ? 'Notifications on. You will get an alert for new messages while the CRM is open.' : 'Notifications not allowed.'); beep(false); onChange(); },
+  chSound() { let p = {}; try { p = JSON.parse(localStorage.getItem('lcChatPrefs') || '{}'); } catch (e) { } p.sound = p.sound === false; try { localStorage.setItem('lcChatPrefs', JSON.stringify(p)); } catch (e) { } if (p.sound) beep(false); toast(p.sound ? 'Sound on' : 'Sound off'); onChange(); },
+  mentPut(name) { mentionPut(name); },
   chMembers(id) { const c = C.channels.get(id); if (!c) return; const me = S.user.uid; const mem = new Set(c.kind === 'group' ? c.members || [] : []);
     const staff = S.users.filter(u => u.role !== 'agent' && u.active !== false && u.id !== me).sort((a, b) => (a.name || a.email || '').localeCompare(b.name || b.email || ''));
     openModal('Members of ' + (c.name || 'channel'), `<label style="display:flex;gap:8px;align-items:center;font-weight:600"><input type="radio" name="chMode" value="all" style="width:auto;margin:0" ${c.kind !== 'group' ? 'checked' : ''}> Everyone on the team</label>
