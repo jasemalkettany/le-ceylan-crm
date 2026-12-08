@@ -951,6 +951,7 @@ select{padding-right:30px!important;text-overflow:ellipsis}
 /* ---------- phone: app look ---------- */
 .tabbar{display:none}
 @media(max-width:760px){
+  html,body{overflow-x:clip;max-width:100vw}
   body{padding-bottom:calc(64px + env(safe-area-inset-bottom))}
   .hdr{padding-top:calc(8px + env(safe-area-inset-top))}
   .mods{display:none!important}
