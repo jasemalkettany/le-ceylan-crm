@@ -85,6 +85,7 @@ service cloud.firestore {
       allow create: if isStaff() && (request.resource.data.dm == false || request.auth.uid in request.resource.data.members);
       match /messages/{mid} { allow read: if chOk(cid); allow create: if chOk(cid) && request.resource.data.by == request.auth.uid; }
     }
+    match /pushTokens/{t} { allow create, update: if request.auth != null && request.resource.data.uid == request.auth.uid; allow delete: if request.auth != null && resource.data.uid == request.auth.uid; }
     match /chatReads/{uid} { allow read, write: if request.auth.uid == uid; }
     match /files/{id} { allow read, create: if isStaff(); match /parts/{p} { allow read, create: if isStaff(); } }
 

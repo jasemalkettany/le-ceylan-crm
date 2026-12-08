@@ -947,3 +947,31 @@ select{padding-right:30px!important;text-overflow:ellipsis}
   .scroll,.tablewrap{overflow-x:auto;-webkit-overflow-scrolling:touch}
   .modal,.sheet{width:100vw!important;max-width:100vw!important;max-height:100vh;border-radius:0}
 }
+
+/* ---------- phone: app look ---------- */
+.tabbar{display:none}
+@media(max-width:760px){
+  body{padding-bottom:calc(64px + env(safe-area-inset-bottom))}
+  .hdr{padding-top:calc(8px + env(safe-area-inset-top))}
+  .mods{display:none!important}
+  .tabbar{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;position:fixed;left:0;right:0;bottom:0;z-index:75;background:#fff;border-top:1px solid var(--line);padding:4px 4px calc(4px + env(safe-area-inset-bottom));box-shadow:0 -4px 16px rgba(20,40,70,.06)}
+  .tabbar button{all:unset;cursor:pointer;box-sizing:border-box}.tabbar a,.tabbar button{display:flex;flex-direction:column;align-items:center;gap:2px;padding:6px 2px;text-decoration:none;color:#6B7A8C;font-size:11px;font-weight:500;position:relative;border-radius:10px}
+  .tabbar a svg,.tabbar button svg{width:23px;height:23px}
+  .tabbar a.on{color:var(--indigo)}.tabbar a.on svg{stroke-width:2.2}
+  .tabbar .badge{position:absolute;top:2px;left:calc(50% + 6px);background:var(--red);color:#fff;border-radius:99px;font:600 10px Poppins;padding:0 5px;font-style:normal;line-height:16px}
+  .toast{bottom:calc(80px + env(safe-area-inset-bottom))}
+  body.mdrawer .sub.open{padding-top:calc(12px + env(safe-area-inset-top))}
+  /* lists become cards */
+  table.stack thead{display:none}
+  table.stack tr{display:block;background:#fff;border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin:0 0 10px;box-shadow:0 1px 2px rgba(20,40,70,.04)}
+  table.stack td{display:block;border:0;padding:3px 0 3px 7.5em;text-align:left;position:relative;min-height:20px;white-space:normal}
+  table.stack td::before{content:attr(data-l);position:absolute;left:0;width:7em;color:var(--mute);font-size:12px}
+  table.stack td:first-child{padding-left:0;font-weight:600;font-size:15px}table.stack td:first-child::before{display:none}
+  table.stack td:empty{display:none}
+  table.stack tr.click:active{background:var(--lilac)}
+  .qstchips{display:flex;flex-wrap:nowrap!important;overflow-x:auto;gap:6px;padding-bottom:4px}.qstchips .chip{flex:none}
+  .scroll{overflow:visible}
+  /* chat on a phone: list or conversation, full height */
+  .chat{grid-template-columns:1fr!important}.msgs{max-height:none;min-height:50vh}
+  .chatin textarea{font-size:16px}
+}

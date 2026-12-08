@@ -1,5 +1,7 @@
 import { db, doc, getDoc, setDoc, collection, onSnapshot, query, where, orderBy, limit } from './fb.js';
 import { increment } from 'firebase/firestore';
+import { getMessaging, getToken, isSupported } from 'firebase/messaging';
+import { app } from './fb.js';
 import { S, UI, $, esc, userName, toast, uploadPhotos, photoTag, hydratePhotos, openModal, closeModal } from './core.js';
 
 // Team chat on the free database: channels, direct messages and one thread per booking.
@@ -10,7 +12,7 @@ let onChange = () => { };
 export function startChat(cb) {
   stopChat(); onChange = cb; const uid = S.user.uid;
   const put = s => { s.docChanges().forEach(ch => { if (ch.type === 'modified') ping({ id: ch.doc.id, ...ch.doc.data() }); }); s.docs.forEach(d => C.channels.set(d.id, { id: d.id, ...d.data() })); s.docChanges().forEach(ch => { if (ch.type === 'removed') C.channels.delete(ch.doc.id); }); onChange(); tabTitle(); };
-  C.since = new Date().toISOString();
+  C.since = new Date().toISOString(); setTimeout(() => pushOn(), 4000);
   C.unsubs.push(onSnapshot(query(collection(db, 'channels'), where('dm', '==', false)), put, e => console.error('channels', e)));
   C.unsubs.push(onSnapshot(query(collection(db, 'channels'), where('members', 'array-contains', uid)), put, e => console.error('dms', e)));
   C.unsubs.push(onSnapshot(doc(db, 'chatReads', uid), s => { C.reads = s.exists() ? s.data() : {}; onChange(); }, () => { }));
@@ -32,6 +34,11 @@ let ac = null;
 function beep(strong) { try { ac = ac || new (window.AudioContext || window.webkitAudioContext)(); const t = ac.currentTime; [0, strong ? 0.16 : null].filter(x => x != null).forEach((d, i) => { const o = ac.createOscillator(), g = ac.createGain(); o.type = 'sine'; o.frequency.value = i ? 1046 : 784; g.gain.setValueAtTime(0.0001, t + d); g.gain.exponentialRampToValueAtTime(0.25, t + d + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t + d + 0.25); o.connect(g).connect(ac.destination); o.start(t + d); o.stop(t + d + 0.3); }); } catch (e) { } }
 const unreadN = c => !isUnread(c) ? 0 : c.n != null && C.reads['n_' + c.id] != null ? Math.max(1, c.n - C.reads['n_' + c.id]) : 1;
 function tabTitle() { const n = [...C.channels.values()].filter(c => c.kind !== 'booking' || mentionsMe(c)).reduce((s, c) => s + unreadN(c), 0); const base = document.title.replace(/^\(\d+\) /, ''); document.title = n ? `(${n}) ${base}` : base; }
+/* alerts when the CRM is closed: this device's push address is kept in pushTokens, the server sends to it */
+export async function pushOn() { try { if (!('Notification' in window) || Notification.permission !== 'granted' || !(await isSupported())) return false;
+  const reg = await navigator.serviceWorker.ready; const token = await getToken(getMessaging(app), { serviceWorkerRegistration: reg }); if (!token) return false;
+  if (localStorage.getItem('lcPushTok') === token + S.user.uid) return true;
+  await setDoc(doc(db, 'pushTokens', token), { uid: S.user.uid, at: new Date().toISOString(), ua: navigator.userAgent.slice(0, 160) }); localStorage.setItem('lcPushTok', token + S.user.uid); return true; } catch (e) { console.warn('push', e); return false; } }
 export const notifyState = () => !('Notification' in window) ? 'none' : Notification.permission;
 export const unreadCount = () => [...C.channels.values()].filter(c => c.kind !== 'booking' || mentionsMe(c)).reduce((n, c) => n + unreadN(c), 0);
 const isUnread = c => c &&  c.lastAt && c.lastBy !== S.user?.uid && (!C.reads[c.id] || C.reads[c.id] < c.lastAt);
@@ -116,7 +123,7 @@ export { drawMessages };
 
 /* Members of a channel: everyone on the team, or only the people picked (a private group, hidden from the rest). */
 export const CHAT_A = {
-  async chNotify() { if (!('Notification' in window)) return toast('This browser has no notifications.'); const r = await Notification.requestPermission(); toast(r === 'granted' ? 'Notifications on. You will get an alert for new messages while the CRM is open.' : 'Notifications not allowed.'); beep(false); onChange(); },
+  async chNotify() { if (!('Notification' in window)) return toast('This browser has no notifications.'); const r = await Notification.requestPermission(); if (r !== 'granted') { toast('Notifications not allowed.'); return; } beep(false); const ok = await pushOn(); toast(ok ? 'Notifications on, also when the CRM is closed.' : 'Notifications on while the CRM is open.'); onChange(); },
   chSound() { let p = {}; try { p = JSON.parse(localStorage.getItem('lcChatPrefs') || '{}'); } catch (e) { } p.sound = p.sound === false; try { localStorage.setItem('lcChatPrefs', JSON.stringify(p)); } catch (e) { } if (p.sound) beep(false); toast(p.sound ? 'Sound on' : 'Sound off'); onChange(); },
   mentPut(name) { mentionPut(name); },
   chMembers(id) { const c = C.channels.get(id); if (!c) return; const me = S.user.uid; const mem = new Set(c.kind === 'group' ? c.members || [] : []);

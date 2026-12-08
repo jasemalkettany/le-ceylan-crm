@@ -219,3 +219,41 @@ ff.cloudEvent('agentAuthQ', async ce => {
   const [code, res] = await authHandle(d);
   await ref.set({ a: d.a, status: code, res, doneAt: new Date().toISOString() }); // the password and token are not kept
 });
+
+/* ---------- phone / desktop alerts (web push), also when the CRM is closed ----------
+   chatPush: a new chat message → the people in that chat (booking threads: only the people tagged)
+   taskPush: a new task → the person it is given to */
+async function pushTo(db, uids, data) {
+  uids = [...new Set(uids)].filter(Boolean); if (!uids.length) return;
+  const toks = [];
+  for (let i = 0; i < uids.length; i += 30) { const s = await db.collection('pushTokens').where('uid', 'in', uids.slice(i, i + 30)).get(); s.forEach(d => toks.push(d.id)); }
+  if (!toks.length) return;
+  for (let i = 0; i < toks.length; i += 500) {
+    const part = toks.slice(i, i + 500);
+    const r = await admin.messaging().sendEachForMulticast({ tokens: part, data: Object.fromEntries(Object.entries(data).map(([k, v]) => [k, String(v || '')])), webpush: { headers: { Urgency: 'high', TTL: '86400' } } });
+    r.responses.forEach((x, j) => { const c = x.error && x.error.code; if (c && /not-registered|invalid-registration|invalid-argument/.test(c)) db.doc('pushTokens/' + part[j]).delete().catch(() => { }); });
+  }
+}
+const CRM = 'https://crm.leceylan.ae/';
+ff.cloudEvent('chatPush', async ce => {
+  const parts = String(ce.subject || '').split('/'); const mi = parts.indexOf('messages'); const cid = parts[mi - 1], mid = parts[mi + 1]; if (!cid || !mid) return;
+  const db = admin.firestore(); const [cs, ms] = await Promise.all([db.doc('channels/' + cid).get(), db.doc(`channels/${cid}/messages/${mid}`).get()]);
+  const c = cs.data() || {}, m = ms.data() || {}; if (!m.by) return;
+  const users = (await db.collection('users').get()).docs.map(d => ({ id: d.id, ...d.data() })).filter(u => u.role !== 'agent' && u.active !== false);
+  const name = id => (users.find(u => u.id === id) || {}).name || 'Someone';
+  const inChat = c.dm ? (c.members || []) : users.map(u => u.id);
+  let tagged = (m.mentions || []).includes('all') ? inChat : (m.mentions || []).filter(id => inChat.includes(id));
+  const everyone = c.kind === 'booking' ? [] : inChat;
+  const text = m.text || ((m.atts || []).length ? 'Shared ' + m.atts.map(a => a.name).join(', ') : '');
+  const where = c.dm && c.kind !== 'group' ? '' : ' · ' + (c.kind === 'booking' ? (c.name || 'booking') : (c.kind === 'group' ? '' : '#') + (c.name || 'chat'));
+  const link = CRM + '#/chat/' + cid;
+  tagged = tagged.filter(id => id !== m.by);
+  await pushTo(db, tagged, { title: `${name(m.by)} mentioned you${where}`, body: text.slice(0, 180), link, tag: cid });
+  await pushTo(db, everyone.filter(id => id !== m.by && !tagged.includes(id)), { title: name(m.by) + where, body: text.slice(0, 180), link, tag: cid });
+});
+ff.cloudEvent('taskPush', async ce => {
+  const id = String(ce.subject || '').split('/').pop(); const db = admin.firestore(); const t = (await db.doc('tasks/' + id).get()).data() || {};
+  if (!t.assignee || t.assignee === t.by) return;
+  const by = ((await db.doc('users/' + (t.by || 'x')).get()).data() || {}).name || 'The management';
+  await pushTo(db, [t.assignee], { title: `New task from ${by}`, body: (t.title || '') + (t.due ? ' · due ' + t.due : ''), link: CRM + '#/tasks', tag: 'task-' + id });
+});
