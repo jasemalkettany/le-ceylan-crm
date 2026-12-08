@@ -20,5 +20,10 @@
    "type": "image/png",
    "purpose": "any maskable"
   }
+ ],
+ "display_override": [
+  "tabbed",
+  "standalone",
+  "minimal-ui"
  ]
 }

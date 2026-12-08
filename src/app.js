@@ -220,6 +220,7 @@ function shell() { if (!isStaff()) setTimeout(() => loadProfile(true).then(p => 
   $('#coSel')?.addEventListener('change', e => { try { localStorage.setItem('lc_co', e.target.value); } catch (x) { } if (/^#\/(booking|quote|supplier|agent|passenger|employee|contract|offer|itinerary|rate)\//.test(location.hash)) { location.hash = '#/dashboard'; return; } render(); });
 }
 function drawNav(routeKey) {
+  if (document.body.classList.contains('mdrawer')) { document.body.classList.remove('mdrawer'); $('#sub')?.classList.remove('open'); }
   const m = ROUTE_MOD(routeKey);
   document.querySelectorAll('[data-mod]').forEach(a => a.classList.toggle('on', a.dataset.mod === m.k));
   const sub = $('#sub'); if (!sub) return;
@@ -547,7 +548,13 @@ const A = MORE_A; setAmendHost(A); UI.saveQuote = () => A.saveQuote(); UI.toBook
 Object.assign(A, AA_ACTS, WL_A, IB_A, PKG_A, PEOPLE_A, SIG_A, FU_A, ML_A, BV_A, HRPT_A, AGENTBK_A, CHAT_A, QM_A);
 for (const k of ['saveQuote', 'saveBooking', 'saveSimple']) { const f = A[k]; if (f) A[k] = async function (...a) { for (let w = 0; UI.autoSaving && w < 50; w++) await new Promise(res => setTimeout(res, 100)); clearTimeout(UI.qAutoT); const e = UI.edit; const before = e?.rec ? JSON.stringify(e.rec).length : 0; const r = await f.apply(this, a); if (e && (e.rec?.id || !before)) e.dirty = false; return r; }; }
 Object.assign(A, {
-  menu() { $('#sub').classList.toggle('open'); },
+  menu() { const sub = $('#sub'); if (!sub) return; const open = !sub.classList.contains('open');
+    if (open && innerWidth <= 960) { // phone: one drawer with every section and its pages
+      const cur = (location.hash || '').replace(/^#\/?/, '').split('?')[0];
+      sub.innerHTML = `<div class="mdrawer-h"><b>Menu</b><button class="btn s" data-act="menu" aria-label="Close menu">✕</button></div>` + mods().map(m => `<details class="mgrp" ${m.items.some(([h]) => h === cur) ? 'open' : ''}><summary>${ico(m.icon)}<span>${esc(m.label)}</span></summary><div class="subbox">${m.items.filter(([h]) => UI.canHR || !HR_ONLY.includes(h)).map(([h, l]) => `<a href="#/${h}" class="${h === cur ? 'on' : ''}">${esc(l)}</a>`).join('')}</div></details>`).join('');
+      document.body.classList.add('mdrawer'); }
+    else document.body.classList.remove('mdrawer');
+    sub.classList.toggle('open', open); },
   async logout() { try { await wlSignOut('signout'); } catch (e) { } signOut(auth); location.hash = ''; },
   addSupContact() { const r = UI.edit.rec; r.contacts = r.contacts || []; r.contacts.push({ role: r.contacts.length ? 'Reservations' : 'Sales', name: '', email: '', phone: '', whatsapp: '' }); markDirty(); render(); },
   delSupContact(k) { const r = UI.edit.rec; (r.contacts || []).splice(+k, 1); markDirty(); render(); },

@@ -5,7 +5,7 @@
  "description": "Le Ceylan CRM",
  "start_url": "./",
  "scope": "./",
- "display": "minimal-ui",
+ "display": "standalone",
  "background_color": "#ffffff",
  "theme_color": "#3C79A9",
  "icons": [
@@ -24,8 +24,8 @@
  ],
  "display_override": [
   "tabbed",
-  "minimal-ui",
-  "standalone"
+  "standalone",
+  "minimal-ui"
  ],
  "tab_strip": {
   "new_tab_button": {
