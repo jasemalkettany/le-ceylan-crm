@@ -311,7 +311,9 @@ function occMatrix(q, t) {
   const per = (k, occ) => { let sum = 0; for (const h of hs) { const n = nightsBetween(h.checkIn, h.checkOut); const r = num(h.rooms?.[k]?.rate) || (k === 'TPL' && num(h.rooms?.DBL?.rate) && num(h.rooms?.EXB?.rate) ? num(h.rooms.DBL.rate) + num(h.rooms.EXB.rate) : 0); if (!r) return NaN; sum += r * n * rateTo(h.currency || qc, q) / occ; } return sum; };
   const m = num(q.markup ?? 15), sell = v => q.markupMethod === 'pp' ? v + m : q.markupMethod === 'fixed' ? v + m / p : v * (1 + m / 100);
   const rows = [['SGL', 'Single room', 1], ['DBL', 'Double room (per person)', 2], ['TPL', 'Triple room (per person)', 3]].map(([k, l, o]) => { const h = per(k, o); return `<div class="kvrow"><span>${l}</span><b>${isNaN(h) ? '<span class="note">add the rate</span>' : esc(fmt(finalPP(q, t, sell(h + nonHotel) * (1 - num(q.discountPct) / 100)), qc))}</b></div>`; }).join('');
-  return `<div style="margin-top:10px;border-top:1px solid #E1E6EE;padding-top:8px"><div class="note" style="margin-bottom:4px">Selling price per person by room type</div>${rows}</div>`;
+  const miss = hs.filter(h => ['SGL', 'DBL', 'TPL'].some(k => num(h.rooms?.[k]?.n) > 0 && !num(h.rooms?.[k]?.rate) && !(k === 'TPL' && num(h.rooms?.DBL?.rate) && num(h.rooms?.EXB?.rate)))).map(h => h.name || 'a hotel');
+  const warn = miss.length ? `<div class="note" style="color:#B42318;margin-top:6px">⚠ No room rate for ${esc(miss.join(', '))}, so the single, double and triple prices are not shown on the quotation. Type the rates on that hotel or add them to the rate sheet.</div>` : '';
+  return `<div style="margin-top:10px;border-top:1px solid #E1E6EE;padding-top:8px"><div class="note" style="margin-bottom:4px">Selling price per person by room type</div>${rows}${warn}</div>`;
 }
 function quote(q) {
   const t = totals(q); const qc = q.currency || 'AED'; const p = Math.max(1, pax(q));
