@@ -1,6 +1,6 @@
 import { initializeApp } from 'firebase/app';
 import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, signOut, sendPasswordResetEmail, createUserWithEmailAndPassword, sendSignInLinkToEmail, isSignInWithEmailLink, signInWithEmailLink, updatePassword, reauthenticateWithCredential, EmailAuthProvider } from 'firebase/auth';
-import { initializeFirestore, persistentLocalCache, persistentMultipleTabManager, collection, doc, getDoc, setDoc, updateDoc, deleteDoc, onSnapshot, query, where, orderBy, limit, writeBatch, runTransaction, serverTimestamp, getDocs } from 'firebase/firestore';
+import { initializeFirestore, persistentLocalCache, persistentMultipleTabManager, memoryLocalCache, collection, doc, getDoc, setDoc, updateDoc, deleteDoc, onSnapshot, query, where, orderBy, limit, writeBatch, runTransaction, serverTimestamp, getDocs } from 'firebase/firestore';
 
 // Public web config (not a secret). Access is controlled by Firestore security rules.
 export const firebaseConfig = {
@@ -26,7 +26,10 @@ export async function sysSend(payload) {
     const un = onSnapshot(q, s => { const d = s.data() || {}; if (d.status === 'sent') { clearTimeout(t); un(); res(d); } else if (d.status === 'error') { clearTimeout(t); un(); rej(new Error(d.error || 'The mail server refused')); } }, e => { clearTimeout(t); rej(e); }); });
 }
 // Local cache: reloads only fetch what changed, which keeps us inside the daily read allowance.
-export const db = initializeFirestore(app, { localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() }) });
+// phones (iPhone above all) often fail to open the browser's offline store, and then no data arrives at all: phones keep data in memory only,
+// and switch to the slower but sure connection when the phone network blocks the fast one
+const PHONE = /iPhone|iPad|iPod|Android/i.test(navigator.userAgent || '');
+export const db = initializeFirestore(app, PHONE ? { localCache: memoryLocalCache(), experimentalAutoDetectLongPolling: true } : { localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() }) });
 
 // A second app instance lets an admin create a login without signing themselves out.
 let second = null;
