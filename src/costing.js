@@ -7,7 +7,7 @@ import { PRICE_SHOW } from './core.js';
 import { S, UI, esc, num, fmt, today, addDays, cfg, coById, field, table, ROOM_TYPES, nightsBetween, CURS, DEST, totals, rateTo, openModal, closeModal, toast, personFields, splitName, finalPP, SUPP_PER, suppQty, suppNet, occPrices } from './core.js';
 import { programBuilder } from './widgets.js';
 import { buildDoc } from './docs.js';
-import { toursFor } from './daytours.js';
+import { toursFor, DAY_TOURS } from './daytours.js';
 import { mapDiv, gmapFrame, driveTime, GEO_MORE, geoCountry, kmApprox } from './geo.js';
 
 export const CSTEPS = ['Start', 'Routing & activities', 'Hotels', 'Miscellaneous', 'Quote & book'];
@@ -357,6 +357,48 @@ function quote(q) {
 }
 
 /* ---------- itinerary days from the route ---------- */
+/* a few lines about each place, used to write a fuller day when the package builder has no text of its own */
+const AREA_TXT = {
+  'Colombo': 'Colombo is Sri Lanka\'s lively commercial capital, where colonial buildings, busy markets, Buddhist temples and the seafront promenade of Galle Face Green sit side by side.',
+  'Negombo': 'Negombo is a relaxed beach town close to the airport, known for its fishing harbour, Dutch canal and long sandy beach.',
+  'Kandy': 'Kandy, the last royal capital of Sri Lanka, sits among green hills around a peaceful lake and is home to the sacred Temple of the Tooth Relic.',
+  'Nuwara Eliya': 'Nuwara Eliya, known as "Little England", lies in the cool hill country among rolling tea estates, waterfalls and colonial-style bungalows.',
+  'Ella': 'Ella is a charming mountain village with spectacular views, the famous Nine Arch Bridge, tea plantations and easy hikes to Little Adam\'s Peak.',
+  'Hatton': 'Hatton is in the heart of Sri Lanka\'s tea country, surrounded by misty hills and tea estates.',
+  'Sigiriya': 'Sigiriya, in the Cultural Triangle, is famous for its 5th-century rock fortress rising 200 metres above the surrounding jungle.',
+  'Dambulla': 'Dambulla, in the Cultural Triangle, is known for its golden cave temple, a UNESCO World Heritage Site with ancient paintings and Buddha statues.',
+  'Habarana': 'Habarana is the green heart of the Cultural Triangle, close to Sigiriya, Polonnaruwa and the elephant parks of Minneriya and Kaudulla.',
+  'Polonnaruwa': 'Polonnaruwa was the medieval royal capital of Sri Lanka, with well-preserved ruins, palaces and the giant rock-carved Buddhas of Gal Vihara.',
+  'Anuradhapura': 'Anuradhapura is Sri Lanka\'s first ancient capital, with huge white stupas and the sacred Sri Maha Bodhi tree.',
+  'Trincomalee': 'Trincomalee on the east coast is known for its natural harbour, Hindu temples, whale watching and the beaches of Nilaveli.',
+  'Pasikudah': 'Pasikudah on the east coast has a calm, shallow bay with soft white sand, ideal for swimming and relaxing.',
+  'Yala': 'Yala is Sri Lanka\'s best-known national park, home to leopards, elephants, sloth bears, crocodiles and many birds.',
+  'Udawalawe': 'Udawalawe National Park is one of the best places in Sri Lanka to see wild elephants in large herds.',
+  'Kithulgala': 'Kithulgala is set in the rainforest on the Kelani River, known for white-water rafting and jungle walks.',
+  'Bentota': 'Bentota on the south-west coast is famous for its golden beaches, river safaris and water sports.',
+  'Kalutara': 'Kalutara on the west coast has wide beaches, a white riverside stupa and relaxed beach resorts.',
+  'Hikkaduwa': 'Hikkaduwa is a lively beach town with coral reefs, turtles and a laid-back café scene.',
+  'Galle': 'Galle is a beautiful colonial town on the south coast, with its 17th-century Dutch fort, lighthouse, cobbled streets, cafés and boutiques.',
+  'Mirissa': 'Mirissa on the south coast is known for its palm-lined beach, sunsets and whale-watching trips.',
+  'Weligama': 'Weligama has a wide sandy bay on the south coast, popular for surfing and stilt fishermen nearby.',
+  'Tangalle': 'Tangalle on the south coast has quiet, unspoilt beaches and lagoons, perfect for relaxing.',
+  'Jaffna': 'Jaffna in the far north has a unique Tamil culture, colourful Hindu temples, a Dutch fort and island landscapes.',
+  'Ubud': 'Ubud is Bali\'s cultural heart, surrounded by rice terraces, jungle valleys, art villages, temples and the Sacred Monkey Forest.',
+  'Seminyak': 'Seminyak is Bali\'s stylish beach area, with boutiques, beach clubs and fine restaurants by the sunset coast.',
+  'Kuta': 'Kuta is Bali\'s lively beach town, close to the airport, with surf, shopping and nightlife.',
+  'Legian': 'Legian sits between Kuta and Seminyak, with a long beach and a relaxed atmosphere.',
+  'Nusa Dua': 'Nusa Dua is an exclusive resort area with calm white-sand beaches, ideal for families and relaxing.',
+  'Jimbaran': 'Jimbaran is a fishing village with a beautiful bay, famous for seafood dinners on the beach at sunset.',
+  'Uluwatu': 'Uluwatu, on Bali\'s southern cliffs, is known for dramatic ocean views, the clifftop Uluwatu Temple and the Kecak fire dance at sunset.',
+  'Sanur': 'Sanur is a calm seaside town on Bali\'s east coast with a beachfront path and gentle waters.',
+  'Canggu': 'Canggu is a trendy coastal village with surf beaches, rice fields and lively cafés.',
+  'Kintamani': 'Kintamani offers breathtaking views of Mount Batur volcano and its crater lake.',
+  'Nusa Penida': 'Nusa Penida is a wild island off Bali with dramatic cliffs, Kelingking Beach and crystal-clear water.',
+};
+const areaTxt = a => { a = String(a || '').trim(); const k = Object.keys(AREA_TXT).find(x => x.toLowerCase() === a.toLowerCase() || a.toLowerCase().includes(x.toLowerCase())); return k ? AREA_TXT[k] : ''; };
+/* an excursion's own short description from the day-tour list */
+const actTxt = (name, q) => { const n = String(name || '').toLowerCase(); const lib = Object.values(DAY_TOURS || {}).flat(); const t = lib.find(x => x[0].toLowerCase() === n) || lib.find(x => n.includes(x[0].toLowerCase()) || x[0].toLowerCase().includes(n)); return t ? t[3] : ''; };
+const hotelOn = (q, date) => (q.hotels || []).find(h => h.checkIn && h.checkOut && h.checkIn <= date && date < h.checkOut);
 export function daysFromRoute(q) {
   const k = kit(); const txt = a => ((k.areas || []).find(x => (x.name || '').toLowerCase() === String(a || '').toLowerCase()) || {}).dayText || '';
   const n = (q.route || []).length;
@@ -365,7 +407,15 @@ export function daysFromRoute(q) {
     const title = kd === 'local' ? `${r.from} – day tour` : r.trip && i > 0 && (r.from === r.to || !r.to) ? `${r.from} – day tour to ${r.trip}` : r.trip && i > 0 ? `${r.from} to ${r.to}, with a day trip to ${r.trip}` : i === 0 ? `Arrival – ${r.from === 'Airport' ? 'airport' : r.from || ''} to ${r.to || ''}`.replace(/ to $/, '') : i === n - 1 && /airport/i.test(r.to || '') ? `${r.from} to the airport – departure` : r.from === r.to || !r.to ? `${r.from} – full day` : `${r.from} to ${r.to}`;
     const ms = (q.misc || []).filter(m => m.date === addDays(q.arrival, i) && (m.desc || m.item)).map(m => (m.desc ? `${m.item && m.item !== 'Other' ? m.item + ': ' : ''}${m.desc}` : (m.item !== 'Other' ? m.item : '')).trim()).filter(Boolean);
     const desc = [i === 0 ? (isBali(q) ? 'Welcome to Bali! Meet our chauffeur at the airport.' : `Welcome to ${(q.destinations || [])[0] || 'Sri Lanka'}! Meet our chauffeur${/sri lanka/i.test((q.destinations || [])[0] || 'Sri Lanka') ? ' guide' : ''} at the airport.`) : '', isBali(q) && r.svc ? (baliRates().find(x => x.id === r.svc)?.name || '').replace(/\s*·[^·]*$/, '') + '.' : '', kd === 'move' && via.length ? `On the way: ${via.join(', then ')}.` : '', kd === 'trip' && r.trip ? `After breakfast, drive to ${r.trip} for the day.` : '', acts.length ? 'Today: ' + acts.join(', ') + '.' : '', kd === 'trip' ? (txt(r.trip) + ` In the evening, return to ${r.from}.`).trim() : kd === 'local' ? '' : txt(r.to) || txt(r.from), i === n - 1 && /airport/i.test(r.to || '') ? 'Transfer to the airport for your flight home.' : ''].filter(Boolean).join(' ');
-    return { title, description: desc, overnight: i < n - 1 ? (r.to || r.from || '') : '', meals: '', photos: [] }; });
+    const date = addDays(q.arrival, i), h = i < n - 1 ? hotelOn(q, date) : null, place = r.to || r.from, prevPlace = i > 0 ? ((q.route[i - 1] || {}).to || (q.route[i - 1] || {}).from) : '';
+    const dt = kd === 'move' && r.from && r.to && r.from !== r.to && num(r.km) ? (driveTime(r.from, r.to, r.km).split(' · ')[1] || '').replace('approx. ', 'about ') : '';
+    const rich = [i === 0 ? '' : kd === 'move' && r.from !== r.to && !/airport/i.test(r.to || '') ? `After breakfast, check out and drive from ${r.from} to ${r.to}${dt ? ` (${dt})` : ''}.` : '',
+      kd === 'move' && place !== prevPlace && !/airport/i.test(place || '') && !txt(place) ? areaTxt(place) : '',
+      ...(r.acts || []).filter(a => a.name).map(a => { const d = actTxt(a.name, q); return d ? `Visit ${a.name}: ${d}` : ''; }),
+      h ? `Check in at ${h.name}${h.room || h.category ? ` (${h.room || h.category})` : ''} and enjoy the rest of the day at leisure.` : '',
+      i < n - 1 && place && !/airport/i.test(place) ? `Overnight in ${place}.` : ''].filter(Boolean).join(' ');
+    const full = [desc.replace(/Today: [^.]*\.\s*/, (m) => (r.acts || []).some(a => a.name && actTxt(a.name, q)) ? '' : m), rich].filter(Boolean).join(' ').replace(/\s{2,}/g, ' ').trim();
+    return { title, description: full, overnight: i < n - 1 ? (r.to || r.from || '') : '', meals: '', photos: [] }; });
 }
 
 /* ---------- the page ---------- */
@@ -555,3 +605,4 @@ document.addEventListener('change', e => {
     const saarc = /india|pakistan|bangladesh|nepal|bhutan|maldiv|afghan|sri lanka|saarc/i.test(q.nationality || '');
     if (!(num(o.price) > 0)) { o.price = saarc && num(r.costSaarc) ? num(r.costSaarc) : r.cost; if ('cur' in o || path[0] === 'route') o.cur = r.currency; else o.currency = r.currency; if (r.unit && 'per' in o) o.per = /group/i.test(r.unit) ? 'group' : 'person'; UI.redraw?.(); } }, 0);
 });
+globalThis.__daysFromRoute = daysFromRoute;
