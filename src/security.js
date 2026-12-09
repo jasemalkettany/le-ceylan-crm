@@ -41,6 +41,8 @@ export async function securityGate(user, me, root, done) {
   // a sign-in through the email link counts as this month's confirmation
   const linkOk = +ls.get('lc_link_ok') || 0;
   if (linkOk && Date.now() - linkOk < 15 * 60e3) { ls.del('lc_link_ok'); me.emailVerifiedAt = now; try { await updateDoc(ref, { emailVerifiedAt: now }); } catch (e) { console.warn(e); } }
+  // setting the password from our emailed link proves the email, so it counts as this month's confirmation
+  if (!me.emailVerifiedAt && me.pwChangedAt && age(me.pwChangedAt) < VERIFY_DAYS) { me.emailVerifiedAt = me.pwChangedAt; try { await updateDoc(ref, { emailVerifiedAt: me.pwChangedAt }); } catch (e) { console.warn(e); } }
   if (!me.pwChangedAt) { me.pwChangedAt = now; try { await updateDoc(ref, { pwChangedAt: now }); } catch (e) { } } // the 45 days start now
   if (age(me.emailVerifiedAt) > VERIFY_DAYS && !(await verifyScreen(user, root))) return false;
   if (age(me.pwChangedAt) > PW_DAYS) { pwScreen(user, me, root, ref, done); return false; }
