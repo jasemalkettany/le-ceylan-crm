@@ -95,7 +95,12 @@ export function syncCost(q) {
   q.misc = (q.misc || []).map(m => ({ ...m, qty: m.per === 'group' ? 1 : pax(q) }));
   q.destination = (q.destinations || [])[0] || q.destination || '';
   if (isBali(q)) { if (!q.inclusions || q.inclusions === SL_INC) q.inclusions = BALI_INC; if (!q.exclusions || q.exclusions === SL_EXC) q.exclusions = BALI_EXC; }
+  else guideInc(q, !!(q.transportIncluded !== false && v.guide));
 }
+/* a national guide on the costing shows in the inclusions (English and Arabic), and leaves them when the guide is taken off */
+const GUIDE_EN = 'English-speaking national guide throughout the tour', GUIDE_AR = 'مرشد سياحي وطني ناطق بالإنجليزية طوال الجولة';
+function guideInc(q, on) { const put = (txt, line, after) => { const ls = String(txt || '').split('\n').filter(l => l.trim() !== line); if (on) { const k = ls.findIndex(l => after.test(l)); ls.splice(k >= 0 ? k + 1 : ls.length, 0, line); } return ls.join('\n').replace(/^\n+|\n+$/g, ''); };
+  q.inclusions = put(q.inclusions, GUIDE_EN, /chauffeur|vehicle/i); if (q.inclusionsAr) q.inclusionsAr = put(q.inclusionsAr, GUIDE_AR, /سائق|سيارة|مركبة/); }
 
 /* hotel blocks from the routing: one block per run of nights in the same area */
 function stays(q) {
