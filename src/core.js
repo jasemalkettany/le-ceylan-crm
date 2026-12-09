@@ -112,7 +112,9 @@ export const suppNet = h => (h.supps || []).reduce((s, x) => s + num(x.price) * 
 export function hotelNet(h) { if (h?.cancelled) return 0; const n = nightsBetween(h.checkIn, h.checkOut); return ROOM_TYPES.reduce((s, [k]) => s + num(h.rooms?.[k]?.n) * num(h.rooms?.[k]?.rate) * n, 0) + suppNet(h); }
 export function hotelPax(h) { return ROOM_TYPES.reduce((s, [k, , occ]) => s + num(h.rooms?.[k]?.n) * occ, 0); }
 export function transportNet(t) { if (t.method === 'fixed') return num(t.qty || 1) * num(t.price); if (t.method === 'package') return num(t.pax) * num(t.price); return num(t.km) * num(t.perKm) + num(t.days) * num(t.perDay) + num(t.extras); }
-export const activityNet = a => (a.per === 'group' ? 1 : num(a.pax)) * num(a.price) * Math.max(1, num(a.qty || 1));
+/* entrance fees: adults at the adult price; children at their own price, or half the adult price when none is given */
+export const activityNet = a => (a.per === 'group' ? num(a.price) : num(a.pax) * num(a.price) + num(a.kids) * (a.childPrice !== undefined && a.childPrice !== '' && a.childPrice !== null ? num(a.childPrice) : num(a.price) * 0.5)) * Math.max(1, num(a.qty || 1));
+export const isSaarc = nat => /india|pakistan|bangladesh|nepal|bhutan|maldiv|afghan|sri lanka|saarc/i.test(nat || '');
 export const miscNet = m => num(m.qty || 1) * num(m.price);
 export function rateTo(cur, q) { const sc = q.currency || 'AED'; if (!cur || cur === sc) return 1; const own = num(q.fx?.[cur]); if (own) return own; const r = cfg().fx || {}; const a = num(r[cur]), b = num(r[sc]); return a && b ? a / b : NaN; }
 export const SECTIONS = [['hotels', 'Hotels', hotelNet], ['transport', 'Transport & tours', transportNet], ['activities', 'Activities & entrance fees', activityNet], ['misc', 'Miscellaneous', miscNet]];
