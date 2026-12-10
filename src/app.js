@@ -10,6 +10,7 @@ import { S, UI, $, esc, num, fmt, today, addDays, toast, clone, cfg, coById, age
 import { V, EDIT, ratePicker, calcText, crumbs, DEFAULT_TERMS, DEFAULT_INC, DEFAULT_EXC } from './staff.js';
 import { RATE_COLS, RATE_PAGES, accessFields, ROLE_PRESETS, SHEET_COLS, dayPicker } from './admin.js';
 import { P } from './portal.js';
+import { festPop } from './festpop.js';
 import { amendBookingFromQuote, MORE_A, setRender, syncTiers, pendingCount, portalFooter } from './more.js';
 import { AGENT_A, loadProfile, agentUnread, agentCur, agentMain, VIEW_CURS } from './agentx.js';
 import { RH_A } from './rh.js';
@@ -190,7 +191,7 @@ initPickers();
 const FIRST = new URLSearchParams(location.search).get('first');
 if (FIRST) firstLoginPage(root, FIRST); else if (setPwToken()) setPwPage(root); else finishEmailLink().catch(() => {}).finally(() => onAuthStateChanged(auth, async user => {
   stopAll(); stopChat(); S.user = user; S.me = null; UI.edit = null;
-  if (user) startIdle(async () => { try { await wlSignOut('timeout'); } catch (e) { } signOut(auth); location.hash = ''; }); else stopIdle();
+  if (user) startIdle(async () => { try { await wlSignOut('timeout'); } catch (e) { } signOut(auth); location.hash = ''; }); else { stopIdle(); try { sessionStorage.removeItem('lc_fp_seen'); } catch (e) { } }
   if (!user) { if (/^#\/(register|unsub)/.test(location.hash)) root.innerHTML = publicView(location.hash); else publicOrLogin(); return; }
   root.innerHTML = '<div class="boot">Opening the register…</div>';
   try {
@@ -330,7 +331,7 @@ export function uiSwitch() { UI_KEYS.forEach(k => { delete UI[k]; }); UI.vcur = 
 function uiLoad() { try { const o = JSON.parse(localStorage.getItem(uiKey()) || 'null'); if (o) UI_KEYS.forEach(k => { if (o[k] !== undefined && UI[k] === undefined) UI[k] = o[k]; }); } catch (e) { } }
 function uiStore() { try { const o = {}; UI_KEYS.forEach(k => { if (UI[k] !== undefined) o[k] = UI[k]; }); localStorage.setItem(uiKey(), JSON.stringify(o)); } catch (e) { } }
 addEventListener('pagehide', uiStore);
-function render() { try { renderIn(); } finally { if (S.me) setTimeout(uiStore, 0); } }
+function render() { try { renderIn(); } finally { if (S.me) setTimeout(uiStore, 0); if (S.me && !isStaff()) setTimeout(festPop, 400); } }
 function renderIn() {
   const m = $('#main'); if (!m) return; document.body.dataset.role = S.me?.role || ''; applyTheme(); const pf = $('#pfoot'); if (pf) pf.innerHTML = portalFooter(); const { name, id, params } = current;
   const navKey = EDIT_NAV[name] || (name === 'rate' ? UI.ratePage || 'hotelRates' : name === 'finance' ? 'finance/' + (id || 'recv') : name === 'request' && !isStaff() ? 'request/new' : name);
