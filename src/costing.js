@@ -159,7 +159,7 @@ export function overnightFollow(q) {
   q.program = (q.program || []).map((d, i) => { const r = (q.route || [])[i]; if (!r) return d;
     // a travel day out of a place that was swapped earlier: "Nusa Dua to Ubud" becomes "Seminyak to Ubud"
     const from = String(r.from || '').trim(); const was = Object.keys(swapped).find(k => swapped[k].toLowerCase() === from.toLowerCase());
-    if (was && d.title && new RegExp(escRx(was), 'i').test(d.title)) { d = { ...d, title: String(d.title).replace(new RegExp(escRx(was), 'i'), from) }; ch = true; }
+    if (was && from.toLowerCase() !== String(r.to || '').trim().toLowerCase() && d.title && new RegExp(escRx(was), 'i').test(d.title)) { d = { ...d, title: String(d.title).replace(new RegExp(escRx(was), 'i'), from) }; ch = true; }
     if (i >= nights) return d; const place = String(r.to || r.from || '').trim(); const ov = String(d.overnight || '').trim();
     if (!place || !ov || ov.toLowerCase() === place.toLowerCase() || /airport/i.test(place)) return d;
     const isArea = !ov.includes(','); const oldPlace = isArea ? ov : ov.split(',').pop().trim(); if (!oldPlace || oldPlace.toLowerCase() === place.toLowerCase()) return d;
