@@ -191,8 +191,8 @@ initPickers();
 const FIRST = new URLSearchParams(location.search).get('first');
 if (FIRST) firstLoginPage(root, FIRST); else if (setPwToken()) setPwPage(root); else finishEmailLink().catch(() => {}).finally(() => onAuthStateChanged(auth, async user => {
   stopAll(); stopChat(); S.user = user; S.me = null; UI.edit = null;
-  // jasem@leceylan.ae (owner) stays signed in: no inactivity logout
-  if (user && String(user.email || '').toLowerCase() === 'jasem@leceylan.ae') stopIdle();
+  // the owner and Rashid (the AI operations assistant) stay signed in: no inactivity logout
+  if (user && ['jasem@leceylan.ae', 'rashid@leceylan.ae'].includes(String(user.email || '').toLowerCase())) stopIdle();
   else if (user) startIdle(async () => { try { await wlSignOut('timeout'); } catch (e) { } signOut(auth); location.hash = ''; }); else { stopIdle(); try { sessionStorage.removeItem('lc_fp_seen'); } catch (e) { } }
   if (!user) { if (/^#\/(register|unsub)/.test(location.hash)) root.innerHTML = publicView(location.hash); else publicOrLogin(); return; }
   root.innerHTML = '<div class="boot">Opening the register…</div>';
