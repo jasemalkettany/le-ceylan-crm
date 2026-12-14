@@ -150,7 +150,24 @@ function portalRec(q, t) { const occ = (occPrices(q, t) || []).filter(o => isFin
     inclusions: q.inclusions || '', exclusions: q.exclusions || '', inclusionsAr: q.inclusionsAr || '', exclusionsAr: q.exclusionsAr || '', terms: q.terms || '', termsAr: q.termsAr || '', misc: (q.misc || []).map(m => ({ item: m.item || '', desc: m.desc || '' })),
     perPax: Math.round(num(t.perPax) * 100) / 100, total: Math.round(num(t.sell) * 100) / 100, occ })); }
 export function daysFollow(q) { const sig = routeSig(q); if (!(q.program || []).length) { q.program = daysFromRoute(q); q.progSig = sig; q.progAuto = JSON.stringify(q.program); return; }
-  if (q.progSig === sig) return; if (q.progAuto && q.progAuto === JSON.stringify(q.program)) { q.program = daysFromRoute(q); q.progSig = sig; q.progAuto = JSON.stringify(q.program); } else q.progStale = true; }
+  if (q.progSig === sig) return; if (q.progAuto && q.progAuto === JSON.stringify(q.program)) { q.program = daysFromRoute(q); q.progSig = sig; q.progAuto = JSON.stringify(q.program); return; }
+  if (renameDays(q, sig)) return; q.progStale = true; }
+/* days edited by hand: when the route only swapped one place for another (same days, same trips), put the new place name into the days and keep the edits */
+const escRx = s => String(s).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+export function renameDays(q, sig) {
+  let old; try { old = JSON.parse(q.progSig || ''); } catch (e) { return false; }
+  const nw = JSON.parse(sig); if (!Array.isArray(old) || old[0] !== nw[0] || (old[1] || []).length !== nw[1].length) return false;
+  const map = {};
+  const pair = (a, b) => { a = String(a || '').trim(); b = String(b || '').trim(); if (a === b) return true; if (!a || !b || /^airport$/i.test(a) || /^airport$/i.test(b)) return false; if (map[a] && map[a] !== b) return false; map[a] = b; return true; };
+  for (let i = 0; i < nw[1].length; i++) { const o = old[1][i] || [], n = nw[1][i];
+    if (!pair(o[0], n[0]) || !pair(o[1], n[1]) || (o[2] || '') !== (n[2] || '') || !pair(o[3], n[3]) || !pair(o[4], n[4]) || JSON.stringify(o[5] || []) !== JSON.stringify(n[5] || [])) return false; }
+  const keys = Object.keys(map); if (!keys.length) return false;
+  if (new Set(Object.values(map)).size !== keys.length) return false; // two places merged into one: leave it to the person
+  const rx = new RegExp(keys.sort((a, b) => b.length - a.length).map(escRx).join('|'), 'gi');
+  const low = Object.fromEntries(keys.map(k => [k.toLowerCase(), map[k]]));
+  const sw = t => t == null ? t : String(t).replace(rx, m => low[m.toLowerCase()] || m);
+  q.program = (q.program || []).map(d => ({ ...d, title: sw(d.title), description: sw(d.description), overnight: sw(d.overnight) }));
+  q.progSig = sig; q.progStale = false; return true; }
 
 /* ---------- step 1: start ---------- */
 function agentBox(q) {
