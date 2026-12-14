@@ -151,7 +151,21 @@ function portalRec(q, t) { const occ = (occPrices(q, t) || []).filter(o => isFin
     perPax: Math.round(num(t.perPax) * 100) / 100, total: Math.round(num(t.sell) * 100) / 100, occ })); }
 export function daysFollow(q) { const sig = routeSig(q); if (!(q.program || []).length) { q.program = daysFromRoute(q); q.progSig = sig; q.progAuto = JSON.stringify(q.program); return; }
   if (q.progSig === sig) return; if (q.progAuto && q.progAuto === JSON.stringify(q.program)) { q.program = daysFromRoute(q); q.progSig = sig; q.progAuto = JSON.stringify(q.program); return; }
-  if (renameDays(q, sig)) return; q.progStale = true; }
+  if (renameDays(q, sig)) return; overnightFollow(q); q.progStale = true; }
+/* whatever else changed, each night's place follows the route: the day's overnight and the place at the start of its title */
+export function overnightFollow(q) {
+  const nights = nightsBetween(q.arrival, q.departure) || Math.max(0, (q.route || []).length - 1); let ch = false;
+  const swapped = {};
+  q.program = (q.program || []).map((d, i) => { const r = (q.route || [])[i]; if (!r) return d;
+    // a travel day out of a place that was swapped earlier: "Nusa Dua to Ubud" becomes "Seminyak to Ubud"
+    const from = String(r.from || '').trim(); const was = Object.keys(swapped).find(k => swapped[k].toLowerCase() === from.toLowerCase());
+    if (was && d.title && new RegExp(escRx(was), 'i').test(d.title)) { d = { ...d, title: String(d.title).replace(new RegExp(escRx(was), 'i'), from) }; ch = true; }
+    if (i >= nights) return d; const place = String(r.to || r.from || '').trim(); const ov = String(d.overnight || '').trim();
+    if (!place || !ov || ov.toLowerCase() === place.toLowerCase() || /airport/i.test(place)) return d;
+    const isArea = !ov.includes(','); const oldPlace = isArea ? ov : ov.split(',').pop().trim(); if (!oldPlace || oldPlace.toLowerCase() === place.toLowerCase()) return d;
+    ch = true; swapped[oldPlace] = place; const rx = new RegExp(escRx(oldPlace), 'i');
+    return { ...d, overnight: isArea ? place : ov.replace(rx, place), title: d.title == null ? d.title : String(d.title).replace(rx, place) }; });
+  return ch; }
 /* days edited by hand: when the route only swapped one place for another (same days, same trips), put the new place name into the days and keep the edits */
 const escRx = s => String(s).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 export function renameDays(q, sig) {
