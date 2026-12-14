@@ -998,3 +998,13 @@ select{padding-right:30px!important;text-overflow:ellipsis}
 html.chatapp .tabbar,html.chatapp .hdr #coSel,html.chatapp .hdr #q,html.chatapp .hdr .workbar,html.chatapp .hdr [data-act="menu"],html.chatapp .hdr [data-act="goBack"]{display:none!important}
 html.chatapp body{padding-bottom:env(safe-area-inset-bottom)}
 @media(max-width:760px){html.chatapp body.chatopen .chpane{bottom:env(safe-area-inset-bottom)}}
+
+/* WhatsApp inbox (Rashid) */
+.warow .wameta{font-size:11px;margin-top:2px}.warow.on .wameta{color:#E3EDF6}
+.wahead{display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-weight:400;color:var(--ink)}.wahead select{width:auto;font-size:13px;padding:4px 8px}
+.wahead .chback{display:none}
+.msg.wanote{align-self:center;background:#FFFAEB;border:1px dashed #FEC84B;max-width:86%}
+.msg.wapend{border:2px dashed #F79009;background:#FFFCF5}.msg.warej{opacity:.5}
+.wapprove{margin-top:8px;border-top:1px solid var(--line);padding-top:6px}
+em.wab{font-style:normal;background:#25D366;color:#fff;border-radius:99px;font-size:11px;padding:1px 7px;margin-left:6px}
+@media(max-width:760px){.wahead .chback{display:inline-block}}

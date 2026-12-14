@@ -1,1 +1,0 @@
-import{b as a,c as b,d as c,e as d,f as e,g as f,h as g,i as h,j as i}from"./chunk-R37KPQSE.js";import"./chunk-3EBGWFUJ.js";export{e as badPhones,h as cleanLogo,b as countryCode,a as flagImg,f as initPhoneFlags,g as initPickers,c as startIdle,d as stopIdle,i as whiteLogo};

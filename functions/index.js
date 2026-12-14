@@ -257,3 +257,6 @@ ff.cloudEvent('taskPush', async ce => {
   const by = ((await db.doc('users/' + (t.by || 'x')).get()).data() || {}).name || 'The management';
   await pushTo(db, [t.assignee], { title: `New task from ${by}`, body: (t.title || '') + (t.due ? ' · due ' + t.due : ''), link: CRM + '#/tasks', tag: 'task-' + id });
 });
+
+// Rashid: WhatsApp Cloud API + OpenAI (whatsapp.js)
+require('./whatsapp.js')(ff, pushTo);

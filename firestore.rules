@@ -78,6 +78,25 @@ service cloud.firestore {
     match /attendance/{id} { allow read: if can('hr') || (isStaff() && resource.data.userId == request.auth.uid); allow write: if can('hr') || (isStaff() && request.resource.data.userId == request.auth.uid); }
 
     // tasks and team chat: staff only; direct messages only for their two members
+    // WhatsApp (Rashid): settings for staff to read, admins to change; keys are write-only (only the server reads them)
+    match /wa/settings { allow read: if isStaff(); allow write: if isAdmin(); }
+    match /waSecrets/{d} { allow read: if false; allow create, update: if isBoss(); }
+    function waApprover() { return isAdmin() || request.auth.uid in get(/databases/$(database)/documents/wa/settings).data.get('approvers', []); }
+    match /waConvs/{c} {
+      allow read: if isStaff();
+      allow update: if isStaff() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'assignee', 'aiPaused', 'pausedBy', 'pausedAt', 'unread', 'readBy', 'readAt', 'awaiting', 'urgent', 'resolvedAt', 'resolvedBy', 'tags']);
+      match /msgs/{m} {
+        allow read: if isStaff();
+        allow create: if isStaff() && request.resource.data.by == request.auth.uid && ((request.resource.data.dir == 'note') || (request.resource.data.dir == 'out' && request.resource.data.status == 'queued'));
+        allow update: if waApprover() && resource.data.status == 'pending_approval' && request.resource.data.status in ['queued', 'rejected']
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'text', 'edited', 'approvedBy', 'approvedAt', 'approvedDraft', 'rejectedBy', 'rejectedAt']);
+      }
+    }
+    match /waKnow/{id} { allow read: if isStaff(); allow write: if isAdmin(); }
+    match /waUsage/{id} { allow read: if isAdmin(); }
+    match /waErrors/{id} { allow read: if isAdmin(); }
+    match /waLeads/{id} { allow read: if isStaff(); allow update: if isStaff(); allow delete: if isAdmin(); }
+    match /waTests/{id} { allow create: if isAdmin() && request.resource.data.by == request.auth.uid; allow read: if isAdmin(); }
     match /tasks/{id} { allow read, create, update: if isStaff(); allow delete: if isAdmin() || (isStaff() && resource.data.by == request.auth.uid); }
     function chOk(cid) { return isStaff() && (get(/databases/$(database)/documents/channels/$(cid)).data.dm == false || request.auth.uid in get(/databases/$(database)/documents/channels/$(cid)).data.members); }
     match /channels/{cid} {

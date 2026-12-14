@@ -25,8 +25,9 @@ import { CO_A } from './company.js';
 import { AGT_A, agentCan, isAgencyAdmin } from './agentteam.js';
 import { securityGate, finishEmailLink, savePassword } from './security.js';
 import { CT_A, blankContract, ctAllowed } from './contracts.js';
-import { startIdle, stopIdle, initPickers, badPhones, cleanLogo } from './ux.js';
+import { startIdle, stopIdle, initPickers, badPhones, cleanLogo, noIdleFor } from './ux.js';
 import { STUDIO_A, publicView, importContacts, publicHome } from './studio.js';
+import { WA_A, waStart, waStop } from './wa.js';
 const HOST = location.hostname; const ON_CRM = /^crm\./.test(HOST); const ON_OWN = /leceylan\.ae$/.test(HOST); const ON_AGENTS = /^agents\./.test(HOST);
 // agents.leceylan.ae is the agent portal, crm.leceylan.ae is strictly for our team, www.leceylan.ae is the public site.
 // Switch AGENTS_LIVE on once agents.leceylan.ae points to the agent portal (DNS).
@@ -120,9 +121,9 @@ const MODS_STAFF = [
   { k: 'rates', label: 'Rates & supply', icon: 'hotelRates', items: [['rateSheet', 'Rate sheet'], ['rateUpload', 'Upload rates'], ['slkit', 'Package builder: areas & route order'], ['hotelRates', 'Hotels & Rates'], ['hotelReport', 'Hotels report'], ['transportRates', 'Transport & Tours'], ['sldist', 'Sri Lanka distances'], ['activityRates', 'Activities'], ['guideRates', 'Guides'], ['hotels', 'Hotels'], ['suppliers', 'Suppliers'], ['dayplans', 'Day plans'], ['itineraries', 'Itineraries'], ['offers', 'Portal Offers'], ['approvals', 'Waiting approval']] },
   { k: 'finance', label: 'Finance', icon: 'finance', items: [['finance/sales', 'Sales'], ['finance/recv', 'Invoices'], ['finance/remind', 'Payment reminders'], ['pastbookings', 'Past bookings'], ['finance/customers', 'Customers'], ['finance/pay', 'Bills & expenses'], ['finance/aging', 'Reports'], ['books/home', 'Books (accounting)'], ['finance/qb', 'QuickBooks']] },
   { k: 'hr', label: 'HR', icon: 'users', items: [['myfile', 'My file'], ['employees', 'Employees'], ['leave', 'Leave'], ['attendance', 'Attendance'], ['hrCompany', 'Company'], ['hrDocs', 'Company documents'], ['hrRequests', 'Service requests'], ['expiries', 'Expiry alerts']] },
-  { k: 'chat', label: 'Chat & tasks', icon: 'requests', items: [['inbox', 'Inbox'], ['chat', 'Team chat'], ['tasks', 'Tasks'], ['mysig', 'My email signature']] },
+  { k: 'chat', label: 'Chat & tasks', icon: 'requests', items: [['inbox', 'Inbox'], ['wa', 'WhatsApp'], ['chat', 'Team chat'], ['tasks', 'Tasks'], ['mysig', 'My email signature']] },
   { k: 'contracts', label: 'Contracts', icon: 'contracts', items: [['contracts', 'All contracts'], ['ctemplates', 'Contract templates']] },
-  { k: 'admin', label: 'Admin', icon: 'settings', items: [['users', 'Team & Users'], ['teams', 'Teams & permissions'], ['worklog', 'Work log'], ['company', 'Company details'], ['approvals', 'Approvals'], ['settings', 'Settings'], ['portalset', 'Agent portal'], ['website', 'Website'], ['contacts', 'Agent contacts'], ['campaigns', 'Email campaigns']] },
+  { k: 'admin', label: 'Admin', icon: 'settings', items: [['users', 'Team & Users'], ['rashid', 'Rashid (AI)'], ['teams', 'Teams & permissions'], ['worklog', 'Work log'], ['company', 'Company details'], ['approvals', 'Approvals'], ['settings', 'Settings'], ['portalset', 'Agent portal'], ['website', 'Website'], ['contacts', 'Agent contacts'], ['campaigns', 'Email campaigns']] },
 ];
 /* which section's rights apply on a page: quotations follow the stronger of Sales/Operations; operations may add (not change) agents and non-hotel services */
 const LV = k => (globalThis.__lvl ? globalThis.__lvl(k) : 2);
@@ -153,7 +154,7 @@ function tabBar() {
   const T = isStaff() ? [['dashboard', 'Home', 'dashboard'], ['quotes', 'Quotations', 'quotes'], ['bookings', 'Bookings', 'bookings'], ['chat', 'Chat', 'requests']]
     : [['home', 'Home', 'home'], ['hotels', 'Hotels', 'hotelRates'], ['requests', 'Requests', 'requests'], ['bookings', 'Bookings', 'bookings']].filter(([k]) => k === 'home' || k === 'hotels' || canSee(k));
   return `<nav class="tabbar" id="tabbar">${T.map(([h, l, i]) => `<a href="#/${h}" data-tab="${h}">${ico(i)}<span>${l}</span>${h === 'chat' ? '<em class="badge" id="chatBadge2" hidden></em>' : ''}</a>`).join('')}<button type="button" data-act="menu" data-tab="_more"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg><span>More</span></button></nav>`; }
-const ADMIN_ONLY = ['registrations', 'agentActivity', 'slkit', 'approvals', 'rateUpload'];
+const ADMIN_ONLY = ['registrations', 'agentActivity', 'slkit', 'approvals', 'rateUpload', 'rashid'];
 /* once a booking is paid its tax invoice is issued: the team (no finance edit) cannot change it; the change goes to the management for approval */
 const TAX_FIELDS = ['invoiceNo', 'invoiceDate', 'invTerms', 'dueDate', 'invoiceItems', 'invoiceLines', 'invoiceNote', 'credits', 'currency', 'payLink'];
 async function taxGuard(rec, by) {
@@ -190,9 +191,9 @@ function loginView(msg = '') {
 initPickers();
 const FIRST = new URLSearchParams(location.search).get('first');
 if (FIRST) firstLoginPage(root, FIRST); else if (setPwToken()) setPwPage(root); else finishEmailLink().catch(() => {}).finally(() => onAuthStateChanged(auth, async user => {
-  stopAll(); stopChat(); S.user = user; S.me = null; UI.edit = null;
-  // the owner and Rashid (the AI operations assistant) stay signed in: no inactivity logout
-  if (user && ['jasem@leceylan.ae', 'rashid@leceylan.ae'].includes(String(user.email || '').toLowerCase())) stopIdle();
+  stopAll(); stopChat(); waStop(); S.user = user; S.me = null; UI.edit = null;
+  // logins listed in NO_IDLE (ux.js) stay signed in: no inactivity logout
+  if (user && noIdleFor(user.email)) stopIdle();
   else if (user) startIdle(async () => { try { await wlSignOut('timeout'); } catch (e) { } signOut(auth); location.hash = ''; }); else { stopIdle(); try { sessionStorage.removeItem('lc_fp_seen'); } catch (e) { } }
   if (!user) { if (/^#\/(register|unsub)/.test(location.hash)) root.innerHTML = publicView(location.hash); else publicOrLogin(); return; }
   root.innerHTML = '<div class="boot">Opening the register…</div>';
@@ -205,7 +206,7 @@ if (FIRST) firstLoginPage(root, FIRST); else if (setPwToken()) setPwPage(root); 
   if (CRM_LIVE && ON_OWN && isStaff() && ON_AGENTS) { await signOut(auth); loginView('This is a Le Ceylan team login. Please use crm.leceylan.ae.'); return; }
   if (CRM_LIVE && ON_OWN && isStaff() && !ON_CRM) { location.href = CRM_URL; return; }
   if (ON_OWN && !isStaff() && (ON_CRM || (AGENTS_LIVE && !ON_AGENTS))) { await signOut(auth); location.href = AGENT_URL; return; }
-  const open = () => { uiLoad(); shell(); startData(onData); try { wlStart(); } catch (e) { } try { if (!isStaff() && !sessionStorage.getItem('lcAlog_' + user.uid)) { sessionStorage.setItem('lcAlog_' + user.uid, '1'); alog('login', (navigator.userAgent.match(/iPhone|iPad|Android|Mac|Windows/) || ['web'])[0]); } } catch (e) { } vpnGuard(); if (isStaff()) startChat(onChat);
+  const open = () => { uiLoad(); shell(); startData(onData); try { wlStart(); } catch (e) { } try { if (isStaff()) setTimeout(waStart, 1500); } catch (e) { } try { if (!isStaff() && !sessionStorage.getItem('lcAlog_' + user.uid)) { sessionStorage.setItem('lcAlog_' + user.uid, '1'); alog('login', (navigator.userAgent.match(/iPhone|iPad|Android|Mac|Windows/) || ['web'])[0]); } } catch (e) { } vpnGuard(); if (isStaff()) startChat(onChat);
     if (!location.hash || location.hash === '#/') location.hash = isStaff() ? '#/dashboard' : '#/home'; else route(); };
   if (!S.me._preview && !(await securityGate(user, S.me, root, open))) return;
   open();
@@ -561,7 +562,7 @@ function readAccess(box, role) {
 
 /* ---------- actions ---------- */
 const A = MORE_A; setAmendHost(A); UI.saveQuote = () => A.saveQuote(); UI.toBooking = () => A.toBooking();
-Object.assign(A, AA_ACTS, WL_A, IB_A, PKG_A, PEOPLE_A, SIG_A, FU_A, ML_A, BV_A, HRPT_A, AGENTBK_A, CHAT_A, QM_A);
+Object.assign(A, AA_ACTS, WL_A, IB_A, PKG_A, PEOPLE_A, SIG_A, FU_A, ML_A, BV_A, HRPT_A, AGENTBK_A, CHAT_A, QM_A, WA_A);
 for (const k of ['saveQuote', 'saveBooking', 'saveSimple']) { const f = A[k]; if (f) A[k] = async function (...a) { for (let w = 0; UI.autoSaving && w < 50; w++) await new Promise(res => setTimeout(res, 100)); clearTimeout(UI.qAutoT); const e = UI.edit; const before = e?.rec ? JSON.stringify(e.rec).length : 0; const r = await f.apply(this, a); if (e && (e.rec?.id || !before)) e.dirty = false; return r; }; }
 Object.assign(A, {
   menu() { const sub = $('#sub'); if (!sub) return; const open = !sub.classList.contains('open');

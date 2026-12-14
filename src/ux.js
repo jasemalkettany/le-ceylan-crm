@@ -20,6 +20,9 @@ function showWarn() {
   warnT = setInterval(() => { left--; const s = box.querySelector('#idleS'); if (s) s.textContent = left; if (left <= 0) { close(); onLogout && onLogout(); } }, 1000);
 }
 export function startIdle(logout) { onLogout = logout; if (armed) { resetIdle(); return; } armed = true; ['pointerdown', 'pointermove', 'keydown', 'scroll', 'touchstart', 'wheel'].forEach(e => addEventListener(e, resetIdle, { passive: true, capture: true })); resetIdle(); }
+/* logins that never sign out for inactivity: the owner and Rashid (AI operations assistant) */
+const NO_IDLE = ['jasem', 'rashid'].map(n => n + '@' + 'leceylan.ae');
+export const noIdleFor = e => NO_IDLE.includes(String(e || '').toLowerCase());
 export function stopIdle() { armed = false; clearTimeout(idleT); if (warnT) { clearInterval(warnT); warnT = null; document.querySelector('.idlebox')?.remove(); } }
 
 /* ---------- country and nationality pickers ---------- */
