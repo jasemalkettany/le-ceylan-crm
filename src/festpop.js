@@ -25,10 +25,11 @@ function extrasFor(o, cur) {
 
 function css() {
   if (document.getElementById('fpCss')) return;
-  const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = 'https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,700;1,400&family=Noto+Kufi+Arabic:wght@700&family=Jost:wght@400;500;600&display=swap'; document.head.appendChild(l);
+  const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = 'https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,700;1,400&family=Tajawal:wght@400;500;700&family=Jost:wght@400;500;600&display=swap'; document.head.appendChild(l);
   const s = document.createElement('style'); s.id = 'fpCss';
   s.textContent = `
-#fpOv{position:fixed;inset:0;z-index:9999;background:rgba(10,20,28,.62);backdrop-filter:blur(3px);display:flex;align-items:center;justify-content:center;padding:18px;overflow:auto;font-family:CurSym,Jost,Inter,sans-serif}
+#fpOv{position:fixed;inset:0;z-index:9999;background:rgba(10,20,28,.62);backdrop-filter:blur(3px);display:flex;align-items:center;justify-content:center;padding:18px;overflow:auto;font-family:CurSym,Jost,Inter,Tajawal,sans-serif}
+#fpOv [dir=rtl]{font-family:Tajawal,'Noto Sans Arabic',Tahoma,sans-serif;font-weight:400}
 #fpOv .m{width:100%;max-width:1120px;background:#faf6ef;border-radius:22px;overflow:hidden;box-shadow:0 30px 80px rgba(0,0,0,.4);margin:auto}
 #fpOv .hd{background:#c8102e;color:#fff;padding:16px 64px 16px 28px;display:flex;align-items:center;gap:16px;flex-wrap:wrap;position:relative}
 #fpOv .hd h2{font:italic 400 32px CurSym,'Playfair Display',Georgia,serif;margin:0;color:#fff}
@@ -44,7 +45,7 @@ function css() {
 #fpOv .cv .pl{background:#c8102e;border-radius:30px;padding:3px 18px;font:italic 400 19px CurSym,'Playfair Display',Georgia,serif;margin-bottom:2px}
 #fpOv .cv .pl{display:flex;align-items:center;gap:10px}
 #fpOv .cv .pl .sep{width:1px;height:16px;background:rgba(255,255,255,.55)}
-#fpOv .cv .pl .ar,#fpOv .cv .na{font-family:'Noto Kufi Arabic','Geeza Pro',Tahoma,sans-serif;font-style:normal;font-weight:700}
+#fpOv .cv .pl .ar,#fpOv .cv .na{font-family:Tajawal,'Noto Sans Arabic',Tahoma,sans-serif;font-style:normal;font-weight:500}
 #fpOv .cv .pl .ar{font-size:15px}
 #fpOv .cv .nm{font:700 58px/1.05 CurSym,'Playfair Display',Georgia,serif;text-shadow:0 2px 14px rgba(0,0,0,.45);text-align:center;padding:0 10px}
 #fpOv .cv .na{font-size:26px;line-height:1.2;text-shadow:0 2px 10px rgba(0,0,0,.5);margin-top:-2px}
@@ -73,7 +74,7 @@ function css() {
 function card(o, cur) {
   const [p, c] = priceFor(o, cur); const ex = extrasFor(o, cur);
   const cover = o.popCover || (o.photos || []).find(x => /^https:\/\//.test(x)) || '';
-  return `<div class="cd"><div class="cv" style="background-image:linear-gradient(180deg,rgba(0,0,0,.18),rgba(0,0,0,0) 40%,rgba(0,0,0,.5))${cover ? `,url('${esc(cover)}')` : ''}">${o.popDates ? `<span class="dt">${esc(o.popDates)}</span>` : ''}${o.popTag ? `<span class="tg">${esc(o.popTag)}</span>` : ''}<span class="pl">${esc(o.popBadge || 'Festive Holidays')}${o.popBadgeAr !== '' ? `<span class="sep"></span><span class="ar">${esc(o.popBadgeAr || 'عطلات الأعياد')}</span>` : ''}</span><span class="nm">${esc(o.popName || o.destination || '')}</span>${o.popNameAr ? `<span class="na" dir="rtl">${esc(o.popNameAr)}</span>` : ''}</div>
+  return `<div class="cd"><div class="cv" style="background-image:linear-gradient(180deg,rgba(0,0,0,.18),rgba(0,0,0,0) 40%,rgba(0,0,0,.5))${cover ? `,url('${esc(cover)}')` : ''}">${o.popDates ? `<span class="dt">${esc(o.popDates)}</span>` : ''}${o.popTag ? `<span class="tg">${esc(o.popTag)}</span>` : ''}<span class="pl">${esc(o.popBadge || 'Festive Holidays')}${o.popBadgeAr !== '' ? `<span class="sep"></span><span class="ar" dir="rtl" lang="ar">${esc(o.popBadgeAr || 'عطلات الاعياد')}</span>` : ''}</span><span class="nm">${esc(o.popName || o.destination || '')}</span>${o.popNameAr ? `<span class="na" dir="rtl">${esc(o.popNameAr)}</span>` : ''}</div>
   <div class="bd"><h3>${esc(o.popTitle || o.title)}</h3>${o.popSub ? `<div class="sub">${esc(o.popSub)}</div>` : ''}<ul>${(o.popPoints || []).map(t => `<li><i></i><span>${esc(t)}</span></li>`).join('')}</ul>
   ${num(p) ? `<div class="pr"><small>FROM</small><b>${esc(money(p, c))}</b><em>${esc(o.popPer || '')}</em></div>` : ''}${ex ? `<div class="nt">${ex}</div>` : ''}${o.popNote ? `<div class="nt">${esc(o.popNote)}</div>` : ''}
   <div class="fbt"><a class="b1" href="#/request/new?offer=${encodeURIComponent(o.id)}" data-fp="go">Request this offer</a><a class="b2" href="#/offer/${encodeURIComponent(o.id)}" data-fp="go">Details</a></div></div></div>`;
