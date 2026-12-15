@@ -86,14 +86,17 @@ ff.cloudEvent('mailQueueRaw', async ce => {
 const { ImapFlow } = require('imapflow');
 const { simpleParser } = require('mailparser');
 const BOXES = [
-  { key: 'lc', user: 'reservation@leceylan.me', host: 'mail.leceylan.me', env: 'LC_SMTP_PASS' },
+  { key: 'lc', user: 'reservation@leceylan.me', host: 'd3629.lon1.stableserver.net', env: 'LC_SMTP_PASS' }, // leceylan.me mail server (MX); mail.leceylan.me does not exist
   { key: 'cv', user: 'reservation@curativevacations.com', host: 'mail.curativevacations.com', env: 'CV_SMTP_PASS' },
 ];
 const refOf = s => (String(s || '').match(/\b(?:LCD|LCB|LCL|CV)[\/-]?\d{2}[\/-]?\d{3,6}\b|\bPF-\d{3,6}\b|\bCV\d{2}-\d{4,6}\b/i) || [''])[0].toUpperCase();
 async function pullBox(b, db) {
   const pass = process.env[b.env]; if (!pass) return { box: b.key, error: 'no password' };
   const st = db.doc('inboxState/' + b.key); const s0 = (await st.get()).data() || {};
-  const c = new ImapFlow({ host: b.host, port: 993, secure: true, auth: { user: b.user, pass }, logger: false, socketTimeout: 40000 });
+  // same server the CRM sends from (Settings → companies → SMTP host), else the default above
+  const cos = ((await db.doc('settings/main').get()).data() || {}).companies || [];
+  const co = cos.find(x => b.key === 'cv' ? /curative/i.test(x.name || '') : !/curative/i.test(x.name || '')) || {};
+  const c = new ImapFlow({ host: co.smtpHost || b.host, port: 993, secure: true, auth: { user: b.user, pass }, logger: false, socketTimeout: 40000 });
   let added = 0, last = s0.lastUid || 0, uv = s0.uidValidity || 0;
   await c.connect();
   try {
