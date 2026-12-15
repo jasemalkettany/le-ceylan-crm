@@ -1,7 +1,7 @@
 /* WhatsApp inside the CRM, answered by Rashid (AI Tours & Operations Manager) and the team.
  *   #/wa        inbox: conversations, filters, statuses, assignment, notes, approvals, AI pause / take over
  *   #/rashid    admin: dashboard, settings, knowledge base, keys & connection, try Rashid, leads
- * The server side is functions/whatsapp.js (Meta WhatsApp Cloud API + OpenAI, no third party). */
+ * The server side is functions/whatsapp.js (Meta WhatsApp Cloud API + Claude API, no third party). */
 import { db, doc, getDoc, setDoc, collection, onSnapshot, query, orderBy, limit, getDocs, where } from './fb.js';
 import { S, UI, $, esc, toast, isAdmin, userName, openModal, closeModal, photoTag, hydratePhotos } from './core.js';
 import { V } from './staff.js';
@@ -9,7 +9,7 @@ import { uploadFile, downloadFile } from './chat.js';
 
 const W = { convs: new Map(), msgs: [], open: '', unsub: [], msgUnsub: null, set: null, started: false, usage: {}, know: [], leads: [], errors: [], since: new Date().toISOString() };
 const isBoss = () => S.me?.role === 'admin' && S.me?.active !== false;
-const cfgW = () => ({ mode: 'manual', aiOn: false, name: 'Rashid', title: 'AI Tours & Operations Manager', model: 'gpt-6.1-terra', modelComplex: 'gpt-6.2-sol', ...(W.set || {}) });
+const cfgW = () => ({ mode: 'manual', aiOn: false, name: 'Rashid', title: 'AI Tours & Operations Manager', ...(W.set || {}), model: MODELS.includes((W.set || {}).model) ? W.set.model : 'claude-haiku-5-5', modelComplex: MODELS.includes((W.set || {}).modelComplex) ? W.set.modelComplex : 'claude-sonnet-5-5' });
 const canApprove = () => isAdmin() || (cfgW().approvers || []).includes(S.user?.uid);
 const seePhone = () => isAdmin();
 const t2 = a => a ? new Date(a).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }) : '';
@@ -183,16 +183,16 @@ function dash() {
     ${card(avg == null ? '–' : avg < 90 ? avg + ' s' : Math.round(avg / 60) + ' min', 'Average response time today')}${card(d.inquiries || 0, 'Inquiries created today')}
     ${card(`${d.outAi || 0} / ${d.outHuman || 0}`, 'Sent today: AI / team')}</div>
   <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:12px">
-    <div class="card"><h2>OpenAI</h2><table class="tbl"><tr><td>Today</td><td><b>${usd(d.aiCostUsd)}</b> · ${d.aiCalls || 0} calls · ${((d.aiTokIn || 0) + (d.aiTokOut || 0)).toLocaleString()} tokens</td></tr><tr><td>This month</td><td><b>${usd(m.aiCostUsd)}</b> of ${usd(s.monthlyBudgetUsd ?? 50)} budget</td></tr><tr><td>Replies today</td><td>${d.aiReplies || 0} of ${s.dailyMaxReplies ?? 300} allowed</td></tr></table><p class="note">Estimated from the token counts and the prices in Settings.</p></div>
+    <div class="card"><h2>Claude API</h2><table class="tbl"><tr><td>Today</td><td><b>${usd(d.aiCostUsd)}</b> · ${d.aiCalls || 0} calls · ${((d.aiTokIn || 0) + (d.aiTokOut || 0)).toLocaleString()} tokens</td></tr><tr><td>This month</td><td><b>${usd(m.aiCostUsd)}</b> of ${usd(s.monthlyBudgetUsd ?? 50)} budget</td></tr><tr><td>Replies today</td><td>${d.aiReplies || 0} of ${s.dailyMaxReplies ?? 300} allowed</td></tr></table><p class="note">Estimated from the token counts and the prices in Settings.</p></div>
     <div class="card"><h2>WhatsApp</h2><table class="tbl"><tr><td>Delivered today</td><td>${d.waDelivered || 0} (billable ${['service', 'utility', 'marketing', 'authentication'].reduce((n, k) => n + (d['waBill_' + k] || 0), 0)})</td></tr><tr><td>Cost today</td><td><b>${aed(waCost(d, s))}</b></td></tr><tr><td>Cost this month</td><td><b>${aed(waCost(m, s))}</b></td></tr><tr><td>Failed this month</td><td>${m.waFailed || 0}</td></tr></table><p class="note">Since 1 Oct 2026 Meta charges replies too; the first 1,000 service messages a month per number are free. Meta marks each message billable or not.</p></div>
     <div class="card"><h2>Errors</h2>${W.errors.length ? `<table class="tbl">${W.errors.slice(0, 10).map(e => `<tr><td class="note">${esc((e.at || '').slice(5, 16).replace('T', ' '))}</td><td>${esc(e.where)}: ${esc(e.msg)}</td></tr>`).join('')}</table>` : '<p class="note">No errors.</p>'}</div></div>
-  <div class="card"><h2>Last 14 days</h2><table class="tbl"><tr><th>Day</th><th>In</th><th>AI sent</th><th>Team sent</th><th>Inquiries</th><th>OpenAI</th><th>WhatsApp</th></tr>${Object.values(W.usage).filter(x => x.day).sort((a, b) => b.day.localeCompare(a.day)).slice(0, 14).map(x => `<tr><td>${esc(x.day)}</td><td>${x.waIn || 0}</td><td>${x.outAi || 0}</td><td>${x.outHuman || 0}</td><td>${x.inquiries || 0}</td><td>${usd(x.aiCostUsd)}</td><td>${aed(waCost(x, s))}</td></tr>`).join('')}</table></div>`;
+  <div class="card"><h2>Last 14 days</h2><table class="tbl"><tr><th>Day</th><th>In</th><th>AI sent</th><th>Team sent</th><th>Inquiries</th><th>Claude</th><th>WhatsApp</th></tr>${Object.values(W.usage).filter(x => x.day).sort((a, b) => b.day.localeCompare(a.day)).slice(0, 14).map(x => `<tr><td>${esc(x.day)}</td><td>${x.waIn || 0}</td><td>${x.outAi || 0}</td><td>${x.outHuman || 0}</td><td>${x.inquiries || 0}</td><td>${usd(x.aiCostUsd)}</td><td>${aed(waCost(x, s))}</td></tr>`).join('')}</table></div>`;
 }
-const MODELS = ['gpt-6.1-terra', 'gpt-6-luna', 'gpt-5.4-mini', 'gpt-4.1-mini', 'gpt-6.2-sol', 'gpt-6.1-sol'];
+const MODELS = ['claude-haiku-5-5', 'claude-sonnet-5-5', 'claude-opus-5-5'];
 function settingsTab() {
   const s = cfgW(), team = S.users.filter(u => u.role !== 'agent' && u.active !== false);
   const sel = (n, v, opts) => `<select name="${n}">${opts.map(([k, l]) => `<option value="${esc(k)}" ${String(v) === String(k) ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select>`;
-  const prices = { 'gpt-6.1-terra': [1, 5], 'gpt-6.2-sol': [2, 10], 'gpt-6-luna': [0.1, 0.5], 'gpt-5.4-mini': [0.75, 4.5], 'gpt-4.1-mini': [0.4, 1.6], 'gpt-6.1-sol': [2, 10], ...(s.prices || {}) };
+  const prices = { 'claude-haiku-5-5': [0.1, 0.5], 'claude-sonnet-5-5': [2, 10], 'claude-opus-5-5': [4, 20] };
   return `<form id="rsForm" class="card"><h2>Rashid on WhatsApp</h2>
     <div class="row" style="gap:10px;flex-wrap:wrap;margin-bottom:10px"><button type="button" class="btn ${s.aiOn ? '' : 'p'}" data-act="rsToggle">${s.aiOn ? '⏸ Switch Rashid off' : '▶ Switch Rashid on'}</button><button type="button" class="btn" style="${s.emergencyStop ? '' : 'background:#D92D20;color:#fff;border-color:#D92D20'}" data-act="rsStop">${s.emergencyStop ? '✅ Release emergency stop' : '⛔ Emergency stop (everything)'}</button></div>
     <div class="grid">
@@ -203,7 +203,7 @@ function settingsTab() {
       <label>Use the complex model above (characters)<input name="complexChars" type="number" value="${esc(s.complexChars ?? 500)}"></label>
       <label>Languages (comma separated)<input name="languages" value="${esc((s.languages || ['English', 'Arabic']).join(', '))}"></label>
       <label>Longest reply (characters)<input name="maxChars" type="number" value="${esc(s.maxChars ?? 700)}"></label>
-      <label>Monthly OpenAI budget (USD)<input name="monthlyBudgetUsd" type="number" step="1" value="${esc(s.monthlyBudgetUsd ?? 50)}"></label>
+      <label>Monthly Claude API budget (USD)<input name="monthlyBudgetUsd" type="number" step="1" value="${esc(s.monthlyBudgetUsd ?? 50)}"></label>
       <label>Most AI replies per day<input name="dailyMaxReplies" type="number" value="${esc(s.dailyMaxReplies ?? 300)}"></label>
       <label>Wait before replying (seconds)<input name="delaySec" type="number" value="${esc(s.delaySec ?? 8)}"></label>
       <label>Inquiries go to (task)${sel('opsAssignee', s.opsAssignee || '', [['', '— nobody —'], ...team.map(u => [u.id, u.name || u.email])])}</label>
@@ -229,11 +229,11 @@ function knowTab() {
 function keysTab() {
   const s = cfgW(), k = s.keys || {}; const ok = v => v ? `<span style="color:#067647">✓ saved ${esc(v)}</span>` : '<span style="color:#B42318">not saved</span>';
   return `<form id="keyForm" class="card"><h2>Keys</h2><p class="note">Keys are stored on the server and can never be read back in the browser, not even by you: you only see that one is saved. To change a key, type a new one.</p>
-    <div class="grid"><label>OpenAI API key ${ok(k.openai)}<input name="openaiKey" type="password" autocomplete="off" placeholder="sk-…"></label>
+    <div class="grid"><label>Claude API key (console.anthropic.com) ${ok(k.claude)}<input name="anthropicKey" type="password" autocomplete="off" placeholder="sk-ant-…"></label>
     <label>WhatsApp access token (system user) ${ok(k.waToken)}<input name="waToken" type="password" autocomplete="off"></label>
     <label>Meta App Secret ${ok(k.waAppSecret)}<input name="waAppSecret" type="password" autocomplete="off"></label>
     <label>Webhook verify token ${ok(k.waVerify)}<input name="waVerify" type="password" autocomplete="off" placeholder="any long random text"></label></div>
-    <button type="button" class="btn p" data-act="keySave">Save keys</button> <button type="button" class="btn" data-act="keyTest" data-id="openai">Test OpenAI</button></form>
+    <button type="button" class="btn p" data-act="keySave">Save keys</button> <button type="button" class="btn" data-act="keyTest" data-id="claude">Test Claude</button></form>
   <form id="idForm" class="card"><h2>WhatsApp IDs</h2><div class="grid"><label>Meta Business Account ID<input name="businessId" value="${esc(s.businessId || '')}"></label><label>WhatsApp Business Account ID<input name="wabaId" value="${esc(s.wabaId || '')}"></label><label>Phone number ID<input name="phoneNumberId" value="${esc(s.phoneNumberId || '')}"></label><label>App ID<input name="appId" value="${esc(s.appId || '')}"></label></div>
     <p class="note">Webhook address for Meta: <b>${esc(s.webhookUrl || 'appears here once the server part is installed')}</b> · fields: messages${s.coexist ? ', smb_message_echoes' : ''}</p>
     <button type="button" class="btn p" data-act="idSave">Save IDs</button> <button type="button" class="btn" data-act="keyTest" data-id="whatsapp">Test WhatsApp</button> <button type="button" class="btn" data-act="keyTest" data-id="subscribe">Subscribe the app to the number</button></form>
@@ -252,7 +252,7 @@ V.rashid = { title: 'Rashid (AI)', render(tab) {
   if (!isAdmin()) return '<div class="pagehead"><div><h1>No access</h1><p class="lead">Only admins supervise Rashid.</p></div></div>';
   waStart(); if (!W.rLoaded || Date.now() - W.rLoaded > 60e3) { W.rLoaded = Date.now(); loadRashid().catch(e => toast('Could not load: ' + (e.code || e.message))); }
   tab = tab || 'dash'; const s = cfgW();
-  return `<div class="pagehead"><div><h1>🤖 ${esc(s.name)} · ${esc(s.title)}</h1><p class="lead">AI employee on WhatsApp (OpenAI). ${s.emergencyStop ? '<b style="color:#B42318">⛔ Emergency stop is on.</b>' : s.aiOn ? '🟢 On' : '⚪ Off'}</p></div><div class="row"><a class="btn s" href="#/wa">Open WhatsApp inbox</a><button class="btn s" style="background:#D92D20;color:#fff;border-color:#D92D20" data-act="rsStop">${s.emergencyStop ? 'Release stop' : '⛔ Emergency stop'}</button></div></div>
+  return `<div class="pagehead"><div><h1>🤖 ${esc(s.name)} · ${esc(s.title)}</h1><p class="lead">AI employee on WhatsApp (Claude). ${s.emergencyStop ? '<b style="color:#B42318">⛔ Emergency stop is on.</b>' : s.aiOn ? '🟢 On' : '⚪ Off'}</p></div><div class="row"><a class="btn s" href="#/wa">Open WhatsApp inbox</a><button class="btn s" style="background:#D92D20;color:#fff;border-color:#D92D20" data-act="rsStop">${s.emergencyStop ? 'Release stop' : '⛔ Emergency stop'}</button></div></div>
     <div class="row" style="gap:6px;margin-bottom:12px;flex-wrap:wrap">${RT.map(([k, l]) => `<a class="btn s ${tab === k ? 'p' : ''}" href="#/rashid/${k}">${l}</a>`).join('')}</div>
     ${tab === 'settings' ? settingsTab() : tab === 'know' ? knowTab() : tab === 'keys' ? (isBoss() ? keysTab() : '<p class="note">Only the main admin can change keys.</p>') : tab === 'try' ? tryTab() : tab === 'leads' ? leadsTab() : dash()}`;
 } };
@@ -264,7 +264,7 @@ async function runTest(kind, extra = {}) {
   return new Promise(res => { const t = setTimeout(() => { u(); res({ ok: false, error: 'No answer from the server in 60 s: is the server part installed?' }); }, 60000); const u = onSnapshot(ref, s => { const r = s.data()?.result; if (r) { clearTimeout(t); u(); res(r); } }); });
 }
 Object.assign(WA_A, {
-  async rsToggle() { const s = cfgW(); if (!s.aiOn && !(s.keys || {}).openai) return toast('Save the OpenAI API key first (Keys & connection).'); await saveSet({ aiOn: !s.aiOn }, s.aiOn ? 'Rashid switched off' : 'Rashid switched on'); },
+  async rsToggle() { const s = cfgW(); if (!s.aiOn && !(s.keys || {}).claude) return toast('Save the Claude API key first (Keys & connection).'); await saveSet({ aiOn: !s.aiOn }, s.aiOn ? 'Rashid switched off' : 'Rashid switched on'); },
   async rsStop() { const s = cfgW(); if (!s.emergencyStop && !confirm('Stop Rashid everywhere now? Nothing he prepared will be sent until you release the stop.')) return; await saveSet({ emergencyStop: !s.emergencyStop }, s.emergencyStop ? 'Emergency stop released' : '⛔ Rashid stopped'); },
   async rsSave() { const f = document.getElementById('rsForm'); const d = fd('rsForm'); const num = k => d[k] === '' ? undefined : Number(d[k]);
     const data = { mode: d.mode, name: d.name.trim() || 'Rashid', title: d.title.trim(), department: d.department.trim(), model: d.model, modelComplex: d.modelComplex, complexChars: num('complexChars'), languages: d.languages.split(',').map(x => x.trim()).filter(Boolean), maxChars: num('maxChars'), monthlyBudgetUsd: num('monthlyBudgetUsd'), dailyMaxReplies: num('dailyMaxReplies'), delaySec: num('delaySec'), opsAssignee: d.opsAssignee, persona: d.persona, instructions: d.instructions,
@@ -281,14 +281,14 @@ Object.assign(WA_A, {
     const ref = id ? doc(db, 'waKnow', id) : doc(collection(db, 'waKnow')); await setDoc(ref, { title: d.title.trim(), category: d.category, body: d.body.trim(), status: d.status, active: f.active.checked, updatedAt: new Date().toISOString(), updatedBy: S.user.uid }, { merge: true });
     closeModal(); toast('Saved'); W.rLoaded = 0; loadRashid(); },
   async kbDel(id) { if (!confirm('Delete this entry?')) return; const { deleteDoc } = await import('./fb.js'); await deleteDoc(doc(db, 'waKnow', id)); closeModal(); W.rLoaded = 0; loadRashid(); },
-  async keySave() { if (!isBoss()) return; const d = fd('keyForm'); const keys = {}, marks = {}; const map = { openaiKey: 'openai', waToken: 'waToken', waAppSecret: 'waAppSecret', waVerify: 'waVerify' };
+  async keySave() { if (!isBoss()) return; const d = fd('keyForm'); const keys = {}, marks = {}; const map = { anthropicKey: 'claude', waToken: 'waToken', waAppSecret: 'waAppSecret', waVerify: 'waVerify' };
     for (const [k, short] of Object.entries(map)) { const v = (d[k] || '').trim(); if (v) { keys[k] = v; marks[short] = '…' + v.slice(-4); } }
     if (!Object.keys(keys).length) return toast('Type at least one key');
     try { await setDoc(doc(db, 'waSecrets', 'main'), { ...keys, updatedAt: new Date().toISOString() }, { merge: true }); await saveSet({ keys: { ...(cfgW().keys || {}), ...marks } }, 'Keys saved'); document.getElementById('keyForm').reset(); }
     catch (e) { toast('Could not save: ' + (e.code || e.message)); } },
   async idSave() { const d = fd('idForm'); await saveSet({ businessId: d.businessId.trim(), wabaId: d.wabaId.trim(), phoneNumberId: d.phoneNumberId.trim(), appId: d.appId.trim() }, 'IDs saved'); },
   async keyTest(kind, btn) { const o = document.getElementById('keyOut'); if (btn) { btn.disabled = true; } if (o) o.innerHTML = '<p class="note">Testing…</p>';
-    const r = await runTest(kind, kind === 'openai' ? { text: 'Hello, are you there?' } : {}); if (btn) btn.disabled = false;
+    const r = await runTest(kind, kind === 'claude' ? { text: 'Hello, are you there?' } : {}); if (btn) btn.disabled = false;
     if (o) o.innerHTML = r.ok ? `<p style="color:#067647"><b>✓ Works.</b></p><pre style="white-space:pre-wrap;font-size:12px">${esc(r.reply || JSON.stringify(r.info || {}, null, 2))}</pre>` : `<p style="color:#B42318"><b>✗ ${esc(r.error || 'Failed')}</b></p>`; },
   async tryGo(_, btn) { const text = ($('#tryText')?.value || '').trim(); if (!text) return; const o = $('#tryOut'); btn.disabled = true; o.innerHTML = '<p class="note">Rashid is thinking…</p>';
     const r = await runTest('draft', { text, model: $('#tryModel').value }); btn.disabled = false;

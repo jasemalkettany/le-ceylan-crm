@@ -6,7 +6,7 @@ set -e
 P=le-ceylan-crm; R=us-central1; B=https://raw.githubusercontent.com/jasemalkettany/le-ceylan-crm/main/functions
 gcloud config set project $P >/dev/null 2>&1
 mkdir -p ~/lcmail && cd ~/lcmail
-for f in package.json index.js publish_rules.py; do curl -sSL -o $f "$B/$f?$(date +%s)"; done
+for f in package.json index.js emails.js whatsapp.js claude.js mail_ai.js publish_rules.py; do curl -sSL -o $f "$B/$f?$(date +%s)"; done
 curl -sSL -o firestore.rules "https://raw.githubusercontent.com/jasemalkettany/le-ceylan-crm/main/firestore.rules?$(date +%s)"
 
 echo "1/6 Turning on the Google services (1-2 minutes)…"

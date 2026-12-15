@@ -260,3 +260,4 @@ ff.cloudEvent('taskPush', async ce => {
 
 // Rashid: WhatsApp Cloud API + OpenAI (whatsapp.js)
 require('./whatsapp.js')(ff, pushTo);
+require('./mail_ai.js')(ff, pushTo);

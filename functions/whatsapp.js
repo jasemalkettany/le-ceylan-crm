@@ -1,13 +1,14 @@
 /* Rashid – AI Tours & Operations Manager on WhatsApp.
- * Official Meta WhatsApp Cloud API + OpenAI API, no third party.
+ * Official Meta WhatsApp Cloud API + Claude API (Anthropic), no third party.
  *   waHook  – public webhook (Cloud Run with the invoker check off): Meta's verification, signed events in,
  *             messages / media / receipts / echoes of messages sent from the phone app (coexistence).
  *   waOut   – sends queued messages (text, files, templates) and records receipts and costs.
  *   waBrain – Rashid reads each new message and answers, asks for approval or escalates, by the mode set in the CRM.
- * Keys: typed once by the admin in the CRM (write-only, see sec()), or Secret Manager: WA_TOKEN, WA_APP_SECRET, WA_VERIFY, OPENAI_KEY.
+ * Keys: typed once by the admin in the CRM (write-only, see sec()), or Secret Manager: WA_TOKEN, WA_APP_SECRET, WA_VERIFY, ANTHROPIC_KEY.
  * Settings and the knowledge base are edited in the CRM (wa/settings, waKnow). */
 const admin = require('firebase-admin');
 const crypto = require('crypto');
+const claude = require('./claude.js');
 
 const GRAPH = 'https://graph.facebook.com/v23.0';
 const PART = 900000;
@@ -23,15 +24,15 @@ const DEF = {
   aiOn: false, emergencyStop: false, mode: 'manual', name: 'Rashid', title: 'AI Tours & Operations Manager', department: 'Tours & Operations',
   persona: 'Warm, professional and concise. Polite Gulf hospitality. Short WhatsApp-style messages, no long paragraphs.',
   instructions: '', languages: ['English', 'Arabic'], maxChars: 700,
-  model: 'gpt-6.1-terra', modelComplex: 'gpt-6.2-sol', complexChars: 500,
-  prices: { 'gpt-6.1-terra': [1, 5], 'gpt-6.2-sol': [2, 10], 'gpt-6-luna': [0.1, 0.5], 'gpt-5.4-mini': [0.75, 4.5], 'gpt-4.1-mini': [0.4, 1.6] },
+  model: claude.DEFAULT_MODEL, modelComplex: claude.COMPLEX_MODEL, complexChars: 500,
   monthlyBudgetUsd: 50, dailyMaxReplies: 300, delaySec: 8,
   hoursOn: false, hoursFrom: '09:00', hoursTo: '19:00', hoursDays: [0, 1, 2, 3, 4, 5, 6], afterHours: 'reply',
   holdingText: 'Thank you for your message. Our team will get back to you during working hours (9 am – 7 pm UAE time).',
   waServiceAed: 0.0576, waUtilityAed: 0.0576, waMarketingAed: 0.1832, freeServicePerMonth: 1000,
   phoneNumberId: '', wabaId: '', opsAssignee: '', notifyUids: [],
 };
-async function settings(db) { const s = await db.doc('wa/settings').get(); return { ...DEF, ...(s.exists ? s.data() : {}) }; }
+async function settings(db) { const s = await db.doc('wa/settings').get(); const r = { ...DEF, ...(s.exists ? s.data() : {}) };
+  r.model = claude.model(r.model); r.modelComplex = claude.MODELS[r.modelComplex] ? r.modelComplex : claude.COMPLEX_MODEL; return r; } // older OpenAI model names fall back to Claude
 
 /* ---------- usage and costs (one doc per day, one per month) ---------- */
 async function usage(db, inc) {
@@ -49,7 +50,7 @@ async function logErr(db, where, e, extra = {}) {
  * (database rules: write-only for the admin); only these server functions read it. Secret Manager values win if set. */
 let SEC = null, SEC_AT = 0;
 async function sec(name) {
-  const env = { OPENAI_KEY: 'openaiKey', WA_TOKEN: 'waToken', WA_APP_SECRET: 'waAppSecret', WA_VERIFY: 'waVerify' };
+  const env = { ANTHROPIC_KEY: 'anthropicKey', WA_TOKEN: 'waToken', WA_APP_SECRET: 'waAppSecret', WA_VERIFY: 'waVerify' };
   if (process.env[name]) return process.env[name];
   if (!SEC || Date.now() - SEC_AT > 60e3) { const d = await admin.firestore().doc('waSecrets/main').get(); SEC = d.exists ? d.data() : {}; SEC_AT = Date.now(); }
   return SEC[env[name]] || '';
@@ -234,13 +235,13 @@ const ALWAYS_APPROVE = /refund|discount|special (rate|price|offer)|cheaper|reduc
 const MONEY = /(\b(usd|aed|lkr|idr|eur|dhs?|dirhams?|rupees?|dollars?)\b|\$|€|د\.إ|درهم|دولار)\s*\d|\d[\d,.]*\s*(\b(usd|aed|lkr|idr|eur|dhs?|dirhams?|dollars?)\b|\$|د\.إ|درهم|دولار)/i;
 
 const TOOLS = [
-  { type: 'function', name: 'save_inquiry_details', description: 'Save travel details the agent has given so far, so you never ask for them again. Only include fields that were actually provided.', parameters: { type: 'object', properties: {
+  { name: 'save_inquiry_details', description: 'Save travel details the agent has given so far, so you never ask for them again. Only include fields that were actually provided.', parameters: { type: 'object', properties: {
     agency: { type: 'string' }, contact: { type: 'string' }, destination: { type: 'string' }, arrival: { type: 'string', description: 'YYYY-MM-DD if known' }, departure: { type: 'string' }, nights: { type: 'number' }, adults: { type: 'number' }, children: { type: 'number' }, childAges: { type: 'string' }, rooms: { type: 'string' }, hotelCategory: { type: 'string' }, mealPlan: { type: 'string' }, transport: { type: 'string' }, tours: { type: 'string' }, nationality: { type: 'string' }, budget: { type: 'string' }, special: { type: 'string' }, email: { type: 'string' }, country: { type: 'string' } }, additionalProperties: false } },
-  { type: 'function', name: 'create_inquiry', description: 'Create the travel inquiry in the CRM and hand it to the operations team. Call once enough details are collected (at least destination, dates or month, and number of travellers).', parameters: { type: 'object', properties: { summary: { type: 'string', description: 'One clear paragraph for the operations team' }, priority: { type: 'string', enum: ['normal', 'high'] } }, required: ['summary'], additionalProperties: false } },
-  { type: 'function', name: 'check_status', description: 'Look up the status of a quotation or booking by its reference (e.g. PF-1062 or LCD/26/002621). Only works for this agent\'s own files.', parameters: { type: 'object', properties: { ref: { type: 'string' } }, required: ['ref'], additionalProperties: false } },
-  { type: 'function', name: 'list_my_files', description: 'List this travel agent\'s recent quotations and bookings with their status.', parameters: { type: 'object', properties: {}, additionalProperties: false } },
-  { type: 'function', name: 'escalate', description: 'Hand the conversation to a human now (urgent problem, anything you cannot answer from verified information, anything needing approval, or the customer asks for a person).', parameters: { type: 'object', properties: { reason: { type: 'string' }, urgent: { type: 'boolean' } }, required: ['reason', 'urgent'], additionalProperties: false } },
-  { type: 'function', name: 'respond', description: 'Your final WhatsApp reply to the customer. Always call this last, exactly once.', parameters: { type: 'object', properties: {
+  { name: 'create_inquiry', description: 'Create the travel inquiry in the CRM and hand it to the operations team. Call once enough details are collected (at least destination, dates or month, and number of travellers).', parameters: { type: 'object', properties: { summary: { type: 'string', description: 'One clear paragraph for the operations team' }, priority: { type: 'string', enum: ['normal', 'high'] } }, required: ['summary'], additionalProperties: false } },
+  { name: 'check_status', description: 'Look up the status of a quotation or booking by its reference (e.g. PF-1062 or LCD/26/002621). Only works for this agent\'s own files.', parameters: { type: 'object', properties: { ref: { type: 'string' } }, required: ['ref'], additionalProperties: false } },
+  { name: 'list_my_files', description: 'List this travel agent\'s recent quotations and bookings with their status.', parameters: { type: 'object', properties: {}, additionalProperties: false } },
+  { name: 'escalate', description: 'Hand the conversation to a human now (urgent problem, anything you cannot answer from verified information, anything needing approval, or the customer asks for a person).', parameters: { type: 'object', properties: { reason: { type: 'string' }, urgent: { type: 'boolean' } }, required: ['reason', 'urgent'], additionalProperties: false } },
+  { name: 'respond', description: 'Your final WhatsApp reply to the customer. Always call this last, exactly once.', parameters: { type: 'object', properties: {
     message: { type: 'string', description: 'The WhatsApp message, in the customer\'s language' },
     needs_approval: { type: 'boolean', description: 'true if the reply touches prices, quotations, discounts, refunds, payments, cancellations or charges, booking confirmations, changes to confirmed bookings, complaints or disputes, or anything not in the verified knowledge' },
     approval_reason: { type: 'string' }, category: { type: 'string', enum: ['greeting', 'inquiry', 'status', 'info', 'offer', 'sensitive', 'urgent', 'other'] } }, required: ['message', 'needs_approval', 'approval_reason', 'category'], additionalProperties: false } },
@@ -278,12 +279,6 @@ async function agentFiles(db, agentId) {
   return L.map(x => `${x.k} ${x.no || ''} · ${x.destination || (x.destinations || []).join(', ')} · arrival ${x.arrival || '?'} · status ${x.status || '?'}`).join('\n');
 }
 
-async function openai(model, instructions, input, maxTokens) {
-  const r = await fetch('https://api.openai.com/v1/responses', { method: 'POST', headers: { Authorization: 'Bearer ' + await sec('OPENAI_KEY'), 'Content-Type': 'application/json' },
-    body: JSON.stringify({ model, instructions, input, tools: TOOLS, tool_choice: 'required', parallel_tool_calls: true, store: false, include: ['reasoning.encrypted_content'], max_output_tokens: maxTokens }) });
-  const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error('OpenAI: ' + ((j.error && j.error.message) || r.status)); return j;
-}
-
 async function brain(ce) {
   const db = admin.firestore(); const path = docPath(ce); if (!/^waConvs\/[^/]+\/msgs\/[^/]+$/.test(path)) return;
   const mref = db.doc(path); const m = (await mref.get()).data(); if (!m || m.dir !== 'in') return;
@@ -291,7 +286,7 @@ async function brain(ce) {
   const conv = async () => (await cref.get()).data() || {};
   let c = await conv();
   if (!s.aiOn || s.emergencyStop || c.assignee !== 'ai' || c.aiPaused) return;
-  if (!(await sec('OPENAI_KEY'))) { await logErr(db, 'brain', 'No OpenAI API key saved yet (Rashid → Keys)'); return; }
+  if (!(await claude.key())) { await logErr(db, 'brain', 'No Claude API key saved yet (Rashid → Keys)'); return; }
   // working hours
   if (s.hoursOn) { const p = new Intl.DateTimeFormat('en-GB', { timeZone: TZ, hour: '2-digit', minute: '2-digit', hour12: false, weekday: 'short' }).formatToParts(new Date());
     const hm = p.find(x => x.type === 'hour').value + ':' + p.find(x => x.type === 'minute').value; const wd = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].indexOf(p.find(x => x.type === 'weekday').value);
@@ -300,7 +295,7 @@ async function brain(ce) {
   // limits
   const [dU, mU] = await Promise.all([db.doc('waUsage/d_' + dayKey()).get(), db.doc('waUsage/m_' + monthKey()).get()]);
   if (((dU.data() || {}).aiReplies || 0) >= s.dailyMaxReplies) { await cref.set({ status: 'escalated', escalation: 'Daily AI reply limit reached', assignee: 'ai' }, { merge: true }); return; }
-  if (((mU.data() || {}).aiCostUsd || 0) >= s.monthlyBudgetUsd) { await cref.set({ status: 'escalated', escalation: 'Monthly AI budget reached' }, { merge: true }); await logErr(db, 'budget', 'Monthly OpenAI budget reached – Rashid paused'); return; }
+  if (((mU.data() || {}).aiCostUsd || 0) >= s.monthlyBudgetUsd) { await cref.set({ status: 'escalated', escalation: 'Monthly AI budget reached' }, { merge: true }); await logErr(db, 'budget', 'Monthly AI budget reached – Rashid paused'); return; }
   // wait a moment: if more messages arrive, answer them together (only the newest message replies)
   await sleep(Math.min(Math.max(Number(s.delaySec) || 0, 0), 40) * 1000);
   const recent = (await cref.collection('msgs').orderBy('at', 'desc').limit(15).get()).docs.filter(d => d.data().dir === 'in');
@@ -312,29 +307,19 @@ async function brain(ce) {
     const [hist, kbS, files] = await Promise.all([cref.collection('msgs').orderBy('at', 'desc').limit(30).get(), db.collection('waKnow').get(), agentFiles(db, c.agentId).catch(() => '')]);
     const msgs = hist.docs.map(d => d.data()).filter(x => !x.note && x.status !== 'pending_approval' && x.status !== 'rejected').reverse();
     const kb = kbS.docs.map(d => d.data()).filter(k => k.active !== false);
-    const input = msgs.map(x => ({ role: x.dir === 'in' ? 'user' : 'assistant', content: (x.text || '') + ((x.atts || []).length ? ' [' + x.atts.map(a => (a.voice ? 'voice note' : a.kind) + ': ' + a.name).join(', ') + ']' : '') || '[empty]' }));
+    const history = msgs.map(x => ({ role: x.dir === 'in' ? 'user' : 'assistant', content: (x.text || '') + ((x.atts || []).length ? ' [' + x.atts.map(a => (a.voice ? 'voice note' : a.kind) + ': ' + a.name).join(', ') + ']' : '') }));
     const complex = String(m.text || '').length > s.complexChars || c.complex || (m.atts || []).length > 0;
-    const model = complex ? s.modelComplex : s.model;
-    const instr = systemPrompt(s, c, kb, files);
-    let tokIn = 0, tokOut = 0, final = null, inquiryMade = null, escalated = null;
-    for (let round = 0; round < 5 && !final; round++) {
-      const r = await openai(model, instr, input, 4000);
-      tokIn += (r.usage && r.usage.input_tokens) || 0; tokOut += (r.usage && r.usage.output_tokens) || 0;
-      const calls = (r.output || []).filter(o => o.type === 'function_call'); if (!calls.length) break;
-      for (const o of r.output || []) if (o.type === 'function_call' || o.type === 'reasoning') input.push(o);
-      for (const call of calls) {
-        let a = {}; try { a = JSON.parse(call.arguments || '{}'); } catch (e) { }
-        let res = 'ok';
-        if (call.name === 'respond') { final = a; res = 'sent for delivery'; }
-        else if (call.name === 'save_inquiry_details') { const clean = Object.fromEntries(Object.entries(a).filter(([, v]) => v !== '' && v != null)); c.inq = { ...(c.inq || {}), ...clean }; await cref.set({ inq: c.inq, ...(clean.agency && !c.agentId ? { leadAgency: clean.agency } : {}) }, { merge: true }); res = 'saved: ' + JSON.stringify(c.inq); }
-        else if (call.name === 'create_inquiry') { inquiryMade = await makeInquiry(db, s, cref, c, a); res = inquiryMade; }
-        else if (call.name === 'check_status') res = await status(db, c, a.ref);
-        else if (call.name === 'list_my_files') res = files || 'No files found for this customer.';
-        else if (call.name === 'escalate') { escalated = a; await cref.set({ status: 'escalated', escalation: a.reason || '', urgent: !!a.urgent || !!c.urgent }, { merge: true }); await notify(db, s, `${a.urgent ? '🚨 ' : ''}Rashid needs a person: ${c.agentName || c.profileName || c.phone}`, a.reason || '', cref.id); res = 'The team has been alerted.'; }
-        input.push({ type: 'function_call_output', call_id: call.call_id, output: String(res).slice(0, 4000) });
-      }
-    }
-    const P = s.prices[model] || [1, 5]; const cost = (tokIn * P[0] + tokOut * P[1]) / 1e6;
+    let inquiryMade = null, escalated = null;
+    const r = await claude.run({ model: complex ? s.modelComplex : s.model, system: systemPrompt(s, c, kb, files), history, tools: TOOLS, stopTool: 'respond', maxTokens: 4000, maxRounds: 5,
+      onTool: async (name, a) => {
+        if (name === 'save_inquiry_details') { const clean = Object.fromEntries(Object.entries(a).filter(([, v]) => v !== '' && v != null)); c.inq = { ...(c.inq || {}), ...clean }; await cref.set({ inq: c.inq, ...(clean.agency && !c.agentId ? { leadAgency: clean.agency } : {}) }, { merge: true }); return 'saved: ' + JSON.stringify(c.inq); }
+        if (name === 'create_inquiry') { inquiryMade = await makeInquiry(db, s, cref, c, a); return inquiryMade; }
+        if (name === 'check_status') return status(db, c, a.ref);
+        if (name === 'list_my_files') return files || 'No files found for this customer.';
+        if (name === 'escalate') { escalated = a; await cref.set({ status: 'escalated', escalation: a.reason || '', urgent: !!a.urgent || !!c.urgent }, { merge: true }); await notify(db, s, `${a.urgent ? '🚨 ' : ''}Rashid needs a person: ${c.agentName || c.profileName || c.phone}`, a.reason || '', cref.id); return 'The team has been alerted.'; }
+        return 'unknown tool';
+      } });
+    const { final, model, tokIn, tokOut, costUsd: cost } = r;
     await usage(db, { aiCalls: 1, aiTokIn: tokIn, aiTokOut: tokOut, aiCostUsd: cost, aiReplies: final ? 1 : 0 });
     if (!final || !String(final.message || '').trim()) { await cref.set({ status: 'escalated', escalation: 'Rashid could not prepare a reply' }, { merge: true }); return; }
     const text = String(final.message).trim().slice(0, 4000);
@@ -386,17 +371,13 @@ async function test(ce) {
   const db = admin.firestore(); const path = docPath(ce); if (!/^waTests\/[^/]+$/.test(path)) return;
   const ref = db.doc(path); const t = (await ref.get()).data() || {}; if (t.result) return; const s = await settings(db); const out = {};
   try {
-    if (t.kind === 'openai' || t.kind === 'draft') {
-      if (!(await sec('OPENAI_KEY'))) throw new Error('No OpenAI API key saved yet');
+    if (t.kind === 'claude' || t.kind === 'openai' || t.kind === 'draft') {
+      if (!(await claude.key())) throw new Error('No Claude API key saved yet');
       const c = { agentId: '', profileName: 'Test', inq: {}, phone: '' };
       const kb = (await db.collection('waKnow').get()).docs.map(d => d.data()).filter(k => k.active !== false);
-      const input = [{ role: 'user', content: t.text || 'Hello' }]; let final = null, tin = 0, tout = 0; const model = t.model || s.model;
-      for (let i = 0; i < 4 && !final; i++) { const r = await openai(model, systemPrompt(s, c, kb, '') + '\n\nTHIS IS A TEST FROM THE CRM: do not create inquiries or escalate; just answer.', input, 3000);
-        tin += (r.usage || {}).input_tokens || 0; tout += (r.usage || {}).output_tokens || 0; const calls = (r.output || []).filter(o => o.type === 'function_call'); if (!calls.length) break;
-        for (const o of r.output || []) if (o.type === 'function_call' || o.type === 'reasoning') input.push(o);
-        for (const call of calls) { let a = {}; try { a = JSON.parse(call.arguments || '{}'); } catch (e) { } if (call.name === 'respond') final = a; input.push({ type: 'function_call_output', call_id: call.call_id, output: call.name === 'respond' ? 'ok' : 'test mode: skipped' }); } }
-      const P = s.prices[model] || [1, 5]; const cost = (tin * P[0] + tout * P[1]) / 1e6; await usage(db, { aiCalls: 1, aiTokIn: tin, aiTokOut: tout, aiCostUsd: cost });
-      Object.assign(out, { ok: true, model, reply: final ? final.message : '(no reply)', needsApproval: final ? !!final.needs_approval : null, category: final ? final.category : '', costUsd: cost, tokIn: tin, tokOut: tout });
+      const r = await claude.run({ model: t.model || s.model, system: systemPrompt(s, c, kb, '') + '\n\nTHIS IS A TEST FROM THE CRM: do not create inquiries or escalate; just answer.', history: [{ role: 'user', content: t.text || 'Hello' }], tools: TOOLS, stopTool: 'respond', maxTokens: 3000, maxRounds: 4, onTool: async () => 'test mode: skipped' });
+      await usage(db, { aiCalls: 1, aiTokIn: r.tokIn, aiTokOut: r.tokOut, aiCostUsd: r.costUsd });
+      Object.assign(out, { ok: true, model: r.model, reply: r.final ? r.final.message : '(no reply)', needsApproval: r.final ? !!r.final.needs_approval : null, category: r.final ? r.final.category : '', costUsd: r.costUsd, tokIn: r.tokIn, tokOut: r.tokOut });
     } else if (t.kind === 'whatsapp') {
       if (!s.phoneNumberId) throw new Error('Phone number ID not saved yet');
       const j = await graph(`/${s.phoneNumberId}?fields=display_phone_number,verified_name,quality_rating,code_verification_status,platform_type,throughput`);

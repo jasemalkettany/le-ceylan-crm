@@ -6,7 +6,7 @@ set -e
 P=le-ceylan-crm; R=us-central1; B=https://raw.githubusercontent.com/jasemalkettany/le-ceylan-crm/main
 gcloud config set project $P >/dev/null 2>&1
 mkdir -p ~/lcwa && cd ~/lcwa
-for f in package.json index.js emails.js whatsapp.js publish_rules.py; do curl -sSL -o $f "$B/functions/$f?$(date +%s)"; done
+for f in package.json index.js emails.js whatsapp.js claude.js mail_ai.js publish_rules.py; do curl -sSL -o $f "$B/functions/$f?$(date +%s)"; done
 curl -sSL -o firestore.rules "$B/firestore.rules?$(date +%s)"
 NUM=$(gcloud projects describe $P --format='value(projectNumber)'); SA="${NUM}-compute@developer.gserviceaccount.com"
 LOC=$(gcloud firestore databases describe --database='(default)' --project $P --format='value(locationId)')
