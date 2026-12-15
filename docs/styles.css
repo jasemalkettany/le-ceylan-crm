@@ -411,7 +411,7 @@ body[data-role=dataentry] [data-act^=publish],body[data-role=dataentry] [data-ac
 input.hasflag{background-repeat:no-repeat;background-size:20px 15px;background-position:10px center;padding-left:38px}
 .vzh{font-size:14px;color:var(--indigo);margin:16px 0 6px}
 /* Arabic under the English label */
-.ar{display:block;font-family:'Noto Sans Arabic',Tahoma,Arial,sans-serif;font-weight:500;font-size:.92em;color:var(--mute);text-align:right;line-height:1.5}
+.ar{display:block;font-family:Tajawal,'Noto Sans Arabic',Tahoma,Arial,sans-serif;font-weight:500;font-size:.92em;color:var(--mute);text-align:right;line-height:1.5}
 h1 .ar,h3 .ar{display:block;font-size:.7em}
 label .ar{margin:1px 0 3px}
 .vzh{display:flex;justify-content:space-between;align-items:baseline;gap:12px;border-bottom:1px solid var(--line);padding-bottom:4px}.vzh .ar{display:inline;font-size:.95em;color:var(--indigo)}
@@ -664,7 +664,7 @@ td.acts{text-align:right;white-space:normal;min-width:200px;max-width:330px}td.a
 :root{--navy:#3C79A9;--navy2:#2C5C82;--side-on:#2C5C82;--side-hov:#EEF3F8;--cta:#E0A23B;--cta-d:#C98B26}
 body.staff,body.agent{--ink:#464948;--ink2:#5A5F5E;--mute:#6E7372;--line:#E3E8ED}
 html.cv{--navy:#4F7942;--navy2:#3B5C31;--side-on:#3B5C31;--side-hov:#EEF3EA}
-body.staff,body.agent{font-family:CurSym,Inter,Poppins,ui-sans-serif,system-ui,sans-serif}
+body.staff,body.agent{font-family:CurSym,Inter,Poppins,Tajawal,ui-sans-serif,system-ui,sans-serif}
 :where(body.staff,body.agent main) :is(h1,h2,h3){font-weight:600;color:var(--ink)}
 :where(.rh-band,.phero,.b-deep,.s-hero,.s-cta,.slcta,.login-r) :is(h1,h2,h3){color:#fff}
 body.staff .card,body.agent .card{border-radius:10px;box-shadow:0 1px 2px rgba(20,40,70,.04)}
@@ -722,7 +722,7 @@ html.cv body.staff :is(.ofblk-h,.slsteps button.on em,.slstop .sln,.slpp .tot,.r
 html.cv body.staff :is(.slsteps button.on,.slhotel.on,.rup-steps .on,.rup-kind.on,.ghost2){border-color:var(--indigo)}
 html.cv body.staff .qhelp{border-color:var(--indigo);color:var(--indigo)}
 /* login pages in the new style */
-.login{font-family:CurSym,Inter,Poppins,ui-sans-serif,system-ui,sans-serif;background:linear-gradient(120deg,#3C79A9,#346C98)}
+.login{font-family:CurSym,Inter,Poppins,Tajawal,ui-sans-serif,system-ui,sans-serif;background:linear-gradient(120deg,#3C79A9,#346C98)}
 .login-l{border-radius:12px;box-shadow:0 18px 50px rgba(10,25,45,.35)}
 .login-l h1{font-weight:600;color:#464948}
 .login-l .btn.p{background:#3C79A9;border-color:#3C79A9}
@@ -1008,3 +1008,7 @@ html.chatapp body{padding-bottom:env(safe-area-inset-bottom)}
 .wapprove{margin-top:8px;border-top:1px solid var(--line);padding-top:6px}
 em.wab{font-style:normal;background:#25D366;color:#fff;border-radius:99px;font-size:11px;padding:1px 7px;margin-left:6px}
 @media(max-width:760px){.wahead .chback{display:inline-block}}
+/* Arabic text: Tajawal, normal weight for body text (system Arabic fonts looked too bold) */
+[dir=rtl],:lang(ar){font-family:CurSym,Tajawal,'Noto Sans Arabic',Tahoma,Arial,sans-serif;line-height:1.75}
+[dir=rtl] p,[dir=rtl] li,[dir=rtl] td,[dir=rtl] div,[dir=rtl] span{font-weight:400}
+[dir=rtl] h1,[dir=rtl] h2,[dir=rtl] h3{font-weight:700}[dir=rtl] b,[dir=rtl] strong,[dir=rtl] th{font-weight:700}
