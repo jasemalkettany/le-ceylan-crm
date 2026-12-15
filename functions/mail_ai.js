@@ -77,7 +77,7 @@ async function read(ce) {
     // agent inquiry → CRM inquiry
     if (s.inquiries && cat === 'agent_inquiry' && !m.inquiryId) {
       const q = db.collection('enquiries').doc();
-      await q.set({ source: 'Email', status: 'New', createdAt: now(), name: m.fromName || '', company: f.agency || '', email: m.from || '', destination: f.destination || '', notes: ai.summary + (f.travellers ? ' · ' + f.travellers : '') + (ai.dates ? ' · ' + ai.dates : '') + '\n\n' + body.slice(0, 3000), who: 'Travel agent', company: coId, mailbox: m.mailbox || '', inboxId: ref.id, by: 'ai-mail', priority: ai.priority === 'urgent' || ai.priority === 'high' ? 'high' : 'normal' });
+      await q.set({ source: 'Email', status: 'New', createdAt: now(), name: m.fromName || '', company: f.agency || '', email: m.from || '', destination: f.destination || '', notes: ai.summary + (f.travellers ? ' · ' + f.travellers : '') + (ai.dates ? ' · ' + ai.dates : '') + '\n\n' + body.slice(0, 3000), who: 'Travel agent', co: coId, brand: cv ? 'Curative' : 'Le Ceylan', mailbox: m.mailbox || '', inboxId: ref.id, by: 'ai-mail', priority: ai.priority === 'urgent' || ai.priority === 'high' ? 'high' : 'normal' });
       up.inquiryId = q.id;
     }
     // rates and stop sales → a task for operations
