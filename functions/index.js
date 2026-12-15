@@ -100,7 +100,7 @@ const GBOX = {
   ra: { user: 'rashid@leceylan.ae', sec: 'mailRashid', name: 'Rashid | Le Ceylan Destinations' },
   ha: { user: 'hamad@leceylan.ae', sec: 'mailHamad', name: 'Hamad | Le Ceylan Destinations' },
 };
-for (const [key, g] of Object.entries(GBOX)) BOXES.push({ key, user: g.user, host: 'imap.gmail.com', sec: g.sec });
+// personal mailboxes (jasem@, rashid@, hamad@) stay in Gmail / Outlook: the CRM Inbox only reads the two reservation mailboxes
 let MSEC = null, MSEC_AT = 0;
 async function mailSecret(name) { if (!MSEC || Date.now() - MSEC_AT > 60e3) { const d = await admin.firestore().doc('waSecrets/main').get(); MSEC = d.exists ? d.data() : {}; MSEC_AT = Date.now(); } return MSEC[name] || ''; }
 const refOf = s => (String(s || '').match(/\b(?:LCD|LCB|LCL|CV)[\/-]?\d{2}[\/-]?\d{3,6}\b|\bPF-\d{3,6}\b|\bCV\d{2}-\d{4,6}\b/i) || [''])[0].toUpperCase();
