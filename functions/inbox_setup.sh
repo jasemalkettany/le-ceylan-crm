@@ -18,11 +18,19 @@ gcloud functions deploy inboxCheck --gen2 --runtime=nodejs22 --region=$R --sourc
 # the organisation blocks public functions; the function checks the CRM sign-in or the scheduler key itself
 gcloud run services update inboxcheck --region=$R --no-invoker-iam-check --project $P --quiet >/dev/null
 URL=$(gcloud functions describe inboxCheck --gen2 --region=$R --project $P --format='value(serviceConfig.uri)')
+echo "   sending from the CRM and the AI reader (5-8 minutes)…"
+LOC=$(gcloud firestore databases describe --database='(default)' --project $P --format='value(locationId)')
+EV="--trigger-location=$LOC --trigger-event-filters=database=(default) --trigger-service-account=$SA"
+gcloud functions deploy mailQueueRaw --gen2 --runtime=nodejs22 --region=$R --source=. --entry-point=mailQueueRaw $EV \
+  --trigger-event-filters="type=google.cloud.firestore.document.v1.created" --trigger-event-filters-path-pattern="document=mailQueue/{id}" \
+  --set-secrets=LC_SMTP_PASS=LC_SMTP_PASS:latest,CV_SMTP_PASS=CV_SMTP_PASS:latest --memory=512Mi --timeout=120s --project $P --quiet >/dev/null
+gcloud functions deploy mailRead --gen2 --runtime=nodejs22 --region=$R --source=. --entry-point=mailRead $EV \
+  --trigger-event-filters="type=google.cloud.firestore.document.v1.created" --trigger-event-filters-path-pattern="document=inbox/{id}" --memory=512Mi --timeout=180s --project $P --quiet >/dev/null
 echo "3/4 Checking the mailboxes every 5 minutes…"
 KEY=$(gcloud secrets versions access latest --secret=INBOX_KEY --project $P)
 gcloud scheduler jobs delete inbox-check --location=$R --project $P --quiet >/dev/null 2>&1 || true
 gcloud scheduler jobs create http inbox-check --location=$R --schedule="*/5 * * * *" --uri="$URL" --http-method=POST \
-  --headers="X-Inbox-Key=$KEY" --attempt-deadline=120s --project $P >/dev/null
+  --headers="X-Inbox-Key=$KEY" --attempt-deadline=120s --project $P >/dev/null 2>&1 || echo "   (schedule already there)"
 echo "4/4 First check of the mailboxes:"
 curl -s -X POST "$URL" -H "X-Inbox-Key: $KEY" -m 115 | head -c 400; echo
 unset KEY
