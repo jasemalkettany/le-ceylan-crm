@@ -233,6 +233,8 @@ function keysTab() {
     <label>WhatsApp access token (system user) ${ok(k.waToken)}<input name="waToken" type="password" autocomplete="off"></label>
     <label>Meta App Secret ${ok(k.waAppSecret)}<input name="waAppSecret" type="password" autocomplete="off"></label>
     <label>Webhook verify token ${ok(k.waVerify)}<input name="waVerify" type="password" autocomplete="off" placeholder="any long random text"></label></div>
+    <h3 style="margin:14px 0 4px">Email: Google app passwords</h3><p class="note">For the Inbox to read and answer these mailboxes. Create each one in that Google account: Security → 2-Step Verification (must be on) → App passwords → name it "Le Ceylan CRM" → copy the 16 letters here.</p>
+    <div class="grid"><label>jasem@leceylan.ae ${ok(k.mailJasem)}<input name="mailJasem" type="password" autocomplete="off"></label><label>rashid@leceylan.ae ${ok(k.mailRashid)}<input name="mailRashid" type="password" autocomplete="off"></label><label>hamad@leceylan.ae ${ok(k.mailHamad)}<input name="mailHamad" type="password" autocomplete="off"></label></div>
     <button type="button" class="btn p" data-act="keySave">Save keys</button> <button type="button" class="btn" data-act="keyTest" data-id="claude">Test Claude</button></form>
   <form id="idForm" class="card"><h2>WhatsApp IDs</h2><div class="grid"><label>Meta Business Account ID<input name="businessId" value="${esc(s.businessId || '')}"></label><label>WhatsApp Business Account ID<input name="wabaId" value="${esc(s.wabaId || '')}"></label><label>Phone number ID<input name="phoneNumberId" value="${esc(s.phoneNumberId || '')}"></label><label>App ID<input name="appId" value="${esc(s.appId || '')}"></label></div>
     <p class="note">Webhook address for Meta: <b>${esc(s.webhookUrl || 'appears here once the server part is installed')}</b> · fields: messages${s.coexist ? ', smb_message_echoes' : ''}</p>
@@ -281,8 +283,8 @@ Object.assign(WA_A, {
     const ref = id ? doc(db, 'waKnow', id) : doc(collection(db, 'waKnow')); await setDoc(ref, { title: d.title.trim(), category: d.category, body: d.body.trim(), status: d.status, active: f.active.checked, updatedAt: new Date().toISOString(), updatedBy: S.user.uid }, { merge: true });
     closeModal(); toast('Saved'); W.rLoaded = 0; loadRashid(); },
   async kbDel(id) { if (!confirm('Delete this entry?')) return; const { deleteDoc } = await import('./fb.js'); await deleteDoc(doc(db, 'waKnow', id)); closeModal(); W.rLoaded = 0; loadRashid(); },
-  async keySave() { if (!isBoss()) return; const d = fd('keyForm'); const keys = {}, marks = {}; const map = { anthropicKey: 'claude', waToken: 'waToken', waAppSecret: 'waAppSecret', waVerify: 'waVerify' };
-    for (const [k, short] of Object.entries(map)) { const v = (d[k] || '').trim(); if (v) { keys[k] = v; marks[short] = '…' + v.slice(-4); } }
+  async keySave() { if (!isBoss()) return; const d = fd('keyForm'); const keys = {}, marks = {}; const map = { anthropicKey: 'claude', waToken: 'waToken', waAppSecret: 'waAppSecret', waVerify: 'waVerify', mailJasem: 'mailJasem', mailRashid: 'mailRashid', mailHamad: 'mailHamad' };
+    for (const [k, short] of Object.entries(map)) { const v = (d[k] || '').trim().replace(/^mail\w+$/, x => x); if (v) { keys[k] = v; marks[short] = '…' + v.slice(-4); } }
     if (!Object.keys(keys).length) return toast('Type at least one key');
     try { await setDoc(doc(db, 'waSecrets', 'main'), { ...keys, updatedAt: new Date().toISOString() }, { merge: true }); await saveSet({ keys: { ...(cfgW().keys || {}), ...marks } }, 'Keys saved'); document.getElementById('keyForm').reset(); }
     catch (e) { toast('Could not save: ' + (e.code || e.message)); } },

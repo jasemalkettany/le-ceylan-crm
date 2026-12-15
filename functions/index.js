@@ -66,10 +66,15 @@ ff.cloudEvent('mailQueueRaw', async ce => {
     const me = (await db.doc('users/' + d.by).get()).data() || {};
     if (!STAFF.includes(me.role) || me.active === false) throw new Error('Only the team can send emails');
     const cos = ((await db.doc('settings/main').get()).data() || {}).companies || [];
-    const co = cos.find(c => c.id === d.co) || cos[0] || {}; const cv = /curative/i.test(co.name || '');
-    const host = co.smtpHost || (cv ? 'mail.curativevacations.com' : 'mail.leceylan.me'); const port = +(co.smtpPort || 465);
-    const user = co.smtpUser || co.emailFrom || (cv ? 'reservation@curativevacations.com' : 'reservation@leceylan.me');
-    const pass = (cv ? process.env.CV_SMTP_PASS : process.env.LC_SMTP_PASS) || '';
+    let co = cos.find(c => c.id === d.co) || cos[0] || {}; const cv = /curative/i.test(co.name || '');
+    let host = co.smtpHost || (cv ? 'mail.curativevacations.com' : 'mail.leceylan.me'); let port = +(co.smtpPort || 465);
+    let user = co.smtpUser || co.emailFrom || (cv ? 'reservation@curativevacations.com' : 'reservation@leceylan.me');
+    let pass = (cv ? process.env.CV_SMTP_PASS : process.env.LC_SMTP_PASS) || '';
+    const g = d.box && GBOX[d.box];
+    if (g) { // replies from jasem@ / rashid@ / hamad@ go out from that Google mailbox; only managers may send from them
+      if (!['admin', 'manager'].includes(me.role)) throw new Error('Only managers can send from ' + g.user);
+      pass = await mailSecret(g.sec); if (!pass) throw new Error('The app password of ' + g.user + ' is not saved yet');
+      host = 'smtp.gmail.com'; port = 465; user = g.user; co = { name: g.name, emailFrom: g.user }; }
     const atts = [];
     for (const f of (d.files || []).slice(0, 10)) { const m = (await db.doc('files/' + f.id).get()).data(); if (!m) continue; let data = ''; for (let i = 0; i < m.parts; i++) data += ((await db.doc(`files/${f.id}/parts/${i}`).get()).data() || {}).d || ''; atts.push({ filename: f.name || m.name, content: Buffer.from(data.split(',')[1] || '', 'base64'), contentType: m.type || 'application/pdf' }); }
     const t = nodemailer.createTransport({ host, port, secure: port === 465, auth: { user, pass }, connectionTimeout: 20000 });
@@ -89,14 +94,23 @@ const BOXES = [
   { key: 'lc', user: 'reservation@leceylan.me', host: 'd3629.lon1.stableserver.net', env: 'LC_SMTP_PASS' }, // leceylan.me mail server (MX); mail.leceylan.me does not exist
   { key: 'cv', user: 'reservation@curativevacations.com', host: 'mail.curativevacations.com', env: 'CV_SMTP_PASS' },
 ];
+// Google Workspace mailboxes (Gmail IMAP / SMTP with a Google "app password" typed by the admin in the CRM: Rashid (AI) → Keys)
+const GBOX = {
+  ja: { user: 'jasem@leceylan.ae', sec: 'mailJasem', name: 'Jasem Alkettany' },
+  ra: { user: 'rashid@leceylan.ae', sec: 'mailRashid', name: 'Rashid | Le Ceylan Destinations' },
+  ha: { user: 'hamad@leceylan.ae', sec: 'mailHamad', name: 'Hamad | Le Ceylan Destinations' },
+};
+for (const [key, g] of Object.entries(GBOX)) BOXES.push({ key, user: g.user, host: 'imap.gmail.com', sec: g.sec });
+let MSEC = null, MSEC_AT = 0;
+async function mailSecret(name) { if (!MSEC || Date.now() - MSEC_AT > 60e3) { const d = await admin.firestore().doc('waSecrets/main').get(); MSEC = d.exists ? d.data() : {}; MSEC_AT = Date.now(); } return MSEC[name] || ''; }
 const refOf = s => (String(s || '').match(/\b(?:LCD|LCB|LCL|CV)[\/-]?\d{2}[\/-]?\d{3,6}\b|\bPF-\d{3,6}\b|\bCV\d{2}-\d{4,6}\b/i) || [''])[0].toUpperCase();
 async function pullBox(b, db) {
-  const pass = process.env[b.env]; if (!pass) return { box: b.key, error: 'no password' };
+  const pass = b.env ? process.env[b.env] : await mailSecret(b.sec); if (!pass) return b.env ? { box: b.key, error: 'no password' } : { box: b.key, skipped: 'app password not saved yet' };
   const st = db.doc('inboxState/' + b.key); const s0 = (await st.get()).data() || {};
   // same server the CRM sends from (Settings → companies → SMTP host), else the default above
   const cos = ((await db.doc('settings/main').get()).data() || {}).companies || [];
   const co = cos.find(x => b.key === 'cv' ? /curative/i.test(x.name || '') : !/curative/i.test(x.name || '')) || {};
-  const host = b.key === 'lc' ? b.host : (co.smtpHost || b.host); // leceylan.me: the MX server (mail.leceylan.me does not resolve)
+  const host = b.key === 'cv' ? (co.smtpHost || b.host) : b.host; // leceylan.me: the MX server (mail.leceylan.me does not resolve)
   const c = new ImapFlow({ host, port: 993, secure: true, auth: { user: b.user, pass }, logger: false, socketTimeout: 40000 });
   let added = 0, last = s0.lastUid || 0, uv = s0.uidValidity || 0;
   await c.connect();
