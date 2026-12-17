@@ -10,6 +10,33 @@ const LC_PASS = defineSecret('LC_SMTP_PASS');
 const CV_PASS = defineSecret('CV_SMTP_PASS');
 const STAFF = ['admin', 'manager', 'salesmgr', 'salesexec', 'operations', 'accountant', 'dataentry', 'staff'];
 
+/* Each queued email is sent ONCE. Before sending, a sender claims the email in one database transaction:
+   - only an email still marked 'queued' can be claimed, so a second sender (or a repeated trigger) skips it;
+   - the same email (same addresses, subject and text) queued again within 10 minutes is not sent again;
+     it is marked sent, pointing at the first copy, so the CRM still shows it as sent;
+   - at most MAIL_PER_HOUR emails leave each mailbox per hour (the mail host allows 100 an hour and every
+     email to reservation@ is also forwarded to 5 people), so a fault can never get the mailbox suspended again. */
+const MAIL_PER_HOUR = 60, DUP_MS = 10 * 60 * 1000;
+const mailKey = d => require('crypto').createHash('sha256').update(JSON.stringify([d.box || '', d.co || '', d.to || '', d.cc || '', d.bcc || '', d.subject || '', d.html || '', d.text || '', (d.files || []).map(f => f.name || '')])).digest('hex');
+async function claimMail(db, ref) {
+  return db.runTransaction(async tx => {
+    const snap = await tx.get(ref); const d = snap.data();
+    if (!d || d.status !== 'queued') return false;
+    const now = Date.now(), iso = new Date(now).toISOString();
+    const dupRef = db.doc('mailDedupe/' + mailKey(d)); const hourRef = db.doc('mailStats/' + iso.slice(0, 13).replace(/[-T:]/g, '') + '_' + (d.box || d.co || 'lc'));
+    const [dup, hour] = await Promise.all([tx.get(dupRef), tx.get(hourRef)]);
+    const prev = dup.exists ? dup.data() : null;
+    if (prev && now - Date.parse(prev.at || 0) < DUP_MS && prev.mail !== ref.id) {
+      tx.update(ref, { status: 'sent', duplicateOf: prev.mail || '', sentAt: iso, note: 'Not sent again: the same email was sent a moment ago' }); return false; }
+    const n = hour.exists ? (hour.data().n || 0) : 0;
+    if (n >= MAIL_PER_HOUR) { tx.update(ref, { status: 'error', error: `Hourly safety limit reached (${MAIL_PER_HOUR} emails an hour). Please send it again in a little while.`, at2: iso }); return false; }
+    tx.set(dupRef, { at: iso, mail: ref.id, subject: String(d.subject || '').slice(0, 200) });
+    tx.set(hourRef, { n: n + 1, at: iso }, { merge: true });
+    tx.update(ref, { status: 'sending', claimedAt: iso });
+    return true;
+  });
+}
+
 exports.sendMail = onCall({ secrets: [LC_PASS, CV_PASS], region: 'us-central1', timeoutSeconds: 60, memory: '256MiB' }, async req => {
   if (!req.auth) throw new HttpsError('unauthenticated', 'Sign in first');
   const me = (await admin.firestore().doc('users/' + req.auth.uid).get()).data() || {};
@@ -38,6 +65,7 @@ exports.sendMail = onCall({ secrets: [LC_PASS, CV_PASS], region: 'us-central1', 
 /* the CRM drops an email in mailQueue; this sends it and writes back sent / error. No public web address is needed. */
 exports.mailQueue = onDocumentCreated({ document: 'mailQueue/{id}', secrets: [LC_PASS, CV_PASS], region: 'us-central1', timeoutSeconds: 120, memory: '512MiB' }, async ev => {
   const snap = ev.data; if (!snap) return; const d = snap.data() || {}; const ref = snap.ref; const db = admin.firestore();
+  if (!(await claimMail(db, ref))) return; // already sent, being sent, a repeat, or over the hourly limit
   try {
     const me = (await db.doc('users/' + d.by).get()).data() || {};
     if (!STAFF.includes(me.role) || me.active === false) throw new Error('Only the team can send emails');
@@ -60,8 +88,8 @@ exports.mailQueue = onDocumentCreated({ document: 'mailQueue/{id}', secrets: [LC
 const ff = require('@google-cloud/functions-framework');
 ff.cloudEvent('mailQueueRaw', async ce => {
   const id = String(ce.subject || '').split('/').pop(); if (!id) return; const db = admin.firestore(); const ref = db.doc('mailQueue/' + id);
-  const d = (await ref.get()).data(); if (!d || d.status !== 'queued') return;
-  await ref.update({ status: 'sending' });
+  if (!(await claimMail(db, ref))) return; // already sent, being sent, a repeat, or over the hourly limit
+  const d = (await ref.get()).data(); if (!d) return;
   try {
     const me = (await db.doc('users/' + d.by).get()).data() || {};
     if (!STAFF.includes(me.role) || me.active === false) throw new Error('Only the team can send emails');
