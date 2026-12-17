@@ -28,16 +28,50 @@ export function priceGrid(r) {
   <div class="row" style="margin-top:8px"><button class="btn s" data-act="pkgPriceAdd">+ Add price line</button>${rows.length ? `<button class="btn s" data-act="pkgPriceCopy">Copy last line</button>` : ''}<span class="note">"Price from" fills itself with the lowest adult price when you save.</span></div></div>`;
 }
 
-/* agent-facing table: conv converts to the agent's currency with markup, money formats */
-export function priceTable(o, sell, money) {
-  const rows = (o.prices || []).filter(p => PCOLS.some(([k]) => num(p[k]) > 0) && (!p.validTo || p.validTo >= new Date().toISOString().slice(0, 10)));
-  if (!rows.length) return '';
-  const cols = PCOLS.filter(([k]) => rows.some(p => num(p[k]) > 0));
-  const per = (p) => [p.validFrom || p.validTo ? `${p.validFrom || '…'} → ${p.validTo || '…'}` : '', num(p.minPax) ? `min ${num(p.minPax)} people` : ''].filter(Boolean).join(' · ');
-  return `<div class="card"><h2>Prices <span class="sub">per person</span></h2><div class="scroll"><table class="pp-tbl"><thead><tr><th></th>${cols.map(([, l, h]) => `<th>${esc(l)}<div class="note" style="font-weight:400">${esc(h)}</div></th>`).join('')}</tr></thead><tbody>
-  ${rows.map(p => `<tr><td><b>${esc(p.label || 'Price')}</b>${per(p) ? `<div class="note">${esc(per(p))}</div>` : ''}</td>${cols.map(([k]) => `<td class="num">${num(p[k]) > 0 ? esc(money(sell(num(p[k])))) : '–'}</td>`).join('')}</tr>`).join('')}
-  </tbody></table></div><p class="note" style="margin-top:6px">Children and infants share with adults unless shown otherwise. Prices are subject to availability.</p></div>`;
+/* ---------- agent-facing prices: one neat box per package level, one line per travel period ---------- */
+const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const dd = d => { const [y, m, x] = String(d || '').split('-'); return y && m && x ? { y, t: `${+x} ${MON[+m - 1]}` } : null; };
+export const periodText = (a, b) => { const x = dd(a), y = dd(b); if (!x && !y) return 'All year'; if (!x) return 'Until ' + y.t + ' ' + y.y; if (!y) return 'From ' + x.t + ' ' + x.y; return x.y === y.y ? `${x.t} – ${y.t} ${y.y}` : `${x.t} ${x.y} – ${y.t} ${y.y}`; };
+const TIER = [[/^regular|^standard|^3/i, 'std', 'Standard package', 'Comfortable 3★–4★ hotels'], [/^5/i, 'five', '5-star package', '5★ hotels'], [/^lux/i, 'lux', 'Luxury package', 'Luxury and boutique hotels']];
+/* columns: [key, title, people sharing (for a profit per group), note] */
+export const TCOLS = [['solo', 'Solo', 1, '1 traveller'], ['single', 'Single', 2, 'own room'], ['double', 'Double', 2, 'per person'], ['triple', 'Triple', 3, 'per person']];
+const LBL = /^(.*?)\s*hotels?\s*·\s*private\s+(car|van)\s*\((\d+)\s*-\s*(\d+)/i;
+/* [{ key, name, sub, cols, rows: [{ period, v: { solo, single, double, triple } }] }] */
+export function tierData(o) {
+  const t0 = new Date().toISOString().slice(0, 10);
+  const rows = (o.prices || []).filter(p => PCOLS.some(([k]) => num(p[k]) > 0) && (!p.validTo || p.validTo >= t0));
+  if (!rows.length) return [];
+  const per = p => (p.validFrom || '') + '|' + (p.validTo || '');
+  if (rows.every(p => LBL.test(p.label || ''))) {
+    const by = {};
+    for (const p of rows) { const m = p.label.match(LBL); const nm = m[1].trim(); const t = TIER.find(([re]) => re.test(nm)) || [null, nm.toLowerCase().replace(/\W+/g, ''), nm + ' package', nm + ' hotels'];
+      const g = by[t[1]] = by[t[1]] || { key: t[1], name: t[2], sub: t[3], ord: TIER.indexOf(t), per: {} }; const q = g.per[per(p)] = g.per[per(p)] || { a: p.validFrom, b: p.validTo, v: {} };
+      const car = m[2].toLowerCase() === 'car', lo = num(m[3]);
+      if (car) for (const k of ['solo', 'single', 'double']) { if (num(p[k]) > 0 && !q.v[k]) q.v[k] = num(p[k]); }
+      if (!car && lo <= 4 && num(p.triple) > 0) q.v.triple = num(p.triple);
+      if (!car && !q.v.triple && num(p.triple) > 0) q.v.triple = num(p.triple); }
+    return Object.values(by).sort((x, y) => (x.ord < 0 ? 9 : x.ord) - (y.ord < 0 ? 9 : y.ord)).map(g => ({ key: g.key, name: g.name, sub: g.sub, cols: TCOLS.filter(([k]) => Object.values(g.per).some(q => q.v[k])),
+      rows: Object.values(g.per).sort((x, y) => String(x.a).localeCompare(String(y.a))).map(q => ({ period: periodText(q.a, q.b), v: q.v })) }));
+  }
+  /* any other package: one box per price line name, one line per period */
+  const by = {};
+  for (const p of rows) { const nm = (p.label || 'Package price').trim(); const g = by[nm] = by[nm] || { key: nm.toLowerCase().replace(/\W+/g, '').slice(0, 24) || 'p', name: nm, sub: num(p.minPax) > 1 ? `minimum ${num(p.minPax)} people` : '', per: [] };
+    g.per.push({ period: periodText(p.validFrom, p.validTo), v: Object.fromEntries(PCOLS.filter(([k]) => num(p[k]) > 0).map(([k]) => [k, num(p[k])])) }); }
+  const PEOPLE = { solo: 1, single: 2, double: 2, triple: 3, quad: 4, child: 2, childNoBed: 2, infant: 2 };
+  return Object.values(by).map(g => ({ key: g.key, name: g.name, sub: g.sub, cols: PCOLS.filter(([k]) => g.per.some(q => q.v[k])).map(([k, l, h]) => [k, l.replace(' traveller', '').replace(' room', '').replace(' / twin', ''), PEOPLE[k] || 2, h.replace('per person, ', '')]), rows: g.per }));
 }
+/* fmt(v, people) gives the price text in the agent's currency (with their profit when shown).
+   sel: the package levels picked for the PDF (all when empty) */
+export function priceTable(o, fmt, sel) {
+  const ts = tierData(o); if (!ts.length) return '';
+  const on = k => !sel || !sel.length || sel.includes(k); const many = ts.length > 1;
+  const sl = ts.some(t => ['std', 'five', 'lux'].includes(t.key));
+  return `<div class="card ptiers"><div class="pt-head"><div><h2>Package prices</h2><p class="note">Price per person${sl ? ' · solo, single and double travel by private car, triple by private van' : ''}</p></div>${many ? `<div class="pt-pick"><span class="note">In your PDF:</span>${ts.map(t => `<label class="chip ${on(t.key) ? 'on' : ''}"><input type="checkbox" data-act-change="tierTog" data-id="${esc(t.key)}" data-k="${esc(o.id)}" ${on(t.key) ? 'checked' : ''}> ${esc(t.name)}</label>`).join('')}</div>` : ''}</div>
+  <div class="pt-grid">${ts.map(t => `<div class="ptier ${on(t.key) ? '' : 'off'}"><div class="pt-name"><b>${esc(t.name)}</b>${t.sub ? `<span>${esc(t.sub)}</span>` : ''}</div><table class="pt-tbl"><thead><tr><th>Travel dates</th>${t.cols.map(([, l, , h]) => `<th class="num">${esc(l)}<small>${esc(h)}</small></th>`).join('')}</tr></thead><tbody>${t.rows.map(r => `<tr><td>${esc(r.period)}</td>${t.cols.map(([k, , n]) => `<td class="num">${r.v[k] ? esc(fmt(r.v[k], n)) : '–'}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`).join('')}</div>
+  <p class="note" style="margin:8px 0 0">Children and infants share with adults unless shown otherwise. Prices are subject to hotel availability.</p></div>`;
+}
+/* the same boxes, ready for the PDF: [{ name, sub, cols:[title, note], rows:[{ period, cells:[text] }] }] */
+export function tierPdf(o, fmt, sel) { return tierData(o).filter(t => !sel || !sel.length || sel.includes(t.key)).map(t => ({ name: t.name, sub: t.sub, cols: t.cols.map(([, l, , h]) => [l, h]), rows: t.rows.map(r => ({ period: r.period, cells: t.cols.map(([k, , n]) => r.v[k] ? fmt(r.v[k], n) : '–') })) })); }
 
 export const PKG_A = {
   pkgPriceAdd() { const r = UI.edit?.rec; if (!r) return; (r.prices = r.prices || []).push(blank()); UI.edit.dirty = true; UI.redraw?.(); },

@@ -2,7 +2,9 @@ import { regAckMail } from './agentmail.js';
 // Changes and messages on a quotation, between the agent and our team.
 // Each message is a small record in "requests" (kind qMsg), which both sides are already allowed to write.
 // The agent asks for changes or confirms; our team sees it everywhere (bar at the top, the quotation turns orange, the dashboard counts it) and answers.
-import { db, doc, collection, setDoc, updateDoc, sysSend } from './fb.js';
+import { db, doc, collection, setDoc, updateDoc, sysSend, runTransaction } from './fb.js';
+/* only one open CRM tab or device may send a notice: the first one to stamp the record wins */
+const claim = (col, id, extra = {}) => runTransaction(db, async tx => { const ref = doc(db, col, id); const d = await tx.get(ref); if (!d.exists() || d.data().notifiedAt) return false; tx.update(ref, { notifiedAt: new Date().toISOString(), ...extra }); return true; });
 import { S, UI, esc, toast, save, agentName, tagFor, cfg } from './core.js';
 
 export const isMsg = r => r && r.kind === 'qMsg';
@@ -56,13 +58,13 @@ const vzSent = new Set();
 const rgSent = new Set();
 const __llc = () => ((cfg().companies || []).find(c => /uae|emirates/i.test(c.country || '') && !/curative/i.test((c.group || '') + c.name)) || {}).id || '';
 function signupWatch() { for (const g of (S.registrations || []).filter(g => (g.status || 'New request') === 'New request' && !g.notifiedAt)) { if (rgSent.has(g.id)) continue; rgSent.add(g.id); const to = (cfg().portal || {}).email || 'reservation@leceylan.me';
-    updateDoc(doc(db, 'registrations', g.id), { notifiedAt: new Date().toISOString() }).then(() => { const text = `New agent sign-up from the website:\n\nAgency: ${g.agency || ''}\nName: ${g.name || ''}\nEmail: ${g.email || ''}\nPhone: ${g.phone || ''}\nCountry: ${g.country || ''}\nCurrency: ${g.currency || ''}\nLicence / IATA: ${g.license || ''}\n\nReview it in the CRM: https://crm.leceylan.ae/#/registrations`;
+    claim('registrations', g.id).then(won => { if (!won) return; const text = `New agent sign-up from the website:\n\nAgency: ${g.agency || ''}\nName: ${g.name || ''}\nEmail: ${g.email || ''}\nPhone: ${g.phone || ''}\nCountry: ${g.country || ''}\nCurrency: ${g.currency || ''}\nLicence / IATA: ${g.license || ''}\n\nReview it in the CRM: https://crm.leceylan.ae/#/registrations`;
       toast('🆕 New agent sign-up: ' + (g.agency || '')); const ack = regAckMail({ name: g.name, agency: g.agency }); if (g.email && !g.ackAt) sysSend({ co: __llc(), to: g.email, subject: ack.subject, html: ack.html, text: 'Thank you for registering with Le Ceylan Destinations. Our team is reviewing your details and will get back to you within 48 hours.' }).then(() => updateDoc(doc(db, 'registrations', g.id), { ackAt: new Date().toISOString() })).catch(() => { }); return sysSend({ co: __llc(), to, subject: `New agent sign-up – ${g.agency || ''}`, text, html: text.replace(/\n/g, '<br>') }); }).catch(e => console.warn('signup notify', e)); } }
 export function visaWatch() { signupWatch(); const nw = (S.visaRequests || []).filter(v => (v.status || 'New request') === 'New request'); let bar = document.getElementById('vzBar');
   bar?.remove();
   for (const v of nw) { if (v.notifiedAt || vzSent.has(v.id)) continue; vzSent.add(v.id);
     const to = (cfg().portal || {}).email || 'reservation@leceylan.me';
-    updateDoc(doc(db, 'visaRequests', v.id), { notifiedAt: new Date().toISOString(), notifiedBy: S.me?.name || '' }).then(() => {
+    claim('visaRequests', v.id, { notifiedBy: S.me?.name || '' }).then(won => { if (!won) return;
       const f = v.form || {}; const rows = [['Agent', v.agentName || agentName(v.agentId) || ''], ['Visa', v.country || ''], ['Traveller', v.name || ''], ['Nationality', v.nationality || ''], ['Date of birth', f.dob || ''], ['Place of birth', f.birthPlace || ''], ['Passport', f.passportNo || ''], ['Arrival', v.travelDate || ''], ['Files', String(v.fileCount || 0)]];
       const text = 'New visa request from the agent portal:\n\n' + rows.map(r => r[0] + ': ' + r[1]).join('\n') + '\n\nOpen it in the CRM: https://crm.leceylan.ae/#/visareq';
       return sysSend({ co: __llc(), to, cc: /sri ?lanka/i.test(v.country || '') ? 'reservation@curativevacations.com' : '', subject: `New visa request – ${v.country || ''} – ${v.name || ''} (${v.agentName || ''})`, text, html: text.replace(/\n/g, '<br>') }); }).catch(e => console.warn('visa notify', e)); }

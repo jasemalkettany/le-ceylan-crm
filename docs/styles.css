@@ -1012,3 +1012,33 @@ em.wab{font-style:normal;background:#25D366;color:#fff;border-radius:99px;font-s
 [dir=rtl],:lang(ar){font-family:CurSym,Tajawal,'Noto Sans Arabic',Tahoma,Arial,sans-serif;line-height:1.75}
 [dir=rtl] p,[dir=rtl] li,[dir=rtl] td,[dir=rtl] div,[dir=rtl] span{font-weight:400}
 [dir=rtl] h1,[dir=rtl] h2,[dir=rtl] h3{font-weight:700}[dir=rtl] b,[dir=rtl] strong,[dir=rtl] th{font-weight:700}
+/* package price boxes: one box per package level, one line per travel period */
+.ptiers .pt-head{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap;margin-bottom:12px}.ptiers .pt-head h2{margin:0}.ptiers .pt-head .note{margin:2px 0 0}
+.pt-pick{display:flex;flex-wrap:wrap;align-items:center;gap:6px}.pt-pick .chip{display:inline-flex;align-items:center;gap:6px;cursor:pointer;font-size:12.5px}.pt-pick .chip input{margin:0;accent-color:var(--indigo)}
+.pt-grid{display:grid;gap:12px}
+.ptier{border:1px solid var(--line);border-radius:12px;overflow:hidden;background:#fff;transition:opacity .15s}.ptier.off{opacity:.45}
+.pt-name{display:flex;align-items:baseline;gap:10px;padding:10px 14px;background:var(--indigo);color:#fff}.pt-name b{font-size:14.5px;font-weight:600}.pt-name span{font-size:12px;opacity:.85}
+.pt-tbl{width:100%;border-collapse:collapse;font-size:13px}.pt-tbl th{background:#F3F7FB;font-weight:600;padding:8px 12px;text-align:left;white-space:nowrap;color:var(--ink2)}.pt-tbl th small{display:block;font-weight:400;font-size:11px;color:var(--mute)}
+.pt-tbl td{padding:9px 12px;border-top:1px solid var(--line2);white-space:nowrap}.pt-tbl .num{text-align:right}.pt-tbl td.num{font-weight:600;color:var(--ink)}
+@media(max-width:640px){.pt-tbl{font-size:12px}.pt-tbl th,.pt-tbl td{padding:7px 8px}}
+.mkrow{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}.mkrow input{width:84px}.mkrow select{width:auto}
+/* coming soon panels */
+.soonbox{text-align:center;padding:40px 20px;border:1px dashed #B9CCDD;border-radius:14px;background:#F7FAFD}.soonbox b{display:block;font-size:18px;color:var(--indigo);margin-bottom:4px}.soonbox p{margin:0 auto;max-width:46ch;color:var(--mute)}
+.soontag{display:inline-block;font-size:11px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;background:var(--indigo2);color:var(--indigo);border-radius:99px;padding:2px 9px;margin-left:6px;vertical-align:middle}
+/* destination picker */
+.dpick{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:14px}
+.dpick a{position:relative;display:block;border-radius:16px;overflow:hidden;aspect-ratio:4/3;color:#fff;text-decoration:none;background:var(--indigo-d)}
+.dpick a img{width:100%;height:100%;object-fit:cover;display:block;transition:transform .3s}.dpick a:hover img{transform:scale(1.04)}
+.dpick a span{position:absolute;inset:auto 0 0 0;padding:40px 16px 14px;background:linear-gradient(transparent,rgba(10,22,35,.78))}.dpick a b{display:block;font-size:19px;font-weight:600}.dpick a em{font-style:normal;font-size:12.5px;opacity:.9}
+.dchips{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 14px}
+/* filter bar for packages */
+.fbar{display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end;padding:12px 14px;border:1px solid var(--line);border-radius:12px;background:#fff;margin:0 0 14px}
+.fbar label{display:grid;gap:3px;font-size:12px;color:var(--mute)}.fbar select,.fbar input{width:auto;min-width:120px}
+.fbar .acts{display:flex;flex-wrap:wrap;gap:6px;flex:1 1 100%}.fbar .acts .chip{cursor:pointer}
+/* know before you go on destination pages */
+.kbg{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px}.kbg ul{margin:6px 0 0;padding-left:18px}.kbg li{margin:3px 0}
+.kfacts{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:8px;margin:0 0 12px}.kfacts div{background:var(--lilac);border-radius:10px;padding:8px 12px;font-size:13px}.kfacts span{display:block;font-size:11px;color:var(--mute);text-transform:uppercase;letter-spacing:.04em}
+.kwords{width:100%;border-collapse:collapse;font-size:13px}.kwords td{padding:6px 10px;border-top:1px solid var(--line2)}.kwords tr.kh td{font-weight:600;color:var(--indigo);font-size:11.5px;text-transform:uppercase;letter-spacing:.05em;padding-top:12px;border-top:0}.kwords td.say{color:var(--mute);font-style:italic}
+/* hotels without photos yet: a clean tile, never someone else's photo */
+.rh-ph:empty,.tc-ph:empty,.lr-ph:empty{display:grid;place-items:center;background:linear-gradient(135deg,#E9F1F8,#F7FAFD)}
+.rh-ph:empty::after,.tc-ph:empty::after,.lr-ph:empty::after{content:"Photos on request";font-size:12px;color:var(--mute);letter-spacing:.04em}

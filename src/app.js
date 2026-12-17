@@ -136,7 +136,7 @@ const HR_ONLY = ['employees', 'employee', 'expiries', 'hrCompany', 'hrDocs', 'hr
 const MODS_AGENT = [
   { k: 'home', label: 'Main page', icon: 'dashboard', items: [['home', 'Main page'], ['dest/Sri%20Lanka', 'Sri Lanka'], ['dest/Indonesia', 'Indonesia'], ['dest/Maldives', 'Maldives'], ['dest/Thailand', 'Thailand'], ['dest/Malaysia', 'Malaysia'], ['dest/UAE', 'UAE']] },
   { k: 'hotels', label: 'Hotels', icon: 'hotelRates', items: [['hotels', 'Hotel search']] },
-  { k: 'tours', label: 'Transfers & tours', icon: 'bookings', items: [['tours', 'Transfers & tours']] },
+  { k: 'tours', label: 'Transfers & tours · soon', icon: 'bookings', items: [['tours', 'Transfers, tours & activities']] },
   { k: 'offerlist', label: 'Offers', icon: 'offers', items: [['offerlist', 'Hotel & resort offers']] },
   { k: 'packages', label: 'Full packages', icon: 'itineraries', items: [['packages', 'Full packages'], ['build', 'Build your package']] },
   { k: 'notifs', label: 'Notifications', icon: 'requests', items: [['notifs', 'Notifications']] },

@@ -6,7 +6,7 @@ import { db, doc, collection, setDoc, updateDoc } from './fb.js';
 import { S, UI, $, esc, num, fmt, today, toast, photoTag } from './core.js';
 import { P } from './portal.js';
 import { redraw } from './more.js';
-import { AGENT_A, money, agentCur, conv, req, clientDoc, printHtml, amk, withMk, loadProfile } from './agentx.js';
+import { AGENT_A, money, agentCur, conv, req, clientDoc, printHtml, amk, withMk, mkBox, loadProfile } from './agentx.js';
 import { offersFor, BUILD_DEST, BUILD_SOON } from './rh.js';
 
 const go = h => `href="#/${h}"`;
@@ -111,9 +111,9 @@ P.idbuild = { title: 'Build an Indonesia package', render() {
   const head = `<div class="slhead"><div><p class="note"><a ${go('home')}>Home</a> / <a ${go('build')}>Build your package</a> / Indonesia</p><input class="sltitle" value="${esc(s.title)}" data-act-change="idF" data-k="title" aria-label="Package name"><p class="lead">${r.nights} nights · ${esc(s.stops.map(x => x.area).join(' → ') || 'add your first place')} <span class="note" id="idSaved">${UI.idSaved ? 'Saved ' + esc(UI.idSaved.slice(11, 16)) : 'Saves automatically'}</span></p></div><button class="btn" data-act="idReset">Start again</button></div>
   <div class="slsteps">${STEPS.map(([k, l], i) => `<button class="${k === step ? 'on' : i < si ? 'done' : ''}" data-act="idStep" data-id="${k}"><em>${i < si ? '✓' : i + 1}</em>${l}</button>`).join('')}</div>`;
   const nav = `<div class="slnav">${si > 0 ? `<button class="btn" data-act="idStep" data-id="${STEPS[si - 1][0]}">← ${STEPS[si - 1][1]}</button>` : '<span></span>'}${si < STEPS.length - 1 ? `<button class="btn p" data-act="idStep" data-id="${STEPS[si + 1][0]}">Next: ${STEPS[si + 1][1]} →</button>` : ''}</div>`;
-  const cl = Math.ceil(withMk(r.total));
+  const cl = Math.ceil(withMk(r.total, { total: 1, pax: r.pax }));
   const box = `<aside class="bbox slbox"><div class="note">Per person</div><div class="big">${esc(m(r.perPerson))}</div><div class="note">${esc(m(r.total))} total · ${r.pax} guest${r.pax > 1 ? 's' : ''} · ${r.nights} nights</div>
-  <div class="mkbox"><b>Your profit</b><div class="row" style="gap:6px;margin-top:6px"><input id="amkV" type="number" step="any" value="${esc(amk().v)}" style="width:90px" aria-label="Your profit"><select id="amkT" aria-label="Profit type"><option value="pct" ${amk().t === 'pct' ? 'selected' : ''}>%</option><option value="amt" ${amk().t === 'amt' ? 'selected' : ''}>${esc(agentCur())} total</option></select><button class="btn s" data-act="amkSet">Apply</button></div><div class="note" style="margin-top:6px">Client price: <b>${esc(fmt(Math.ceil(cl / r.pax), agentCur()))}</b> per person · <b>${esc(fmt(cl, agentCur()))}</b> total</div></div>
+  ${mkBox(`<div class="note" style="margin-top:6px">Client price: <b>${esc(fmt(Math.ceil(cl / r.pax), agentCur()))}</b> per person · <b>${esc(fmt(cl, agentCur()))}</b> total</div>`)}
   <label style="margin-top:10px">Quote name<input data-act-change="idF" data-k="qname" value="${esc(s.qname || '')}" placeholder="e.g. Mr Ahmad family"></label>
   <button class="btn p big" style="width:100%;margin-top:10px" data-act="idSave">Save quotation${s.qid ? ' (new version)' : ''}</button>
   <button class="btn" style="width:100%;margin-top:8px" data-act="idSend" ${s.stops.length ? '' : 'disabled'}>Check availability with us</button>
@@ -142,7 +142,7 @@ Object.assign(AGENT_A, {
   async idSave(_, btn) { btn.disabled = true; await saveDraft(true); btn.disabled = false; toast('Quotation saved' + (st().no ? ' · ' + st().no : '')); redraw(); },
   idSend() { const s = st(); const r = idPrice(s); req(s.title, text(s, r), { arrival: s.start || '', destination: 'Indonesia' }); if (s.qid) updateDoc(doc(db, 'agentQuotes', s.qid), { status: 'Sent to us', sentAt: new Date().toISOString() }).catch(() => { }); },
   idOpen(id) { const q = (S.agentQuotes || []).find(x => x.id === id); if (!q) return; UI.idb = { ...fresh(), ...JSON.parse(JSON.stringify(q.state || {})), qid: q.id, no: q.no }; UI.idStep = 'price'; location.hash = '#/idbuild'; },
-  async idPdf(_, el) { await loadProfile(); const s = st(); const r = idPrice(s); const client = el.dataset.k === 'client'; const to = agentCur(); const tot = client ? withMk(r.total) : r.total;
+  async idPdf(_, el) { await loadProfile(); const s = st(); const r = idPrice(s); const client = el.dataset.k === 'client'; const to = agentCur(); const tot = client ? withMk(r.total, { total: 1, pax: r.pax }) : r.total;
     printHtml(clientDoc({ title: s.qname ? `${s.title} · ${s.qname}` : s.title, sub: `Indonesia · ${r.nights} nights · ${r.pax} guests · arrival ${s.start}`, lines: [['Route', s.stops.map(x => `${x.nights}N ${x.area}`).join(' → ')], ['Hotels', r.stays.map(x => x.hotel ? `${x.area}: ${x.hotel.name}${x.opt ? ' · ' + x.opt.cat + ' (' + (MEALN[x.opt.meal] || x.opt.meal || 'Room only') + ')' : ''}` : `${x.area}: to be confirmed`).join('\n')], ['Transport', r.trs.map(t => t.label).join('\n') || 'Not included'], ['Tours & entrance', r.tours.map(t => t.service).join('\n') || 'None']],
       dayList: idDays(s, r), priceLines: [['Per person', fmt(Math.ceil(tot / r.pax), to)], ['Total package price', fmt(Math.ceil(tot), to)]], notes: 'Subject to availability at the time of booking.' + (r.miss.length ? '\nTo be confirmed: ' + r.miss.join(', ') : '') }), s.title); },
 });
