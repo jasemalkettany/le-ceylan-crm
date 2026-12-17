@@ -31,7 +31,7 @@ export function pkgFilterBar(all, get = x => x, shown) { const f = pf(); const h
   return `<div class="fbar"><label>Length<select data-act-change="pfSet" data-k="n">${NIGHTS.map(([v, l]) => `<option value="${v}" ${v === f.n ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
   <label>People travelling<input type="number" min="1" max="40" value="${esc(f.pax || '')}" placeholder="Any" data-act-change="pfSet" data-k="pax" style="width:110px;min-width:0"></label>
   <span class="note" style="align-self:center">${shown != null ? `${shown} of ${all.length} shown` : ''}</span>${any ? `<button class="btn s" data-act="pfClear" style="margin-left:auto">Clear filters</button>` : ''}
-  ${acts.length ? `<div class="acts"><span class="note" style="align-self:center">Things to do:</span>${acts.map(([k, l]) => `<button class="chip ${(f.acts || []).includes(k) ? 'on' : ''}" data-act="pfAct" data-id="${k}">${esc(l)}</button>`).join('')}</div>` : ''}</div>`; }
+  ${acts.length ? `<div class="fb-acts"><span class="note" style="align-self:center">Things to do:</span>${acts.map(([k, l]) => `<button class="chip ${(f.acts || []).includes(k) ? 'on' : ''}" data-act="pfAct" data-id="${k}">${esc(l)}</button>`).join('')}</div>` : ''}</div>`; }
 export const PF_A = redraw => ({
   pfSet(_, el) { pf()[el.dataset.k] = el.value; redraw(); },
   pfAct(k) { const f = pf(); f.acts = (f.acts || []).includes(k) ? f.acts.filter(x => x !== k) : [...(f.acts || []), k]; redraw(); },
