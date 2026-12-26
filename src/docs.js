@@ -308,12 +308,18 @@ function itinDoc(r, priced, brochure, lang = 'en') {
 }
 
 /* ---------- airport paging sign and chauffeur log sheet ---------- */
+/* the sign carries the brand of whoever meets the guests: Curative when Curative runs the tour, or when the CRM is open as Curative; otherwise the booking's own company */
+function signCo(r) {
+  const cvView = typeof document !== 'undefined' && document.documentElement.classList.contains('cv');
+  const cv = cvView || [r.opCompany, r.handledBy].some(id => id && isCv(coById(id)));
+  return cv ? ((cfg().companies || []).find(isCv) || { name: 'Curative', group: 'Curative' }) : coById(r.company);
+}
 function pagingDoc(r) {
   const d = ((r.destinations || [])[0] || r.destination || '').toLowerCase();
   const k = /bali|indonesia/.test(d) ? 'bali' : /maldiv/.test(d) ? 'maldives' : 'srilanka';
   const names = lines(r.paging || r.rooming).length ? lines(r.paging || r.rooming) : [r.lead || ''];
-  const fs = names.length > 3 ? 54 : names.length > 1 ? 68 : 84; const bd = brand(coById(r.company));
-  return `<style>.pgsign{position:relative;width:100%;aspect-ratio:297/210;overflow:hidden;background-size:100% 100%;background-repeat:no-repeat;font-family:Calibri,'Segoe UI',Arial,sans-serif}@media print{html,body{margin:0!important;padding:0!important;width:297mm;height:210mm;overflow:hidden}.pgsign{position:fixed;left:0;top:0;width:297mm;height:210mm;aspect-ratio:auto;margin:0}}</style><div class="pgsign" style="background-image:url('${esc(ABS('brand/paging-' + k + (bd.cv ? '-plain' : '') + '.jpg'))}')">${bd.cv ? `<img src="${esc(bd.logo)}" style="position:absolute;left:5%;top:5%;height:14%;max-width:28%;object-fit:contain;object-position:left center">` : ''}<div style="position:absolute;left:4%;right:4%;top:19%;bottom:31%;font-weight:700;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;color:${bd.cv ? bd.color : '#3F95D7'};font-size:${fs}px;line-height:1.25">${names.map((n, i) => `${i ? `<div>&amp;</div>` : ''}<div>${esc(n)}</div>`).join('')}</div></div>`;
+  const fs = names.length > 3 ? 54 : names.length > 1 ? 68 : 84; const bd = brand(signCo(r));
+  return `<style>.pgsign{position:relative;width:100%;aspect-ratio:297/210;overflow:hidden;background-size:100% 100%;background-repeat:no-repeat;font-family:Calibri,'Segoe UI',Arial,sans-serif}@media print{html,body{margin:0!important;padding:0!important;width:297mm;height:210mm;overflow:hidden}.pgsign{position:fixed;left:0;top:0;width:297mm;height:210mm;aspect-ratio:auto;margin:0}}</style><div class="pgsign" style="background-image:url('${esc(ABS('brand/paging-' + k + '-plain.jpg'))}')"><img src="${esc(bd.logo)}" style="position:absolute;left:5%;top:5%;height:14%;max-width:28%;object-fit:contain;object-position:left center"><div style="position:absolute;left:4%;right:4%;top:19%;bottom:31%;font-weight:700;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;color:${bd.cv ? bd.color : '#3F95D7'};font-size:${fs}px;line-height:1.25">${names.map((n, i) => `${i ? `<div>&amp;</div>` : ''}<div>${esc(n)}</div>`).join('')}</div></div>`;
 }
 function driverLog(r) {
   const co = coById(r.company), b = brand(co), pr = r.program || [], n = nightsBetween(r.arrival, r.departure);
