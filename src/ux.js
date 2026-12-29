@@ -9,15 +9,23 @@ export const countryCode = name => (COUNTRIES.find(c => c.name.toLowerCase() ===
 // 20 minutes without any activity shows a warning; with no answer in 1 minute the person is logged out.
 const IDLE_MS = 20 * 60 * 1000, WARN_S = 60;
 let idleT = null, warnT = null, onLogout = null, armed = false;
-function resetIdle() { if (!armed || warnT) return; clearTimeout(idleT); idleT = setTimeout(showWarn, IDLE_MS); }
+// All open CRM tabs share one "last active" time: signing out in one tab signs out every tab, so a tab left in the
+// background must not end the session while the person is working in another one.
+const ACT = 'lc_last_active'; let lastAct = 0;
+const sharedAct = () => { let v = 0; try { v = +localStorage.getItem(ACT) || 0; } catch (e) { } return Math.max(lastAct, Math.min(v, Date.now())); };
+function markAct() { const now = Date.now(); if (now - lastAct < 1000) return; lastAct = now; try { localStorage.setItem(ACT, String(now)); } catch (e) { } }
+function armIdle(ms) { clearTimeout(idleT); idleT = setTimeout(checkIdle, ms); }
+function checkIdle() { const left = IDLE_MS - (Date.now() - sharedAct()); if (left > 0) armIdle(left); else showWarn(); }
+function resetIdle() { if (!armed || warnT) return; markAct(); armIdle(IDLE_MS); }
 function showWarn() {
+  const shownAt = Date.now();
   let left = WARN_S; const box = document.createElement('div'); box.className = 'idlebox'; box.setAttribute('role', 'alertdialog'); box.setAttribute('aria-modal', 'true'); box.setAttribute('aria-labelledby', 'idleH');
   box.innerHTML = `<div class="idlecard"><h2 id="idleH">Are you still there?</h2><p>For security, you will be logged out in <b id="idleS">${left}</b> seconds.</p><div class="row"><button class="btn p" id="idleGo">Continue my session</button><button class="btn" id="idleOut">Log out</button></div></div>`;
   document.body.appendChild(box); box.querySelector('#idleGo').focus();
   const close = () => { clearInterval(warnT); warnT = null; box.remove(); };
   box.querySelector('#idleGo').onclick = () => { close(); resetIdle(); };
   box.querySelector('#idleOut').onclick = () => { close(); onLogout && onLogout(); };
-  warnT = setInterval(() => { left--; const s = box.querySelector('#idleS'); if (s) s.textContent = left; if (left <= 0) { close(); onLogout && onLogout(); } }, 1000);
+  warnT = setInterval(() => { if (sharedAct() > shownAt) { close(); checkIdle(); return; } left--; const s = box.querySelector('#idleS'); if (s) s.textContent = left; if (left <= 0) { close(); onLogout && onLogout(); } }, 1000);
 }
 export function startIdle(logout) { onLogout = logout; if (armed) { resetIdle(); return; } armed = true; ['pointerdown', 'pointermove', 'keydown', 'scroll', 'touchstart', 'wheel'].forEach(e => addEventListener(e, resetIdle, { passive: true, capture: true })); resetIdle(); }
 /* logins that never sign out for inactivity: the owner and Rashid (AI operations assistant) */

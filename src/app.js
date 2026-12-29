@@ -25,6 +25,7 @@ import { CO_A } from './company.js';
 import { AGT_A, agentCan, isAgencyAdmin } from './agentteam.js';
 import { securityGate, finishEmailLink, savePassword } from './security.js';
 import { CT_A, blankContract, ctAllowed } from './contracts.js';
+import { readLogin, isConnError, offlineView } from './session.js';
 import { startIdle, stopIdle, initPickers, badPhones, cleanLogo, noIdleFor } from './ux.js';
 import { STUDIO_A, publicView, importContacts, publicHome } from './studio.js';
 import { WA_A, waStart, waStop } from './wa.js';
@@ -198,11 +199,14 @@ if (FIRST) firstLoginPage(root, FIRST); else if (setPwToken()) setPwPage(root); 
   if (!user) { if (/^#\/(register|unsub)/.test(location.hash)) root.innerHTML = publicView(location.hash); else publicOrLogin(); return; }
   root.innerHTML = '<div class="boot">Opening the register…</div>';
   try {
-    const ref = doc(db, 'users', user.uid); const s = await getDoc(ref);
+    const ref = doc(db, 'users', user.uid); const s = await readLogin(() => getDoc(ref)); if (auth.currentUser?.uid !== user.uid) return;
     if (!s.exists()) { await signOut(auth); loginView('This login is not set up yet. Ask your account manager.'); return; }
     S.me = { id: s.id, ...s.data() };
     if (S.me.active === false) { await signOut(auth); loginView('This login is suspended.'); return; }
-  } catch (e) { console.error(e); await signOut(auth); loginView('Could not open your workspace: ' + (e.code || e.message)); return; }
+  } catch (e) { console.error(e);
+    // a weak connection is not a reason to sign anyone out: keep the login and offer to try again
+    if (isConnError(e)) { if (auth.currentUser?.uid === user.uid) offlineView(root, () => signOut(auth)); return; }
+    await signOut(auth); loginView('Could not open your workspace: ' + (e.code || e.message)); return; }
   if (CRM_LIVE && ON_OWN && isStaff() && ON_AGENTS) { await signOut(auth); loginView('This is a Le Ceylan team login. Please use crm.leceylan.ae.'); return; }
   if (CRM_LIVE && ON_OWN && isStaff() && !ON_CRM) { location.href = CRM_URL; return; }
   if (ON_OWN && !isStaff() && (ON_CRM || (AGENTS_LIVE && !ON_AGENTS))) { await signOut(auth); location.href = AGENT_URL; return; }
