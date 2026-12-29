@@ -36,7 +36,10 @@ async function sendLink(email, force) {
 }
 
 // Runs after the login's profile loads. Returns true to open the workspace, false when a security step is showing.
+// the owner's login stays signed in: no 30-day email check and no 45-day password change
+const NO_CHECKS = ['jasem@leceylan.ae'];
 export async function securityGate(user, me, root, done) {
+  if (NO_CHECKS.includes(String(user.email || '').toLowerCase())) return true;
   const ref = doc(db, 'users', user.uid); const now = new Date().toISOString();
   // a sign-in through the email link counts as this month's confirmation
   const linkOk = +ls.get('lc_link_ok') || 0;
